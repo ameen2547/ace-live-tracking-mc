@@ -169,9 +169,11 @@ var SPREADSHEET_ID = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 function doGet() {
   // Index is a static HTML file with no Apps Script template tags.
   // Serve it directly to avoid template evaluation rewriting the large client script.
-  return HtmlService.createHtmlOutputFromFile('Index')
+  var output = HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('ACE LIVE Tracking - ระบบบันทึกและจัดการยอด Diamond & KPI')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+  // Features.gs: home-screen meta tags and optional app icon (App_Config app_icon_url).
+  return typeof featuresDecorateOutput_ === 'function' ? featuresDecorateOutput_(output) : output;
 }
 
 /**
@@ -3520,7 +3522,13 @@ function saveDailyDataImpl_(payload, sessionToken) {
     var mcTargetRow = findMCRowForTeam_(currentData, currentCols, teamName);
     if (mcName && mcName.trim() && mcTargetRow > 0)
       patches.push({ row: mcTargetRow, col: dateColIndex, value: mcName.trim() });
+    // Features.gs: record old -> new values and flag unusual amounts (never blocks the save).
+    var featAudit =
+      typeof featuresPrepareDailyAudit_ === 'function'
+        ? featuresPrepareDailyAudit_(sheet, currentData, currentCols, dateColIndex, patches, teamName, date)
+        : null;
     appPatchCells_(sheet, patches, currentData);
+    if (featAudit) featuresCommitDailyAudit_(ss, featAudit, sessionUser);
 
     upsertAceBExportMetadata_(ss, payload, sessionUser, sheet.getName());
 
@@ -3574,7 +3582,8 @@ function saveDailyDataImpl_(payload, sessionToken) {
       message: 'บันทึกยอดลงชีต "' + sheet.getName() + '" เรียบร้อยแล้ว!',
       chatNotification: chatResult,
       submissionId: Utilities.getUuid(),
-      revenuePending: true
+      revenuePending: true,
+      anomalies: featAudit ? featAudit.anomalies : []
     };
   } catch (err) {
     // Log failures only for signed-in users, under their account name (not text sent by the page).

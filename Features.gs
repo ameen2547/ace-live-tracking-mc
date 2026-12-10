@@ -1,0 +1,1588 @@
+/**
+ * ACE LIVE Tracking - Feature pack (v8.12)
+ *
+ * Kept in its own file so it can evolve without touching the large Code.gs.
+ * Depends on helpers defined in Code.gs (requireRole_, mcAccessScope_, getMonthlySheets_, ...).
+ *
+ *  1. User management + change own password      (listManagedUsers, saveManagedUser, ...)
+ *  2. Nightly spreadsheet backup                  (runBackupNow, listBackups, ...)
+ *  3. Daily-entry edit history + anomaly checks   (getEditHistory, checkDailyAnomalies)
+ *  4. Pending-team reminder before 08:00 (LINE / email)
+ *  5. Daily / weekly summary email (+ LINE)
+ *  6. Month-end forecast vs KPI, "my performance", leaderboard + streak
+ *
+ * Scheduled jobs run from ONE hourly trigger (featuresHourlyWorker_). Install it with
+ * installFeatureTriggers (SUPER_ADMIN, from the web app) or by running
+ * authorizeFeatures once from the Apps Script editor as the deployment owner.
+ * All public functions take sessionToken as their LAST argument, like Code.gs.
+ */
+
+var FEAT_TZ_ = 'Asia/Bangkok';
+var FEAT_EDIT_SHEET_ = 'Edit_History';
+var FEAT_DISABLED_PREFIX_ = 'DISABLED:';
+var FEAT_DEFAULTS_ = {
+  reportEmails: '',
+  reminderEnabled: false,
+  reminderHour: 7,
+  reminderLine: true,
+  reminderEmail: true,
+  dailySummaryEnabled: false,
+  dailySummaryHour: 9,
+  weeklySummaryEnabled: false,
+  summaryLine: false,
+  summaryEmail: true,
+  backupEnabled: false,
+  backupHour: 2,
+  backupKeepDays: 30
+};
+
+/* ------------------------------------------------------------------ */
+/* Shared helpers                                                       */
+/* ------------------------------------------------------------------ */
+
+function featRun_(sessionToken, fn) {
+  var run = function () {
+    try {
+      return fn();
+    } catch (err) {
+      return { success: false, message: String((err && err.message) || err) };
+    }
+  };
+  return typeof withAppRequest_ === 'function' ? withAppRequest_(sessionToken, run) : run();
+}
+
+function featProps_() {
+  return PropertiesService.getScriptProperties();
+}
+
+function featFormat_(date, pattern) {
+  return Utilities.formatDate(date, FEAT_TZ_, pattern);
+}
+
+/** Calendar parts of a Date in Bangkok time. */
+function featParts_(date) {
+  var p = featFormat_(date, 'yyyy-M-d-H-u').split('-');
+  return { y: +p[0], m: +p[1] - 1, d: +p[2], h: +p[3], dow: +p[4] };
+}
+
+function featDateOnly_(y, m, d) {
+  return new Date(Date.UTC(y, m, d, 5, 0, 0)); // 12:00 Bangkok, safe for formatting
+}
+
+function featAddDays_(date, days) {
+  return new Date(date.getTime() + days * 86400000);
+}
+
+function featDaysInMonth_(y, m) {
+  return new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+}
+
+/** The latest day whose figures are final (the daily cutoff is 08:00 the next morning). */
+function featLatestClosedDay_(now) {
+  var p = featParts_(now || new Date());
+  var back = p.h >= 8 ? 1 : 2;
+  var day = featAddDays_(featDateOnly_(p.y, p.m, p.d), -back);
+  return day;
+}
+
+/** The day teams are currently filling in (before 08:00 this is still yesterday). */
+function featOpenDay_(now) {
+  var p = featParts_(now || new Date());
+  return featAddDays_(featDateOnly_(p.y, p.m, p.d), p.h >= 8 ? 0 : -1);
+}
+
+function featNum_(value) {
+  if (typeof parseDiamondAmount_ === 'function') return parseDiamondAmount_(value);
+  var n = Number(String(value == null ? '' : value).replace(/,/g, ''));
+  return value === '' || value == null || !isFinite(n) || n < 0 ? null : n;
+}
+
+function featFmt_(n) {
+  return Math.round(Number(n) || 0).toLocaleString('en-US');
+}
+
+function featKey_(value) {
+  return typeof accessIdentityKey_ === 'function'
+    ? accessIdentityKey_(value)
+    : String(value || '').trim().toLowerCase();
+}
+
+function featIsSuper_(user) {
+  return user && user.role === 'SUPER_ADMIN';
+}
+
+/** Find the monthly sheet for a given calendar date (Bangkok). */
+function featSheetForDate_(ss, date) {
+  var p = featParts_(date);
+  var sheets = getMonthlySheets_(ss);
+  for (var i = 0; i < sheets.length; i++) {
+    var name = sheets[i].getName();
+    if (getMonthIndexFromSheetName_(name) === p.m && name.indexOf(String(p.y)) !== -1)
+      return sheets[i];
+  }
+  return null;
+}
+
+/** Month/year of a monthly sheet name like "DECEMBER 2026". */
+function featSheetMonth_(name) {
+  var m = getMonthIndexFromSheetName_(name);
+  var y = String(name).match(/20\d{2}/);
+  return m < 0 || !y ? null : { y: +y[0], m: m };
+}
+
+/**
+ * Parse a monthly sheet into VJ rows. Each VJ: { team, vj, row, days: {1: raw, ...} }.
+ * Memoised per request.
+ */
+function featParseMonth_(sheet) {
+  var name = sheet.getName();
+  var load = function () {
+    var lastRow = sheet.getLastRow(),
+      lastCol = sheet.getLastColumn();
+    var out = { name: name, dayCols: {}, vjs: [], teams: [], mcRows: {}, data: [] };
+    if (lastRow < 2 || lastCol < 2) return out;
+    var data = appReadGrid_(sheet, lastRow, lastCol);
+    var cols = detectTeamAndVJColumns_(data);
+    out.data = data;
+    out.cols = cols;
+    out.dayCols = featDayCols_(data, cols, lastCol);
+    var teamCursor = '',
+      seenTeams = {};
+    for (var i = 1; i < data.length; i++) {
+      var team = String(data[i][cols.teamCol] == null ? '' : data[i][cols.teamCol]).trim();
+      var vj = String(data[i][cols.vjCol] == null ? '' : data[i][cols.vjCol]).trim();
+      if (team && !isHeaderOrReserved_(team) && !isTotalRow_(team)) teamCursor = team;
+      if (!teamCursor || !vj || isHeaderOrReserved_(vj) || isTotalRow_(vj) || isTotalRow_(team))
+        continue;
+      if (team && team !== teamCursor) continue;
+      if (!team) continue; // VJ rows always carry their team in column A in this workbook
+      var days = {};
+      for (var d in out.dayCols) days[d] = data[i][out.dayCols[d]];
+      out.vjs.push({ team: teamCursor, vj: vj, row: i + 1, days: days });
+      if (!seenTeams[teamCursor]) {
+        seenTeams[teamCursor] = true;
+        out.teams.push(teamCursor);
+      }
+    }
+    out.teams.forEach(function (t) {
+      var r = findMCRowForTeam_(data, cols, t);
+      if (r > 0) out.mcRows[t] = r;
+    });
+    return out;
+  };
+  return typeof appMemo_ === 'function' ? appMemo_('feat_month_' + name, load) : load();
+}
+
+function featDayCols_(data, cols, lastCol) {
+  var best = {},
+    bestCount = 0;
+  for (var r = 0; r < Math.min(5, data.length); r++) {
+    var cand = {};
+    for (var c = Math.min(cols.vjCol + 1, 5); c < Math.min(lastCol, 60); c++) {
+      var label = String(data[r][c] == null ? '' : data[r][c]).trim();
+      if (/^\d{1,2}$/.test(label) && +label >= 1 && +label <= 31 && cand[+label] == null)
+        cand[+label] = c;
+    }
+    if (Object.keys(cand).length > bestCount) {
+      best = cand;
+      bestCount = Object.keys(cand).length;
+    }
+  }
+  return best;
+}
+
+/** Can this user see the given VJ row? Mirrors the rules used by the summary pages. */
+function featCanSee_(scope, team, vj) {
+  if (scope.all) return true;
+  if (scope.vj) {
+    var profiles = typeof getVJProfilesMap_ === 'function' ? getVJProfilesMap_() : {};
+    return revenueOwnVJ_(scope, vj, profiles[String(vj).toLowerCase()] || {});
+  }
+  if (scope.opConfigured && typeof mcCanSeeVJ_ === 'function') {
+    var prof = (typeof getVJProfilesMap_ === 'function' ? getVJProfilesMap_() : {})[String(vj).toLowerCase()] || {};
+    return mcCanSeeVJ_(scope, vj, team, prof.tiktokId || '');
+  }
+  return mcCanSeeTeam_(scope, team);
+}
+
+function featMonthSheetByName_(ss, monthName) {
+  if (monthName) {
+    var s = getTargetSheet_(monthName);
+    if (!s) throw new Error('ไม่พบชีตรายเดือนที่ระบุ');
+    return s;
+  }
+  return featSheetForDate_(ss, featLatestClosedDay_()) || getTargetSheet_();
+}
+
+/** Number of days of the month that are closed (final) as of now. */
+function featClosedDaysInMonth_(month) {
+  var closed = featParts_(featLatestClosedDay_());
+  var total = featDaysInMonth_(month.y, month.m);
+  if (closed.y > month.y || (closed.y === month.y && closed.m > month.m)) return total;
+  if (closed.y < month.y || (closed.y === month.y && closed.m < month.m)) return 0;
+  return closed.d;
+}
+
+/** KPI targets for a month, keyed by kpiNameKey_(vj). */
+function featKpiMap_(monthName) {
+  try {
+    return getKPIDataMap_(monthName) || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function featKpiFor_(kpis, vj) {
+  var key = typeof kpiNameKey_ === 'function' ? kpiNameKey_(vj) : featKey_(vj);
+  return Number(kpis[key]) || 0;
+}
+
+function featAudit_(action, user, target, details) {
+  try {
+    logSystemData_(action, (user && (user.name || user.username)) || 'System', target, details, 'SUCCESS');
+  } catch (e) {}
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. User management + change own password                            */
+/* ------------------------------------------------------------------ */
+
+function featUsersSheet_() {
+  var sheet = openAppSpreadsheet_().getSheetByName('Admin_Users');
+  if (!sheet) throw new Error('ไม่พบชีต "Admin_Users"');
+  return sheet;
+}
+
+/** Login reads fixed columns A=username, B=password, C=name, D=role (see loginUser). */
+function featReadUsers_(sheet) {
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  var cols = adminUsersColumns_(sheet);
+  var width = Math.max(4, cols.isOp || 0);
+  return sheet
+    .getRange(2, 1, last - 1, width)
+    .getValues()
+    .map(function (r, i) {
+      var rawRole = String(r[3] || '').trim();
+      var disabled = rawRole.toUpperCase().indexOf(FEAT_DISABLED_PREFIX_) === 0;
+      var baseRole = disabled ? rawRole.substring(FEAT_DISABLED_PREFIX_.length) : rawRole;
+      return {
+        row: i + 2,
+        username: String(r[0] || '').trim(),
+        name: String(r[2] || '').trim(),
+        role: normalizeRole_(baseRole) || '',
+        rawRole: rawRole,
+        disabled: disabled,
+        isOp: cols.isOp ? isOPFlagEnabled_(r[cols.isOp - 1]) : false,
+        hasPassword: String(r[1] || '') !== ''
+      };
+    })
+    .filter(function (u) {
+      return u.username;
+    });
+}
+
+function featFindUser_(users, username) {
+  var key = String(username || '').trim().toLowerCase();
+  for (var i = 0; i < users.length; i++) if (users[i].username.toLowerCase() === key) return users[i];
+  return null;
+}
+
+function featTempPassword_() {
+  var chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    Utilities.getUuid() + Date.now()
+  );
+  var out = '';
+  for (var i = 0; i < 10; i++) out += chars.charAt((bytes[i] + 256) % chars.length);
+  return out;
+}
+
+function featValidatePassword_(pw) {
+  pw = String(pw == null ? '' : pw);
+  if (pw.length < 8) throw new Error('รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร');
+  if (pw.length > 128) throw new Error('รหัสผ่านยาวเกินไป');
+  if (/^\s|\s$/.test(pw)) throw new Error('รหัสผ่านต้องไม่ขึ้นต้นหรือลงท้ายด้วยช่องว่าง');
+  return pw;
+}
+
+/** Write a password as literal text (keeps leading zeros, never parsed as a formula). */
+function featWritePassword_(sheet, row, pw) {
+  sheet.getRange(row, 2).setValue("'" + pw);
+}
+
+function featWithLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error('ระบบกำลังบันทึกข้อมูลอื่น กรุณาลองใหม่');
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function featClearRoleCache_() {
+  // Code.gs caches roles for up to 60 s; changes apply within that window.
+  try {
+    if (typeof invalidateRevenueCache_ === 'function') invalidateRevenueCache_();
+  } catch (e) {}
+}
+
+function listManagedUsers(sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    var users = featReadUsers_(featUsersSheet_()).map(function (u) {
+      return {
+        username: u.username,
+        name: u.name,
+        role: u.role,
+        disabled: u.disabled,
+        isOp: u.isOp,
+        hasPassword: u.hasPassword,
+        isMe: u.username.toLowerCase() === String(me.username).toLowerCase()
+      };
+    });
+    return { success: true, users: users, roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'] };
+  });
+}
+
+/**
+ * Create or update an account. user = {username, name, role, password?, isNew}.
+ * New accounts without a password get a temporary one, returned once.
+ */
+function saveManagedUser(user, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    user = user || {};
+    var username = String(user.username || '').trim().toLowerCase();
+    var name = String(user.name || '').trim();
+    var role = normalizeRole_(user.role);
+    if (!/^[a-z0-9._@-]{3,64}$/.test(username))
+      throw new Error('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - @ ยาว 3-64 ตัว');
+    if (!role) throw new Error('กรุณาเลือก Role: SUPER_ADMIN, ADMIN, OP หรือ VJ');
+    if (!name || name.length > 100) throw new Error('กรุณากรอกชื่อที่แสดง (ไม่เกิน 100 ตัว)');
+    return featWithLock_(function () {
+      var sheet = featUsersSheet_();
+      var users = featReadUsers_(sheet);
+      var existing = featFindUser_(users, username);
+      var tempPassword = '';
+      if (user.isNew) {
+        if (existing) throw new Error('มีชื่อผู้ใช้นี้อยู่แล้ว');
+        var pw = user.password ? featValidatePassword_(user.password) : (tempPassword = featTempPassword_());
+        var row = sheet.getLastRow() + 1;
+        sheet.getRange(row, 1, 1, 4).setValues([[sheetText_(username), "'" + pw, sheetText_(name), role]]);
+        featAudit_('USER_CREATE', me, 'Admin_Users', 'สร้างบัญชี ' + username + ' (' + role + ')');
+      } else {
+        if (!existing) throw new Error('ไม่พบบัญชีนี้');
+        if (existing.username.toLowerCase() === String(me.username).toLowerCase() && role !== 'SUPER_ADMIN')
+          throw new Error('ไม่สามารถลดสิทธิ์บัญชีของตัวเองได้');
+        if (existing.role === 'SUPER_ADMIN' && role !== 'SUPER_ADMIN') featRequireAnotherSuper_(users, existing);
+        var storedRole = existing.disabled ? FEAT_DISABLED_PREFIX_ + role : role;
+        sheet.getRange(existing.row, 3, 1, 2).setValues([[sheetText_(name), storedRole]]);
+        featAudit_(
+          'USER_UPDATE',
+          me,
+          'Admin_Users',
+          'แก้บัญชี ' + username + ': ชื่อ "' + name + '" Role ' + existing.role + ' → ' + role
+        );
+      }
+      featClearRoleCache_();
+      return {
+        success: true,
+        message: user.isNew ? 'สร้างบัญชีแล้ว' : 'บันทึกบัญชีแล้ว',
+        tempPassword: tempPassword
+      };
+    });
+  });
+}
+
+function featRequireAnotherSuper_(users, except) {
+  var others = users.filter(function (u) {
+    return u.role === 'SUPER_ADMIN' && !u.disabled && u.username !== except.username;
+  });
+  if (!others.length) throw new Error('ต้องมี SUPER_ADMIN ที่ใช้งานได้อย่างน้อย 1 บัญชี');
+}
+
+/** Disable keeps the row but prefixes the role, so login and every server call are refused. */
+function setManagedUserDisabled(username, disabled, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    return featWithLock_(function () {
+      var sheet = featUsersSheet_();
+      var users = featReadUsers_(sheet);
+      var u = featFindUser_(users, username);
+      if (!u) throw new Error('ไม่พบบัญชีนี้');
+      if (u.username.toLowerCase() === String(me.username).toLowerCase())
+        throw new Error('ไม่สามารถปิดบัญชีของตัวเองได้');
+      if (disabled && u.role === 'SUPER_ADMIN') featRequireAnotherSuper_(users, u);
+      var base = u.disabled ? u.rawRole.substring(FEAT_DISABLED_PREFIX_.length) : u.rawRole;
+      sheet.getRange(u.row, 4).setValue(disabled ? FEAT_DISABLED_PREFIX_ + base : base);
+      featClearRoleCache_();
+      featAudit_(disabled ? 'USER_DISABLE' : 'USER_ENABLE', me, 'Admin_Users', u.username);
+      return {
+        success: true,
+        message: disabled
+          ? 'ปิดบัญชีแล้ว ผู้ใช้จะถูกออกจากระบบภายใน 1 นาที'
+          : 'เปิดใช้บัญชีแล้ว'
+      };
+    });
+  });
+}
+
+function resetManagedUserPassword(username, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    return featWithLock_(function () {
+      var sheet = featUsersSheet_();
+      var u = featFindUser_(featReadUsers_(sheet), username);
+      if (!u) throw new Error('ไม่พบบัญชีนี้');
+      var pw = featTempPassword_();
+      featWritePassword_(sheet, u.row, pw);
+      featAudit_('USER_RESET_PASSWORD', me, 'Admin_Users', 'รีเซ็ตรหัสผ่าน ' + u.username);
+      return {
+        success: true,
+        tempPassword: pw,
+        message: 'รีเซ็ตแล้ว ส่งรหัสชั่วคราวให้ผู้ใช้ และให้เปลี่ยนเองหลังเข้าสู่ระบบ'
+      };
+    });
+  });
+}
+
+function deleteManagedUser(username, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    return featWithLock_(function () {
+      var sheet = featUsersSheet_();
+      var users = featReadUsers_(sheet);
+      var u = featFindUser_(users, username);
+      if (!u) throw new Error('ไม่พบบัญชีนี้');
+      if (u.username.toLowerCase() === String(me.username).toLowerCase())
+        throw new Error('ไม่สามารถลบบัญชีของตัวเองได้');
+      if (u.role === 'SUPER_ADMIN') featRequireAnotherSuper_(users, u);
+      sheet.deleteRow(u.row);
+      featClearRoleCache_();
+      featAudit_('USER_DELETE', me, 'Admin_Users', 'ลบบัญชี ' + u.username + ' (' + u.role + ')');
+      return { success: true, message: 'ลบบัญชีแล้ว' };
+    });
+  });
+}
+
+/** Any signed-in user can change their own password after confirming the current one. */
+function changeMyPassword(currentPassword, newPassword, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SESSION');
+    var cache = CacheService.getScriptCache();
+    var key = 'feat_pwchg_' + String(me.username).toLowerCase().substring(0, 60);
+    var tries = Number(cache.get(key) || 0);
+    if (tries >= 5) throw new Error('ลองหลายครั้งเกินไป กรุณารอ 10 นาที');
+    var pw = featValidatePassword_(newPassword);
+    return featWithLock_(function () {
+      var sheet = featUsersSheet_();
+      var u = featFindUser_(featReadUsers_(sheet), me.username);
+      if (!u) throw new Error('ไม่พบบัญชีนี้');
+      var stored = String(sheet.getRange(u.row, 2).getValue() || '');
+      if (stored !== String(currentPassword == null ? '' : currentPassword)) {
+        cache.put(key, String(tries + 1), 600);
+        throw new Error('รหัสผ่านปัจจุบันไม่ถูกต้อง');
+      }
+      if (stored === pw) throw new Error('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม');
+      featWritePassword_(sheet, u.row, pw);
+      cache.remove(key);
+      featAudit_('USER_CHANGE_PASSWORD', me, 'Admin_Users', 'เปลี่ยนรหัสผ่านตัวเอง');
+      return { success: true, message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว' };
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Nightly backup                                                    */
+/* ------------------------------------------------------------------ */
+
+function featBackupFolder_() {
+  var props = featProps_();
+  var id = props.getProperty('FEAT_BACKUP_FOLDER_ID');
+  if (id) {
+    try {
+      var existing = DriveApp.getFolderById(id);
+      if (!existing.isTrashed()) return existing;
+    } catch (e) {}
+  }
+  var folder = DriveApp.createFolder('ACE LIVE Backups');
+  props.setProperty('FEAT_BACKUP_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function featRunBackup_() {
+  var settings = featGetSettings_();
+  var folder = featBackupFolder_();
+  var source = DriveApp.getFileById(SPREADSHEET_ID);
+  var name = 'ACE LIVE Backup ' + featFormat_(new Date(), 'yyyy-MM-dd HHmm');
+  var copy = source.makeCopy(name, folder);
+  var cutoff = Date.now() - Math.max(1, settings.backupKeepDays) * 86400000;
+  var removed = 0;
+  var files = folder.getFiles();
+  while (files.hasNext()) {
+    var f = files.next();
+    if (f.getId() !== copy.getId() && /^ACE LIVE Backup /.test(f.getName()) && f.getDateCreated().getTime() < cutoff) {
+      f.setTrashed(true);
+      removed++;
+    }
+  }
+  featProps_().setProperty('FEAT_BACKUP_LAST', new Date().toISOString() + '|' + copy.getId());
+  featAudit_('BACKUP', null, 'Drive', 'สำรอง ' + name + ' ลบไฟล์เก่า ' + removed + ' ไฟล์');
+  return { name: name, url: copy.getUrl(), removed: removed };
+}
+
+function runBackupNow(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SUPER_ADMIN');
+    var r = featRunBackup_();
+    return { success: true, message: 'สำรองข้อมูลแล้ว: ' + r.name, backup: r };
+  });
+}
+
+function listBackups(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SUPER_ADMIN');
+    var folder = featBackupFolder_();
+    var list = [];
+    var files = folder.getFiles();
+    while (files.hasNext()) {
+      var f = files.next();
+      list.push({ name: f.getName(), url: f.getUrl(), created: f.getDateCreated().toISOString() });
+    }
+    list.sort(function (a, b) {
+      return a.created < b.created ? 1 : -1;
+    });
+    return { success: true, folderUrl: folder.getUrl(), backups: list.slice(0, 60) };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Edit history + anomaly checks                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Typical daily amount for a VJ row this month, excluding the day being edited.
+ * Uses the median of positive amounts so one odd day doesn't skew it.
+ */
+function featTypicalAmount_(rowValues, dayCols, excludeDay) {
+  var nums = [];
+  for (var d in dayCols) {
+    if (+d === +excludeDay) continue;
+    var n = featNum_(rowValues[dayCols[d]]);
+    if (n !== null && n > 0) nums.push(n);
+  }
+  if (nums.length < 3) return null;
+  nums.sort(function (a, b) {
+    return a - b;
+  });
+  var mid = Math.floor(nums.length / 2);
+  return nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
+}
+
+/** Returns a Thai warning, or '' when the amount looks normal. */
+function featAnomalyReason_(amount, typical) {
+  if (amount === null || typical === null || typical < 100) return '';
+  if (amount >= typical * 5 && amount - typical >= 1000) {
+    var ratio = amount / typical;
+    var zeros = ratio >= 8 && ratio <= 12 ? ' (อาจพิมพ์ 0 เกินมา 1 ตัว)' : '';
+    return 'สูงกว่าปกติ ' + ratio.toFixed(1) + ' เท่า (ปกติประมาณ ' + featFmt_(typical) + ')' + zeros;
+  }
+  if (amount > 0 && amount <= typical / 5) {
+    return 'ต่ำกว่าปกติมาก (ปกติประมาณ ' + featFmt_(typical) + ')';
+  }
+  return '';
+}
+
+/**
+ * Called by saveDailyDataImpl_ (Code.gs) just before the sheet write.
+ * Returns the changed cells and anomaly warnings; never throws.
+ */
+function featuresPrepareDailyAudit_(sheet, currentData, cols, dateColIndex, patches, teamName, day) {
+  try {
+    var lastCol = currentData.length ? currentData[0].length : 0;
+    var dayCols = featDayCols_(currentData, cols, lastCol);
+    var changes = [],
+      anomalies = [];
+    patches.forEach(function (p) {
+      var rowValues = currentData[p.row - 1] || [];
+      var oldVal = rowValues[p.col - 1];
+      var oldText = oldVal == null ? '' : String(oldVal);
+      var newText = p.value == null ? '' : String(p.value);
+      var vj = String(rowValues[cols.vjCol] || '').trim();
+      var isMcRow = !vj || isHeaderOrReserved_(vj) || isTotalRow_(vj);
+      var note = '';
+      if (!isMcRow) {
+        var amount = featNum_(p.value);
+        var reason = featAnomalyReason_(amount, featTypicalAmount_(rowValues, dayCols, day));
+        if (reason) {
+          anomalies.push({ vjName: vj, row: p.row, value: amount, reason: reason });
+          note = '⚠️ ' + reason;
+        }
+      }
+      if (oldText !== newText) {
+        changes.push({
+          vj: isMcRow ? 'MC (' + teamName + ')' : vj,
+          oldValue: oldText,
+          newValue: newText,
+          kind: oldText === '' ? 'NEW' : 'EDIT',
+          note: note
+        });
+      }
+    });
+    return { sheetName: sheet.getName(), day: day, team: teamName, changes: changes, anomalies: anomalies };
+  } catch (e) {
+    return null;
+  }
+}
+
+function featEditSheet_(ss) {
+  var sheet = ss.getSheetByName(FEAT_EDIT_SHEET_);
+  if (!sheet) {
+    sheet = ss.insertSheet(FEAT_EDIT_SHEET_);
+    sheet.appendRow(['Timestamp', 'User', 'Month', 'Day', 'Team', 'VJ / Row', 'Old', 'New', 'Type', 'Note']);
+    sheet.getRange('A1:J1').setFontWeight('bold').setBackground('#0f172a').setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/** Called by saveDailyDataImpl_ after a successful write (script lock still held). */
+function featuresCommitDailyAudit_(ss, audit, user) {
+  try {
+    if (!audit || !audit.changes.length) return;
+    var now = featFormat_(new Date(), 'yyyy-MM-dd HH:mm:ss');
+    var who = String((user && (user.name || user.username)) || 'System');
+    var rows = audit.changes.map(function (c) {
+      return [
+        now,
+        sheetText_(who, 200),
+        sheetText_(audit.sheetName, 50),
+        Number(audit.day) || audit.day,
+        sheetText_(String(audit.team), 200),
+        sheetText_(String(c.vj), 200),
+        sheetText_(c.oldValue, 100),
+        sheetText_(c.newValue, 100),
+        c.kind,
+        sheetText_(c.note, 300)
+      ];
+    });
+    var sheet = featEditSheet_(ss);
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 10).setValues(rows);
+  } catch (e) {
+    Logger.log('Edit history error: ' + e);
+  }
+}
+
+/**
+ * Edit history for the history page. filters = {month, team, vj, editsOnly, limit}.
+ * SUPER_ADMIN sees all teams; MC/OP see only their teams.
+ */
+function getEditHistory(filters, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var scope = mcAccessScope_(requireRole_(sessionToken, 'ADMIN'));
+    filters = filters || {};
+    var limit = Math.max(1, Math.min(1000, Number(filters.limit) || 300));
+    var sheet = openAppSpreadsheet_().getSheetByName(FEAT_EDIT_SHEET_);
+    if (!sheet || sheet.getLastRow() < 2) return { success: true, rows: [] };
+    var last = sheet.getLastRow();
+    var start = Math.max(2, last - 5000 + 1);
+    var data = sheet.getRange(start, 1, last - start + 1, 10).getDisplayValues();
+    var month = String(filters.month || '').trim().toUpperCase();
+    var team = String(filters.team || '').trim().toLowerCase();
+    var vj = String(filters.vj || '').trim().toLowerCase();
+    var out = [];
+    for (var i = data.length - 1; i >= 0 && out.length < limit; i--) {
+      var r = data[i];
+      if (!mcCanSeeTeam_(scope, r[4])) continue;
+      if (month && String(r[2]).toUpperCase() !== month) continue;
+      if (team && String(r[4]).toLowerCase() !== team) continue;
+      if (vj && String(r[5]).toLowerCase().indexOf(vj) < 0) continue;
+      if (filters.editsOnly && r[8] !== 'EDIT') continue;
+      out.push({
+        time: r[0],
+        user: r[1],
+        month: r[2],
+        day: r[3],
+        team: r[4],
+        vj: r[5],
+        oldValue: r[6],
+        newValue: r[7],
+        type: r[8],
+        note: r[9]
+      });
+    }
+    return { success: true, rows: out };
+  });
+}
+
+/**
+ * Pre-save check for the daily entry form. payload is the same object passed to saveDailyData.
+ * Returns { anomalies: [{vjName, value, reason}] } without writing anything.
+ */
+function checkDailyAnomalies(payload, sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireDailyEntryAdmin_(sessionToken);
+    payload = payload || {};
+    var sheet = getTargetSheet_(payload.targetSheetName || payload.sheetName);
+    if (!sheet) return { success: true, anomalies: [] };
+    var parsed = featParseMonth_(sheet);
+    var byRow = {};
+    parsed.vjs.forEach(function (v) {
+      byRow[v.row] = v;
+    });
+    var anomalies = [];
+    (payload.vjs || []).slice(0, 1000).forEach(function (item) {
+      var v = byRow[Number(item && item.row)];
+      if (!v) return;
+      var amount = featNum_(item.value);
+      var reason = featAnomalyReason_(
+        amount,
+        featTypicalAmount_(parsed.data[v.row - 1], parsed.dayCols, payload.date)
+      );
+      if (reason) anomalies.push({ vjName: v.vj, row: v.row, value: amount, reason: reason });
+    });
+    return { success: true, anomalies: anomalies };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 4 + 5. Reminders and summaries (LINE + email)                        */
+/* ------------------------------------------------------------------ */
+
+function featBool_(value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback;
+  return value === 'true';
+}
+
+function featGetSettings_() {
+  var p = featProps_().getProperties();
+  var d = FEAT_DEFAULTS_;
+  var hour = function (v, def, max) {
+    var n = parseInt(v, 10);
+    return isFinite(n) && n >= 0 && n <= max ? n : def;
+  };
+  return {
+    reportEmails: p.FEAT_REPORT_EMAILS || d.reportEmails,
+    reminderEnabled: featBool_(p.FEAT_REMINDER_ENABLED, d.reminderEnabled),
+    reminderHour: hour(p.FEAT_REMINDER_HOUR, d.reminderHour, 7),
+    reminderLine: featBool_(p.FEAT_REMINDER_LINE, d.reminderLine),
+    reminderEmail: featBool_(p.FEAT_REMINDER_EMAIL, d.reminderEmail),
+    dailySummaryEnabled: featBool_(p.FEAT_DAILY_SUMMARY_ENABLED, d.dailySummaryEnabled),
+    dailySummaryHour: hour(p.FEAT_DAILY_SUMMARY_HOUR, d.dailySummaryHour, 23),
+    weeklySummaryEnabled: featBool_(p.FEAT_WEEKLY_SUMMARY_ENABLED, d.weeklySummaryEnabled),
+    summaryLine: featBool_(p.FEAT_SUMMARY_LINE, d.summaryLine),
+    summaryEmail: featBool_(p.FEAT_SUMMARY_EMAIL, d.summaryEmail),
+    backupEnabled: featBool_(p.FEAT_BACKUP_ENABLED, d.backupEnabled),
+    backupHour: hour(p.FEAT_BACKUP_HOUR, d.backupHour, 23),
+    backupKeepDays: Math.max(1, Math.min(365, parseInt(p.FEAT_BACKUP_KEEP_DAYS, 10) || d.backupKeepDays))
+  };
+}
+
+function featEmailList_(text) {
+  var list = String(text || '')
+    .split(/[\s,;]+/)
+    .map(function (e) {
+      return e.trim().toLowerCase();
+    })
+    .filter(Boolean);
+  list.forEach(function (e) {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('อีเมลไม่ถูกต้อง: ' + e);
+  });
+  if (list.length > 50) throw new Error('ใส่อีเมลได้ไม่เกิน 50 รายการ');
+  return list;
+}
+
+function getAutomationSettings(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SUPER_ADMIN');
+    var s = featGetSettings_();
+    var props = featProps_();
+    var lastBackup = String(props.getProperty('FEAT_BACKUP_LAST') || '').split('|')[0];
+    s.lastBackup = lastBackup || '';
+    s.lineConfigured = !!(
+      props.getProperty('LINE_CHANNEL_ACCESS_TOKEN') && props.getProperty('LINE_TO')
+    );
+    s.triggerInstalled = featTriggerInstalled_();
+    s.emailQuotaRemaining = (function () {
+      try {
+        return MailApp.getRemainingDailyQuota();
+      } catch (e) {
+        return null;
+      }
+    })();
+    return { success: true, settings: s };
+  });
+}
+
+function saveAutomationSettings(settings, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    settings = settings || {};
+    var emails = featEmailList_(settings.reportEmails);
+    var b = function (v) {
+      return v ? 'true' : 'false';
+    };
+    var h = function (v, def, max) {
+      var n = parseInt(v, 10);
+      return String(isFinite(n) && n >= 0 && n <= max ? n : def);
+    };
+    featProps_().setProperties({
+      FEAT_REPORT_EMAILS: emails.join(','),
+      FEAT_REMINDER_ENABLED: b(settings.reminderEnabled),
+      FEAT_REMINDER_HOUR: h(settings.reminderHour, 7, 7),
+      FEAT_REMINDER_LINE: b(settings.reminderLine),
+      FEAT_REMINDER_EMAIL: b(settings.reminderEmail),
+      FEAT_DAILY_SUMMARY_ENABLED: b(settings.dailySummaryEnabled),
+      FEAT_DAILY_SUMMARY_HOUR: h(settings.dailySummaryHour, 9, 23),
+      FEAT_WEEKLY_SUMMARY_ENABLED: b(settings.weeklySummaryEnabled),
+      FEAT_SUMMARY_LINE: b(settings.summaryLine),
+      FEAT_SUMMARY_EMAIL: b(settings.summaryEmail),
+      FEAT_BACKUP_ENABLED: b(settings.backupEnabled),
+      FEAT_BACKUP_HOUR: h(settings.backupHour, 2, 23),
+      FEAT_BACKUP_KEEP_DAYS: String(Math.max(1, Math.min(365, parseInt(settings.backupKeepDays, 10) || 30)))
+    });
+    var anyOn = settings.reminderEnabled || settings.dailySummaryEnabled || settings.weeklySummaryEnabled || settings.backupEnabled;
+    var trigger = anyOn ? featEnsureTrigger_() : false;
+    featAudit_('AUTOMATION_SETTINGS', me, 'Script Properties', 'อัปเดตการแจ้งเตือน/สรุป/สำรองข้อมูล');
+    return {
+      success: true,
+      message: 'บันทึกการตั้งค่าแล้ว' + (anyOn && !trigger ? ' (ยังติดตั้งตัวตั้งเวลาไม่สำเร็จ)' : ''),
+      triggerInstalled: featTriggerInstalled_()
+    };
+  });
+}
+
+function featTriggerInstalled_() {
+  try {
+    return ScriptApp.getProjectTriggers().some(function (t) {
+      return t.getHandlerFunction() === 'featuresHourlyWorker_';
+    });
+  } catch (e) {
+    return false;
+  }
+}
+
+function featEnsureTrigger_() {
+  try {
+    if (featTriggerInstalled_()) return true;
+    ScriptApp.newTrigger('featuresHourlyWorker_').timeBased().everyHours(1).create();
+    return true;
+  } catch (e) {
+    Logger.log('Trigger install failed: ' + e);
+    return false;
+  }
+}
+
+function installFeatureTriggers(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SUPER_ADMIN');
+    return { success: featEnsureTrigger_(), triggerInstalled: featTriggerInstalled_() };
+  });
+}
+
+/**
+ * Run ONCE from the Apps Script editor as the deployment owner. It asks Google for the
+ * Drive / Mail / external-request permissions the new jobs need and installs the trigger.
+ */
+function authorizeFeatures() {
+  // Public so it appears in the editor's Run menu; refuse calls coming through the web app.
+  var active = '',
+    owner = '';
+  try {
+    active = Session.getActiveUser().getEmail();
+    owner = Session.getEffectiveUser().getEmail();
+  } catch (e) {}
+  if (!active || active !== owner) throw new Error('ให้เจ้าของสคริปต์รันฟังก์ชันนี้จาก Apps Script editor');
+  DriveApp.getFileById(SPREADSHEET_ID).getName();
+  MailApp.getRemainingDailyQuota();
+  UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
+  featProps_().setProperty('CHAT_URLFETCH_AUTHORIZED', 'true');
+  featEnsureTrigger_();
+  return 'อนุญาตสิทธิ์และติดตั้งตัวตั้งเวลาแล้ว';
+}
+
+/** Hourly trigger: runs each job once per day at its configured hour. */
+function featuresHourlyWorker_() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try {
+    var s = featGetSettings_();
+    var now = new Date();
+    var p = featParts_(now);
+    var today = featFormat_(now, 'yyyy-MM-dd');
+    var props = featProps_();
+    var due = function (key, enabled, hour) {
+      if (!enabled || p.h !== hour) return false;
+      if (props.getProperty(key) === today) return false;
+      props.setProperty(key, today);
+      return true;
+    };
+    var jobs = [];
+    if (due('FEAT_RAN_BACKUP', s.backupEnabled, s.backupHour)) jobs.push(featRunBackup_);
+    if (due('FEAT_RAN_REMINDER', s.reminderEnabled, s.reminderHour)) jobs.push(featSendReminder_);
+    if (due('FEAT_RAN_DAILY', s.dailySummaryEnabled, s.dailySummaryHour)) jobs.push(featSendDailySummary_);
+    // Weekly summary: Monday (ISO day 1) at the daily-summary hour.
+    if (p.dow === 1 && due('FEAT_RAN_WEEKLY', s.weeklySummaryEnabled, s.dailySummaryHour))
+      jobs.push(featSendWeeklySummary_);
+    lock.releaseLock();
+    lock = null;
+    jobs.forEach(function (job) {
+      withAppRequest_('feat-worker', function () {
+        try {
+          job();
+        } catch (e) {
+          featAudit_('AUTOMATION_ERROR', null, job.name || 'job', String(e && e.message ? e.message : e));
+        }
+      });
+    });
+  } finally {
+    if (lock) lock.releaseLock();
+  }
+}
+
+/** LINE push to the recipients configured on the existing notification settings page. */
+function featSendLine_(text) {
+  var props = featProps_();
+  if (props.getProperty('LINE_ENABLED') === 'false') return { sent: 0, skipped: 'LINE ปิดอยู่' };
+  var token = String(props.getProperty('LINE_CHANNEL_ACCESS_TOKEN') || '').trim();
+  var to = String(props.getProperty('LINE_TO') || '').split(/[\s,;]+/).filter(Boolean);
+  if (!token || !to.length) return { sent: 0, skipped: 'ยังไม่ได้ตั้งค่า LINE' };
+  var sent = 0,
+    errors = [];
+  to.forEach(function (recipient) {
+    try {
+      var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'post',
+        contentType: 'application/json',
+        headers: { Authorization: 'Bearer ' + token },
+        payload: JSON.stringify({ to: recipient, messages: [{ type: 'text', text: String(text).substring(0, 4900) }] }),
+        muteHttpExceptions: true
+      });
+      if (res.getResponseCode() < 300) sent++;
+      else errors.push('HTTP ' + res.getResponseCode());
+    } catch (e) {
+      errors.push(String(e.message || e));
+    }
+  });
+  return { sent: sent, errors: errors };
+}
+
+function featSendEmail_(subject, text, html) {
+  var list = featEmailList_(featGetSettings_().reportEmails);
+  if (!list.length) return { sent: 0, skipped: 'ยังไม่ได้ใส่อีเมลผู้รับ' };
+  MailApp.sendEmail({ to: list.join(','), subject: subject, body: text, htmlBody: html, name: 'ACE LIVE Tracking' });
+  return { sent: list.length };
+}
+
+function featEsc_(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/** Teams that have no figures yet for the given day. Unscoped: for scheduled jobs only. */
+function featPendingTeams_(day) {
+  var ss = openAppSpreadsheet_();
+  var sheet = featSheetForDate_(ss, day);
+  if (!sheet) return { sheetName: '', day: featParts_(day).d, pending: [], submitted: [] };
+  var parsed = featParseMonth_(sheet);
+  var d = featParts_(day).d;
+  var col = parsed.dayCols[d];
+  var status = {};
+  parsed.vjs.forEach(function (v) {
+    if (status[v.team] === undefined) status[v.team] = false;
+    var raw = col === undefined ? '' : parsed.data[v.row - 1][col];
+    if (raw !== '' && raw !== null && raw !== undefined && String(raw).trim() !== '') status[v.team] = true;
+  });
+  var pending = [],
+    submitted = [];
+  Object.keys(status).forEach(function (t) {
+    (status[t] ? submitted : pending).push(t);
+  });
+  var withMc = pending.map(function (t) {
+    var mc = '';
+    try {
+      mc = getMCNameFromTeamData_(ss, t) || '';
+    } catch (e) {}
+    return { team: t, mc: mc };
+  });
+  return { sheetName: sheet.getName(), day: d, pending: withMc, submitted: submitted };
+}
+
+function featSendReminder_() {
+  var s = featGetSettings_();
+  var day = featOpenDay_();
+  var r = featPendingTeams_(day);
+  if (!r.pending.length) return { sent: false, message: 'ทุกทีมส่งยอดแล้ว' };
+  var dateLabel = featFormat_(day, 'd/M/yyyy');
+  var lines = r.pending.map(function (p, i) {
+    return i + 1 + '. ' + p.team + (p.mc ? ' (MC: ' + p.mc + ')' : '');
+  });
+  var text =
+    '⏰ ACE LIVE — เตือนส่งยอดก่อนตัดรอบ 08:00\nยอดวันที่ ' +
+    dateLabel +
+    '\nยังไม่ส่ง ' +
+    r.pending.length +
+    ' ทีม (ส่งแล้ว ' +
+    r.submitted.length +
+    ')\n' +
+    lines.join('\n');
+  var result = {};
+  if (s.reminderLine) result.line = featSendLine_(text);
+  if (s.reminderEmail) {
+    var html =
+      '<h3>⏰ เตือนส่งยอดก่อนตัดรอบ 08:00</h3><p>ยอดวันที่ <b>' +
+      featEsc_(dateLabel) +
+      '</b>: ยังไม่ส่ง ' +
+      r.pending.length +
+      ' ทีม (ส่งแล้ว ' +
+      r.submitted.length +
+      ')</p><ol>' +
+      r.pending
+        .map(function (p) {
+          return '<li>' + featEsc_(p.team) + (p.mc ? ' — MC: ' + featEsc_(p.mc) : '') + '</li>';
+        })
+        .join('') +
+      '</ol>';
+    result.email = featSendEmail_('[ACE LIVE] ยังไม่ส่งยอด ' + r.pending.length + ' ทีม (' + dateLabel + ')', text, html);
+  }
+  return result;
+}
+
+/** Totals per VJ/team for a date range (inclusive), across monthly sheets. Unscoped. */
+function featCollectRange_(start, end) {
+  var ss = openAppSpreadsheet_();
+  var byVj = {},
+    byTeam = {},
+    byDay = {},
+    total = 0;
+  for (var day = start; day.getTime() <= end.getTime(); day = featAddDays_(day, 1)) {
+    var sheet = featSheetForDate_(ss, day);
+    var label = featFormat_(day, 'yyyy-MM-dd');
+    byDay[label] = 0;
+    if (!sheet) continue;
+    var parsed = featParseMonth_(sheet);
+    var d = featParts_(day).d;
+    parsed.vjs.forEach(function (v) {
+      var n = featNum_(v.days[d]);
+      var key = v.team + '\u0000' + v.vj;
+      if (!byVj[key]) byVj[key] = { team: v.team, vj: v.vj, total: 0, days: {} };
+      if (n === null) return;
+      byVj[key].total += n;
+      byVj[key].days[label] = n;
+      byTeam[v.team] = (byTeam[v.team] || 0) + n;
+      byDay[label] += n;
+      total += n;
+    });
+  }
+  return { byVj: byVj, byTeam: byTeam, byDay: byDay, total: total };
+}
+
+function featTop_(map, n) {
+  return Object.keys(map)
+    .map(function (k) {
+      return map[k];
+    })
+    .filter(function (x) {
+      return x.total > 0;
+    })
+    .sort(function (a, b) {
+      return b.total - a.total;
+    })
+    .slice(0, n);
+}
+
+function featSummaryReport_(start, end, title) {
+  var range = featCollectRange_(start, end);
+  var prevLen = Math.round((end - start) / 86400000) + 1;
+  var prev = featCollectRange_(featAddDays_(start, -prevLen), featAddDays_(start, -1));
+  var change = prev.total ? ((range.total - prev.total) / prev.total) * 100 : null;
+  var teams = Object.keys(range.byTeam)
+    .map(function (t) {
+      return { team: t, total: range.byTeam[t] };
+    })
+    .sort(function (a, b) {
+      return b.total - a.total;
+    });
+  var topVjs = featTop_(range.byVj, 5);
+
+  // Month forecast vs KPI for the month of `end`.
+  var forecast = null;
+  try {
+    var sheet = featSheetForDate_(openAppSpreadsheet_(), end);
+    if (sheet) forecast = featForecast_(sheet, { all: true, teams: {} });
+  } catch (e) {}
+  var behind = forecast
+    ? forecast.vjs
+        .filter(function (v) {
+          return v.target > 0 && v.status === 'behind';
+        })
+        .slice(0, 10)
+    : [];
+
+  var period =
+    featFormat_(start, 'd/M/yyyy') + (prevLen > 1 ? ' - ' + featFormat_(end, 'd/M/yyyy') : '');
+  var changeText = change === null ? '' : ' (' + (change >= 0 ? '+' : '') + change.toFixed(1) + '% จากช่วงก่อน)';
+  var text = ['📊 ACE LIVE — ' + title + ' ' + period, 'ยอดรวม: ' + featFmt_(range.total) + ' 💎' + changeText, '', '🏆 ทีมท็อป 5'];
+  teams.slice(0, 5).forEach(function (t, i) {
+    text.push(i + 1 + '. ' + t.team + ' ' + featFmt_(t.total));
+  });
+  text.push('', '⭐ VJ ท็อป 5');
+  topVjs.forEach(function (v, i) {
+    text.push(i + 1 + '. ' + v.vj + ' (' + v.team + ') ' + featFmt_(v.total));
+  });
+  if (forecast) {
+    text.push(
+      '',
+      '🎯 คาดการณ์สิ้นเดือน ' +
+        forecast.sheetName +
+        ': ' +
+        featFmt_(forecast.overall.projected) +
+        (forecast.overall.target ? ' / เป้า ' + featFmt_(forecast.overall.target) + ' (' + forecast.overall.projectedPct + '%)' : '')
+    );
+  }
+  if (behind.length) {
+    text.push('', '⚠️ VJ ที่มีแนวโน้มไม่ถึงเป้า');
+    behind.forEach(function (v) {
+      text.push('- ' + v.vj + ' (' + v.team + ') คาด ' + v.projectedPct + '% ต้องทำวันละ ' + featFmt_(v.requiredPerDay));
+    });
+  }
+
+  var row = function (cells) {
+    return '<tr>' + cells.map(function (c) {
+      return '<td style="padding:4px 10px;border-bottom:1px solid #eee">' + c + '</td>';
+    }).join('') + '</tr>';
+  };
+  var html =
+    '<div style="font-family:sans-serif;max-width:640px"><h2>📊 ' + featEsc_(title) + ' ' + featEsc_(period) + '</h2>' +
+    '<p style="font-size:18px">ยอดรวม <b>' + featFmt_(range.total) + '</b> 💎' + featEsc_(changeText) + '</p>' +
+    '<h3>🏆 ทีมท็อป 5</h3><table>' +
+    teams.slice(0, 5).map(function (t, i) {
+      return row([i + 1, featEsc_(t.team), featFmt_(t.total)]);
+    }).join('') +
+    '</table><h3>⭐ VJ ท็อป 5</h3><table>' +
+    topVjs.map(function (v, i) {
+      return row([i + 1, featEsc_(v.vj), featEsc_(v.team), featFmt_(v.total)]);
+    }).join('') +
+    '</table>' +
+    (forecast
+      ? '<h3>🎯 คาดการณ์สิ้นเดือน ' + featEsc_(forecast.sheetName) + '</h3><p>' + featFmt_(forecast.overall.projected) +
+        (forecast.overall.target ? ' / เป้า ' + featFmt_(forecast.overall.target) + ' (' + forecast.overall.projectedPct + '%)' : '') + '</p>'
+      : '') +
+    (behind.length
+      ? '<h3>⚠️ VJ ที่มีแนวโน้มไม่ถึงเป้า</h3><table>' +
+        behind.map(function (v) {
+          return row([featEsc_(v.vj), featEsc_(v.team), v.projectedPct + '%', 'ต้องทำวันละ ' + featFmt_(v.requiredPerDay)]);
+        }).join('') + '</table>'
+      : '') +
+    '</div>';
+  return { text: text.join('\n'), html: html, period: period, total: range.total };
+}
+
+function featDeliverSummary_(report, subject) {
+  var s = featGetSettings_();
+  var result = {};
+  if (s.summaryEmail) result.email = featSendEmail_(subject, report.text, report.html);
+  if (s.summaryLine) result.line = featSendLine_(report.text);
+  return result;
+}
+
+function featSendDailySummary_() {
+  var day = featLatestClosedDay_();
+  var r = featSummaryReport_(day, day, 'สรุปยอดรายวัน');
+  return featDeliverSummary_(r, '[ACE LIVE] สรุปยอดวันที่ ' + r.period);
+}
+
+function featSendWeeklySummary_() {
+  var end = featLatestClosedDay_();
+  var r = featSummaryReport_(featAddDays_(end, -6), end, 'สรุปยอดรายสัปดาห์');
+  return featDeliverSummary_(r, '[ACE LIVE] สรุปยอดรายสัปดาห์ ' + r.period);
+}
+
+/** SUPER_ADMIN test button: kind = 'reminder' | 'daily' | 'weekly' | 'backup'. */
+function runAutomationNow(kind, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    var jobs = {
+      reminder: featSendReminder_,
+      daily: featSendDailySummary_,
+      weekly: featSendWeeklySummary_,
+      backup: featRunBackup_
+    };
+    if (!jobs[kind]) throw new Error('ไม่รู้จักงานนี้');
+    var result = jobs[kind]();
+    featAudit_('AUTOMATION_TEST', me, kind, JSON.stringify(result).substring(0, 500));
+    return { success: true, result: result, message: 'ทำงานแล้ว' };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Forecast, my performance, leaderboard + streak                    */
+/* ------------------------------------------------------------------ */
+
+function featProject_(mtd, target, closedDays, daysInMonth) {
+  var remaining = Math.max(0, daysInMonth - closedDays);
+  var avg = closedDays ? mtd / closedDays : 0;
+  var projected = Math.round(mtd + avg * remaining);
+  var out = {
+    mtd: mtd,
+    target: target,
+    avgPerDay: Math.round(avg),
+    projected: projected,
+    remainingDays: remaining,
+    mtdPct: target ? Math.round((mtd / target) * 100) : null,
+    projectedPct: target ? Math.round((projected / target) * 100) : null,
+    requiredPerDay: target && remaining ? Math.max(0, Math.ceil((target - mtd) / remaining)) : 0,
+    status: 'no_target'
+  };
+  if (target) {
+    if (mtd >= target) out.status = 'achieved';
+    else if (projected >= target) out.status = 'on_track';
+    else if (projected >= target * 0.9) out.status = 'at_risk';
+    else out.status = 'behind';
+  }
+  return out;
+}
+
+function featForecast_(sheet, scope) {
+  var parsed = featParseMonth_(sheet);
+  var month = featSheetMonth_(sheet.getName());
+  var dim = month ? featDaysInMonth_(month.y, month.m) : Object.keys(parsed.dayCols).length;
+  var closed = month ? featClosedDaysInMonth_(month) : dim;
+  var kpis = featKpiMap_(sheet.getName());
+  var vjs = [],
+    teams = {},
+    overall = { mtd: 0, target: 0 };
+  parsed.vjs.forEach(function (v) {
+    if (!featCanSee_(scope, v.team, v.vj)) return;
+    var mtd = 0;
+    for (var d in v.days) {
+      var n = featNum_(v.days[d]);
+      if (n !== null) mtd += n;
+    }
+    var target = featKpiFor_(kpis, v.vj);
+    var f = featProject_(mtd, target, closed, dim);
+    f.vj = v.vj;
+    f.team = v.team;
+    vjs.push(f);
+    if (!teams[v.team]) teams[v.team] = { team: v.team, mtd: 0, target: 0, vjCount: 0 };
+    teams[v.team].mtd += mtd;
+    teams[v.team].target += target;
+    teams[v.team].vjCount++;
+    overall.mtd += mtd;
+    overall.target += target;
+  });
+  var teamList = Object.keys(teams).map(function (t) {
+    var f = featProject_(teams[t].mtd, teams[t].target, closed, dim);
+    f.team = t;
+    f.vjCount = teams[t].vjCount;
+    return f;
+  });
+  var order = { behind: 0, at_risk: 1, on_track: 2, achieved: 3, no_target: 4 };
+  vjs.sort(function (a, b) {
+    return order[a.status] - order[b.status] || (a.projectedPct || 0) - (b.projectedPct || 0);
+  });
+  teamList.sort(function (a, b) {
+    return b.projected - a.projected;
+  });
+  return {
+    sheetName: sheet.getName(),
+    daysInMonth: dim,
+    closedDays: closed,
+    overall: featProject_(overall.mtd, overall.target, closed, dim),
+    teams: teamList,
+    vjs: vjs
+  };
+}
+
+/** Month-end projection vs KPI for the teams/VJs the user may see. */
+function getMonthForecast(monthName, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var scope = mcAccessScope_(requireRole_(sessionToken, 'TEAM_READ'));
+    var sheet = featMonthSheetByName_(openAppSpreadsheet_(), monthName);
+    var f = featForecast_(sheet, scope);
+    f.success = true;
+    return f;
+  });
+}
+
+/**
+ * Consecutive closed days (ending at the latest closed day) where the VJ reached the daily
+ * goal: monthly KPI / days in month, or any diamonds when no KPI is set.
+ */
+function featStreaks_(ss, scope, endDay, maxDays) {
+  var streak = {},
+    alive = {},
+    kpiCache = {};
+  for (var i = 0; i < maxDays; i++) {
+    var day = featAddDays_(endDay, -i);
+    var sheet = featSheetForDate_(ss, day);
+    if (!sheet) break;
+    var parsed = featParseMonth_(sheet);
+    var p = featParts_(day);
+    var dim = featDaysInMonth_(p.y, p.m);
+    var kpis = kpiCache[sheet.getName()] || (kpiCache[sheet.getName()] = featKpiMap_(sheet.getName()));
+    var anyAlive = false;
+    parsed.vjs.forEach(function (v) {
+      var key = featKey_(v.vj);
+      if (i === 0) {
+        if (!featCanSee_(scope, v.team, v.vj)) return;
+        alive[key] = true;
+        streak[key] = 0;
+      }
+      if (!alive[key]) return;
+      var n = featNum_(v.days[p.d]);
+      var target = featKpiFor_(kpis, v.vj);
+      var goal = target ? target / dim : 1;
+      if (n !== null && n >= goal && n > 0) {
+        streak[key]++;
+        anyAlive = true;
+      } else alive[key] = false;
+    });
+    if (i > 0 && !anyAlive) break;
+  }
+  return streak;
+}
+
+/**
+ * Leaderboard. period = 'week' (last 7 closed days) or 'month' (month to date).
+ * VJ accounts get only their own rank, not other people's figures.
+ */
+function getLeaderboard(period, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'TEAM_READ');
+    var scope = mcAccessScope_(user);
+    var ss = openAppSpreadsheet_();
+    var end = featLatestClosedDay_();
+    var start =
+      period === 'month' ? featDateOnly_(featParts_(end).y, featParts_(end).m, 1) : featAddDays_(end, -6);
+    var range = featCollectRange_(start, end);
+    var all = featTop_(range.byVj, 100000);
+    var streaks = featStreaks_(ss, scope.vj ? { all: true, teams: {} } : scope, end, 62);
+    var ranked = all.map(function (v, i) {
+      return { rank: i + 1, vj: v.vj, team: v.team, total: v.total, streak: streaks[featKey_(v.vj)] || 0 };
+    });
+    var teams = Object.keys(range.byTeam)
+      .map(function (t) {
+        return { team: t, total: range.byTeam[t] };
+      })
+      .sort(function (a, b) {
+        return b.total - a.total;
+      })
+      .map(function (t, i) {
+        t.rank = i + 1;
+        return t;
+      });
+    var base = {
+      success: true,
+      period: period === 'month' ? 'month' : 'week',
+      from: featFormat_(start, 'yyyy-MM-dd'),
+      to: featFormat_(end, 'yyyy-MM-dd'),
+      participants: ranked.length
+    };
+    if (scope.vj) {
+      base.me = ranked.filter(function (r) {
+        return featCanSee_(scope, r.team, r.vj);
+      })[0] || null;
+      base.vjs = [];
+      base.teams = [];
+      return base;
+    }
+    base.vjs = ranked.filter(function (r) {
+      return featCanSee_(scope, r.team, r.vj);
+    }).slice(0, 100);
+    base.teams = teams.filter(function (t) {
+      return mcCanSeeTeam_(scope, t.team);
+    });
+    base.topStreaks = base.vjs
+      .filter(function (r) {
+        return r.streak > 0;
+      })
+      .sort(function (a, b) {
+        return b.streak - a.streak;
+      })
+      .slice(0, 10);
+    return base;
+  });
+}
+
+/**
+ * "My performance". VJ: own daily figures, forecast vs KPI, rank, streak, last months.
+ * MC/OP/SUPER_ADMIN: their teams' forecast plus the days the MC was on duty.
+ */
+function getMyPerformance(monthName, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'TEAM_READ');
+    var scope = mcAccessScope_(user);
+    var ss = openAppSpreadsheet_();
+    var sheet = featMonthSheetByName_(ss, monthName);
+    var parsed = featParseMonth_(sheet);
+    var forecast = featForecast_(sheet, scope);
+    var out = {
+      success: true,
+      role: user.role,
+      name: user.name,
+      sheetName: sheet.getName(),
+      allSheets: getMonthlySheets_(ss).map(function (s) {
+        return s.getName();
+      }),
+      forecast: forecast
+    };
+
+    if (scope.vj) {
+      var mine = parsed.vjs.filter(function (v) {
+        return featCanSee_(scope, v.team, v.vj);
+      });
+      out.linked = mine.length > 0;
+      out.daily = {};
+      mine.forEach(function (v) {
+        for (var d in v.days) {
+          var n = featNum_(v.days[d]);
+          var raw = v.days[d] == null ? '' : String(v.days[d]).trim();
+          out.daily[d] = n !== null ? (out.daily[d] || 0) + n : out.daily[d] != null ? out.daily[d] : raw;
+        }
+      });
+      out.me = forecast.vjs[0] || null;
+      out.history = featHistory_(ss, scope, sheet, 3);
+      var board = featLeaderboardFor_(ss, scope, sheet);
+      out.rank = board.rank;
+      out.participants = board.participants;
+      out.streak = board.streak;
+      return out;
+    }
+
+    // MC view: days on duty (MC row contains the user's name) and team results those days.
+    var ids = scope.identities || [featKey_(user.name), featKey_(user.username)];
+    var duty = [];
+    Object.keys(parsed.mcRows).forEach(function (team) {
+      if (!mcCanSeeTeam_(scope, team)) return;
+      var mcRow = parsed.data[parsed.mcRows[team] - 1] || [];
+      for (var d in parsed.dayCols) {
+        var who = featKey_(mcRow[parsed.dayCols[d]]);
+        if (!who || ids.indexOf(who) < 0) continue;
+        var total = 0;
+        parsed.vjs.forEach(function (v) {
+          if (v.team !== team) return;
+          var n = featNum_(v.days[d]);
+          if (n !== null) total += n;
+        });
+        duty.push({ day: +d, team: team, total: total });
+      }
+    });
+    duty.sort(function (a, b) {
+      return a.day - b.day;
+    });
+    out.dutyDays = duty;
+    out.dutyTotal = duty.reduce(function (s, x) {
+      return s + x.total;
+    }, 0);
+    out.dutyAvg = duty.length ? Math.round(out.dutyTotal / duty.length) : 0;
+    out.teamDaily = featTeamDaily_(parsed, scope);
+    return out;
+  });
+}
+
+function featTeamDaily_(parsed, scope) {
+  var out = {};
+  parsed.vjs.forEach(function (v) {
+    if (!featCanSee_(scope, v.team, v.vj)) return;
+    var t = out[v.team] || (out[v.team] = {});
+    for (var d in v.days) {
+      var n = featNum_(v.days[d]);
+      if (n !== null) t[d] = (t[d] || 0) + n;
+    }
+  });
+  return out;
+}
+
+function featHistory_(ss, scope, sheet, months) {
+  var sheets = getMonthlySheets_(ss);
+  var idx = -1;
+  for (var i = 0; i < sheets.length; i++) if (sheets[i].getName() === sheet.getName()) idx = i;
+  var out = [];
+  for (var j = Math.max(0, idx - months); j <= idx; j++) {
+    var p = featParseMonth_(sheets[j]);
+    var kpis = featKpiMap_(sheets[j].getName());
+    var total = 0,
+      target = 0;
+    p.vjs.forEach(function (v) {
+      if (!featCanSee_(scope, v.team, v.vj)) return;
+      for (var d in v.days) {
+        var n = featNum_(v.days[d]);
+        if (n !== null) total += n;
+      }
+      target += featKpiFor_(kpis, v.vj);
+    });
+    out.push({ month: sheets[j].getName(), total: total, target: target });
+  }
+  return out;
+}
+
+function featLeaderboardFor_(ss, scope, sheet) {
+  var parsed = featParseMonth_(sheet);
+  var totals = {};
+  parsed.vjs.forEach(function (v) {
+    var key = featKey_(v.vj);
+    for (var d in v.days) {
+      var n = featNum_(v.days[d]);
+      if (n !== null) totals[key] = (totals[key] || 0) + n;
+    }
+    if (totals[key] === undefined) totals[key] = 0;
+  });
+  var mine = parsed.vjs.filter(function (v) {
+    return featCanSee_(scope, v.team, v.vj);
+  })[0];
+  var keys = Object.keys(totals).sort(function (a, b) {
+    return totals[b] - totals[a];
+  });
+  var res = { rank: null, participants: keys.length, streak: 0 };
+  if (!mine) return res;
+  var myKey = featKey_(mine.vj);
+  res.rank = keys.indexOf(myKey) + 1;
+  res.streak = featStreaks_(ss, scope, featLatestClosedDay_(), 62)[myKey] || 0;
+  return res;
+}
+
+/* ------------------------------------------------------------------ */
+/* Home-screen install                                                  */
+/* ------------------------------------------------------------------ */
+
+/** Called from doGet: meta tags so the app opens full-screen from a phone home screen. */
+function featuresDecorateOutput_(output) {
+  [
+    ['mobile-web-app-capable', 'yes'],
+    ['apple-mobile-web-app-capable', 'yes']
+  ].forEach(function (tag) {
+    try {
+      output.addMetaTag(tag[0], tag[1]);
+    } catch (e) {}
+  });
+  try {
+    var icon = featAppIconUrl_();
+    if (icon) output.setFaviconUrl(icon);
+  } catch (e) {}
+  return output;
+}
+
+function featAppIconUrl_() {
+  var cached = CacheService.getScriptCache().get('feat_icon_url');
+  if (cached !== null) return cached;
+  var url = '';
+  try {
+    var sheet = openAppSpreadsheet_().getSheetByName('App_Config');
+    if (sheet && sheet.getLastRow()) {
+      sheet
+        .getRange(1, 1, sheet.getLastRow(), 2)
+        .getDisplayValues()
+        .forEach(function (r) {
+          if (String(r[0]).trim().toLowerCase() === 'app_icon_url') url = String(r[1]).trim();
+        });
+    }
+  } catch (e) {}
+  if (!/^https:\/\/[^\s"'<>]+\.(png|ico)(\?[^\s"'<>]*)?$/i.test(url)) url = '';
+  CacheService.getScriptCache().put('feat_icon_url', url, 3600);
+  return url;
+}
