@@ -36,6 +36,45 @@ function logSystemData(action, username, sheetTarget, details, status) {
 }
 
 /**
+ * ระบบ Session ฝั่ง Server: สร้าง token ตอนล็อกอินแล้วเก็บไว้ใน CacheService (อายุ 6 ชม.)
+ * ใช้ตรวจสิทธิ์ฝั่ง Server แทนการเชื่อค่า role ที่ส่งมาจากหน้าเว็บ
+ */
+var SESSION_TTL_SECONDS = 21600;
+
+function createSessionToken(user) {
+  var token = Utilities.getUuid();
+  CacheService.getScriptCache().put('session_' + token, JSON.stringify(user), SESSION_TTL_SECONDS);
+  return token;
+}
+
+function getSessionUser(token) {
+  if (!token) return null;
+  var cached = CacheService.getScriptCache().get('session_' + token.toString());
+  if (!cached) return null;
+  try { return JSON.parse(cached); } catch (e) { return null; }
+}
+
+function logoutUser(token) {
+  if (token) CacheService.getScriptCache().remove('session_' + token.toString());
+  return { success: true };
+}
+
+/**
+ * รันฟังก์ชันภายใต้ Script Lock เพื่อป้องกันการเขียนชีตพร้อมกันหลายคน (ข้อมูลทับกัน / แถวซ้ำ)
+ */
+function withScriptLock(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) {
+    return { success: false, message: 'ระบบกำลังบันทึกข้อมูลของผู้ใช้อื่นอยู่ กรุณาลองใหม่อีกครั้ง' };
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * ดึงข้อมูล System Logs ไปแสดงบน Frontend Web App
  */
 function getSystemLogs(actionFilter, limit) {
@@ -102,14 +141,20 @@ function loginUser(username, password) {
 
       if (userInSheet === inputUser && passInSheet === inputPass) {
         var activeName = nameInSheet || data[i][0].toString().trim();
+        var sessionUser = {
+          username: data[i][0].toString().trim(),
+          name: activeName,
+          role: roleInSheet
+        };
         logSystemData('LOGIN', activeName, 'System', 'เข้าสู่ระบบสำเร็จ สถานะ: ' + roleInSheet, 'SUCCESS');
         return {
           success: true,
           message: 'เข้าสู่ระบบสำเร็จ',
-          user: { 
-            username: data[i][0].toString().trim(), 
-            name: activeName,
-            role: roleInSheet 
+          user: {
+            username: sessionUser.username,
+            name: sessionUser.name,
+            role: sessionUser.role,
+            token: createSessionToken(sessionUser)
           }
         };
       }
@@ -308,8 +353,10 @@ function getInitialData(targetSheetName) {
     var teamsSet = {};
     var teamsList = [];
 
+    // อ่านคอลัมน์ทีมครั้งเดียว แทนการเรียก getValue() ทีละแถว (เร็วขึ้นมากเมื่อชีตมีหลายแถว)
+    var teamColValues = sheet.getRange(1, cols.teamCol + 1, lastRow, 1).getValues();
     for (var i = 0; i < lastRow; i++) {
-      var val = sheet.getRange(i + 1, cols.teamCol + 1).getValue();
+      var val = teamColValues[i][0];
       val = val ? val.toString().trim() : '';
       if (val && !isHeaderOrReserved(val) && !teamsSet[val]) {
         teamsSet[val] = true;
@@ -414,6 +461,10 @@ function getVJsByTeam(teamName, date, targetSheetName) {
 }
 
 function saveDailyData(payload) {
+  return withScriptLock(function () { return saveDailyDataUnlocked_(payload); });
+}
+
+function saveDailyDataUnlocked_(payload) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var targetSheetName = payload.targetSheetName || payload.sheetName;
@@ -587,19 +638,29 @@ function getSummaryData(targetSheetName) {
   }
 }
 
-function deleteKPITarget(row, userRole) {
+function deleteKPITarget(row, sessionToken) {
   try {
-    if (userRole && userRole.toString().toUpperCase() !== 'SUPER_ADMIN') {
+    // ตรวจสิทธิ์จาก session ฝั่ง Server (เดิมถ้าไม่ส่ง role มา การตรวจจะถูกข้ามไป ทำให้ใครก็ลบได้)
+    var user = getSessionUser(sessionToken);
+    if (!user) {
+      return { success: false, message: 'Session หมดอายุ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่' };
+    }
+    if (user.role !== 'SUPER_ADMIN') {
+      logSystemData('DELETE_KPI', user.name, 'KPI_Targets', 'พยายามลบ KPI แถวที่ ' + row + ' โดยไม่มีสิทธิ์', 'FAILED');
       return { success: false, message: 'สิทธิ์ไม่พอ! เฉพาะ SUPER_ADMIN เท่านั้นที่สามารถลบรายการได้' };
     }
-    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = ss.getSheetByName('KPI_Targets');
-    if (sheet && row > 1 && row <= sheet.getLastRow()) {
-      sheet.deleteRow(row);
-      logSystemData('DELETE_KPI', 'User (' + (userRole || 'ADMIN') + ')', 'KPI_Targets', 'ลบรายการ KPI แถวที่ ' + row, 'SUCCESS');
-      return { success: true, message: 'ลบรายการ KPI เรียบร้อยแล้ว' };
-    }
-    return { success: false, message: 'ไม่พบรายการที่ต้องการลบ' };
+    return withScriptLock(function () {
+      var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+      var sheet = ss.getSheetByName('KPI_Targets');
+      var rowNum = parseInt(row, 10);
+      if (sheet && rowNum > 1 && rowNum <= sheet.getLastRow()) {
+        var vjName = sheet.getRange(rowNum, 1).getValue();
+        sheet.deleteRow(rowNum);
+        logSystemData('DELETE_KPI', user.name, 'KPI_Targets', 'ลบรายการ KPI แถวที่ ' + rowNum + ' (VJ: ' + vjName + ')', 'SUCCESS');
+        return { success: true, message: 'ลบรายการ KPI เรียบร้อยแล้ว' };
+      }
+      return { success: false, message: 'ไม่พบรายการที่ต้องการลบ' };
+    });
   } catch (err) {
     return { success: false, message: err.toString() };
   }
@@ -696,6 +757,10 @@ function getKPIData(monthFilter, teamFilter) {
 }
 
 function saveKPITarget(payload) {
+  return withScriptLock(function () { return saveKPITargetUnlocked_(payload); });
+}
+
+function saveKPITargetUnlocked_(payload) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName('KPI_Targets');
@@ -741,6 +806,10 @@ function saveKPITarget(payload) {
 }
 
 function saveBulkKPITargets(payloadArray) {
+  return withScriptLock(function () { return saveBulkKPITargetsUnlocked_(payloadArray); });
+}
+
+function saveBulkKPITargetsUnlocked_(payloadArray) {
   try {
     if (!payloadArray || !payloadArray.length) return { success: false, message: 'ไม่มีข้อมูลสำหรับบันทึก' };
 
@@ -779,6 +848,8 @@ function saveBulkKPITargets(payloadArray) {
         sheet.getRange(foundRow, 1, 1, 5).setValues([[vjName, target, updatedBy, updatedAt, monthVal]]);
       } else {
         sheet.appendRow([vjName, target, updatedBy, updatedAt, monthVal]);
+        // จำแถวที่เพิ่งเพิ่ม เพื่อไม่ให้ชื่อซ้ำในชุดเดียวกันถูกเพิ่มเป็นแถวใหม่ซ้ำอีก
+        existingData.push([vjName, target, updatedBy, updatedAt, monthVal]);
       }
     });
 
@@ -896,15 +967,11 @@ function createGoogleDocReport(targetSheetName, userName) {
     body.appendParagraph('สรุปตัวเลขสำคัญ (Executive Summary / 核心数据摘要):').setBold(true);
     var summaryTable = body.appendTable();
     var sRow = summaryTable.appendTableRow();
-    sRow.appendTableCell('💎 ยอด Diamond รวมทั้งหมด (Diamond 总计):
-' + summaryData.grandTotal.toLocaleString() + ' 💎').setBackgroundColor('#f8fafc');
-    sRow.appendTableCell('🏆 ทีมอันดับ 1 (第一名团队):
-' + (summaryData.teamsSummary.length > 0 ? summaryData.teamsSummary[0].teamName : '-')).setBackgroundColor('#f8fafc');
-    sRow.appendTableCell('👑 VJ MVP (MVP 主播):
-' + (summaryData.topVJs.length > 0 ? summaryData.topVJs[0].vjName : '-')).setBackgroundColor('#f8fafc');
+    sRow.appendTableCell('💎 ยอด Diamond รวมทั้งหมด (Diamond 总计):\n' + summaryData.grandTotal.toLocaleString() + ' 💎').setBackgroundColor('#f8fafc');
+    sRow.appendTableCell('🏆 ทีมอันดับ 1 (第一名团队):\n' + (summaryData.teamsSummary.length > 0 ? summaryData.teamsSummary[0].teamName : '-')).setBackgroundColor('#f8fafc');
+    sRow.appendTableCell('👑 VJ MVP (MVP 主播):\n' + (summaryData.topVJs.length > 0 ? summaryData.topVJs[0].vjName : '-')).setBackgroundColor('#f8fafc');
 
-    body.appendParagraph('
-1. สรุปผลการดำเนินงานแยกตามทีม (Team Performance Summary / 团队业绩汇总):').setBold(true);
+    body.appendParagraph('\n1. สรุปผลการดำเนินงานแยกตามทีม (Team Performance Summary / 团队业绩汇总):').setBold(true);
     var teamTable = body.appendTable();
     var tHeader = teamTable.appendTableRow();
     tHeader.appendTableCell('#').setBackgroundColor('#0f172a');

@@ -1191,6 +1191,8 @@
     }
 
     function logout() {
+      if (loggedUserInfo && loggedUserInfo.token) google.script.run.logoutUser(loggedUserInfo.token);
+      loggedUserInfo = null;
       sessionStorage.removeItem('ace_logged_user');
       showLoginScreen();
       showToast('ออกจากระบบเรียบร้อยแล้ว', 'success');
@@ -2508,7 +2510,8 @@ function renderVJList() {
             loadKPIData();
           } else showToast('ลบล้มเหลว: ' + res.message, 'error');
         })
-        .deleteKPITarget(row);
+        .withFailureHandler(function(err) { showToast('ลบล้มเหลว: ' + err.message, 'error'); })
+        .deleteKPITarget(row, loggedUserInfo ? loggedUserInfo.token : '');
     }
 
     function exportKPIToExcel() {
