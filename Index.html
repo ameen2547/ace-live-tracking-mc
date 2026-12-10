@@ -3286,6 +3286,86 @@
     .feat-prof-card{display:flex;gap:12px;align-items:center;border:1px solid var(--ace-border,#e2d8f1);border-radius:14px;padding:12px;background:#fff}
     .feat-prof-card .n{font-weight:700;color:#3b0764;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .feat-prof-card .m{font-size:.72rem;color:#6b5a7e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    /* Profile page (v2): original violet palette */
+    .feat-avatar.xs{width:18px;height:18px;font-size:.5rem;border:0}
+    #featMyProfile.fp-hero{padding:0;overflow:hidden}
+    .fp-hero-cover{height:96px;background:linear-gradient(120deg,#9258cf 0%,#7545bd 45%,#563b82 100%);position:relative}
+    .fp-hero-cover::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 20%,rgba(255,255,255,.22),transparent 45%),radial-gradient(circle at 10% 110%,rgba(255,255,255,.15),transparent 40%)}
+    .fp-hero-tag{position:absolute;left:20px;top:16px;z-index:1;color:#fff;font-size:.75rem;font-weight:600;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:4px 12px}
+    .fp-hero-body{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 20px;padding:0 22px 20px}
+    .fp-hero-ava{position:relative;width:112px;height:112px;margin-top:-56px;border-radius:999px;border:4px solid #fff;background:#ede4fa;box-shadow:0 10px 24px -10px rgba(59,7,100,.45);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .fp-hero-ava img{width:100%;height:100%;border-radius:999px;object-fit:cover}
+    .fp-hero-ava>span{font-size:2rem;font-weight:700;color:#5b2f9c}
+    .fp-cam{position:absolute;right:-2px;bottom:2px;width:34px;height:34px;border-radius:999px;background:#7545bd;color:#fff;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:.8rem;cursor:pointer;box-shadow:0 4px 10px rgba(59,7,100,.3)}
+    .fp-hero-info{flex:1;min-width:220px;padding-top:12px}
+    .fp-hero-name{font-size:1.35rem;font-weight:700;color:#30213f;line-height:1.25}
+    .fp-hero-nick{font-size:1rem;font-weight:500;color:#7545bd}
+    .fp-hero-note{margin-top:8px;font-size:.82rem;color:#5b4a70}
+    .fp-hero-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .fp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .fp-chip{display:inline-flex;align-items:center;gap:5px;font-size:.74rem;color:#5b4a70;background:#f8f5fd;border:1px solid #e2d8f1;border-radius:999px;padding:3px 10px}
+    .fp-chip.strong{background:#7545bd;border-color:#7545bd;color:#fff;font-weight:600}
+    .fp-stats{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border:1px solid #e2d8f1;border-radius:14px;background:#f8f5fd;margin-bottom:16px}
+    .fp-stat-text{font-size:.82rem;color:#5b4a70}
+    .fp-stat-text b{color:#3b0764}
+    .fp-progress{flex:1;min-width:120px;height:8px;border-radius:999px;background:#e9e0f6;overflow:hidden}
+    .fp-progress>div{height:100%;border-radius:999px;background:linear-gradient(90deg,#9258cf,#623b91)}
+    .fp-group{margin-bottom:18px}
+    .fp-group-head{display:flex;align-items:center;gap:8px;font-weight:700;color:#3b0764;font-size:.9rem;margin:0 2px 10px}
+    .fp-count{font-weight:500;font-size:.72rem;color:#6b5a7e;background:#f3effb;border-radius:999px;padding:2px 8px}
+    .fp-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+    .fp-card{position:relative;background:#fff;border:1px solid #e2d8f1;border-radius:16px;overflow:hidden;text-align:center;padding:0 12px 12px;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+    .fp-card.editable{cursor:pointer}
+    .fp-card.editable:hover,.fp-card.editable:focus-visible{transform:translateY(-2px);border-color:#c4aee6;box-shadow:0 12px 24px -14px rgba(59,7,100,.45);outline:none}
+    .fp-cover{height:52px;margin:0 -12px;background:linear-gradient(120deg,#ede4fa,#ddd0f2)}
+    .fp-card:nth-child(3n+2) .fp-cover{background:linear-gradient(120deg,#e9defa,#d6c6f0)}
+    .fp-card:nth-child(3n) .fp-cover{background:linear-gradient(120deg,#f1e8fb,#e2d4f4)}
+    .fp-edit{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:999px;background:rgba(255,255,255,.9);color:#7545bd;display:flex;align-items:center;justify-content:center;font-size:.72rem;box-shadow:0 2px 6px rgba(59,7,100,.15);opacity:.85}
+    .fp-ava{position:relative;width:76px;height:76px;margin:-38px auto 8px;border-radius:999px;border:3px solid #fff;background:#ede4fa;box-shadow:0 6px 14px -8px rgba(59,7,100,.5);display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .fp-ava>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .fp-ava>span:first-child{font-weight:700;color:#5b2f9c;font-size:1.3rem}
+    .fp-ava.empty{border-style:dashed;border-color:#c4aee6}
+    .fp-ava-add{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:24px;height:24px;border-radius:999px;background:#7545bd;color:#fff;font-size:.62rem;display:flex;align-items:center;justify-content:center;z-index:1;box-shadow:0 2px 6px rgba(59,7,100,.35)}
+    .fp-ava.empty>span:first-child{margin-top:-10px}
+    .fp-name{font-weight:700;color:#30213f;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .fp-nick{font-size:.78rem;color:#7545bd;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .fp-nick.muted{color:#a594bd}
+    .fp-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:8px}
+    .fp-pill{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:600;color:#5b2f9c;background:#f3effb;border-radius:999px;padding:2px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .fp-pill.ghost{background:transparent;border:1px solid #e2d8f1;font-weight:500;color:#6b5a7e}
+    .fp-pill.warn{background:#fef3c7;color:#92400e}
+    .fp-contact{font-size:.72rem;color:#5b4a70;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .fp-foot{margin-top:10px;padding-top:8px;border-top:1px dashed #e9e0f6;font-size:.68rem;color:#8a7aa0;display:flex;align-items:center;justify-content:center;gap:5px}
+    .fp-dot{width:7px;height:7px;border-radius:999px;background:#d4c6ea;display:inline-block}
+    .fp-dot.ok{background:#10b981}
+    .fp-modal>div{padding:0;overflow:auto;max-width:480px}
+    .fp-modal-cover{height:84px;background:linear-gradient(120deg,#9258cf 0%,#7545bd 45%,#563b82 100%);display:flex;align-items:flex-start;justify-content:space-between;padding:14px 16px;color:#fff}
+    .fp-modal-title{font-weight:700;font-size:.95rem}
+    .fp-x{width:30px;height:30px;border-radius:999px;border:0;background:rgba(255,255,255,.18);color:#fff;cursor:pointer}
+    .fp-modal-ava{display:flex;justify-content:center;margin-top:-52px}
+    .fp-drop{position:relative;cursor:pointer;display:block;border-radius:999px}
+    .fp-drop.over .fp-ava-lg{outline:3px dashed #7545bd;outline-offset:4px}
+    .fp-drop.busy .fp-ava-lg{opacity:.5}
+    .fp-ava-lg{width:120px;height:120px;border-radius:999px;border:4px solid #fff;background:#ede4fa;box-shadow:0 10px 24px -10px rgba(59,7,100,.5);display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .fp-ava-lg img{width:100%;height:100%;object-fit:cover}
+    .fp-ava-lg span{font-size:2.2rem;font-weight:700;color:#5b2f9c}
+    .fp-modal-name{text-align:center;font-weight:700;color:#30213f;font-size:1.1rem;margin-top:8px}
+    .fp-modal-hint{text-align:center;font-size:.74rem;color:#8a7aa0;margin:4px 20px 0}
+    .fp-link{border:0;background:none;cursor:pointer;font-size:.74rem;font-weight:600;color:#7545bd;padding:0 0 0 6px}
+    .fp-link.danger{color:#be123c}
+    .fp-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 20px 0}
+    .fp-form .fp-wide{grid-column:1/-1}
+    .fp-modal-meta{font-size:.7rem;color:#a594bd;padding:10px 20px 0}
+    .fp-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:16px 20px 20px}
+    @media (max-width:640px){
+      .fp-hero-body{justify-content:center;text-align:center}
+      .fp-hero-info{min-width:100%;padding-top:0}
+      .fp-chips,.fp-hero-actions{justify-content:center}
+      .fp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      .fp-form{grid-template-columns:1fr}
+      .fp-filter{width:100%}
+      .fp-filter button{flex:1}
+    }
   </style>
   <style id="ace-layout-fixes">
 /* ===== ACE layout fixes (v9): font, spacing and mobile fixes; keeps the original colors ===== */
@@ -7454,7 +7534,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
             </div>
             <input id="featProfSearch" class="feat-input" placeholder="ค้นหาชื่อ ทีม หรือชื่อเล่น" oninput="featRenderProfiles()" style="flex:1;max-width:340px" />
           </div>
-          <div id="featProfList" class="feat-prof-grid"></div>
+          <div id="featProfList"></div>
         </section>
       </div>
       <!-- ===== /Feature pack ===== -->
@@ -9060,15 +9140,23 @@ function featLoadProfiles() {
 function featRenderMyProfile() {
   var me = featState.dir.me, p = me.profile || {};
   var img = p.image ? safeImageUrl(p.image) : '';
-  document.getElementById('featMyProfile').innerHTML =
-    '<div class="feat-row" style="align-items:flex-start;gap:16px">' +
-    (img ? '<img class="feat-avatar lg" src="' + img + '" alt="">' : '<span class="feat-avatar lg">' + featInitials(me.name || me.key) + '</span>') +
-    '<div style="flex:1;min-width:200px"><h3 class="feat-section-title" style="margin:0">' + featEsc(me.name || me.key) + (p.nickname ? ' <span class="feat-sub">(' + featEsc(p.nickname) + ')</span>' : '') + '</h3>' +
-    '<p class="feat-sub">' + featEsc(me.key) + ' · ' + featEsc(me.role) + '</p>' +
-    (p.contact ? '<p class="feat-sub">ติดต่อ: ' + featEsc(p.contact) + '</p>' : '') +
-    (p.note ? '<p class="feat-sub">' + featEsc(p.note) + '</p>' : '') +
-    '<div class="feat-row" style="margin-top:10px"><button type="button" class="feat-btn primary" onclick="featEditProfile(\'USER\',' + featJs(me.key) + ')"><i class="fa-solid fa-pen"></i> แก้ไขโปรไฟล์ของฉัน</button>' +
-    '<button type="button" class="feat-btn" onclick="switchNavPage(\'changePassword\')"><i class="fa-solid fa-key"></i> เปลี่ยนรหัสผ่าน</button></div></div></div>';
+  var roleLabel = { SUPER_ADMIN: 'Super Admin', ADMIN: 'MC · Admin', VJ: 'VJ', OP: 'OP' }[me.role] || me.role || '-';
+  var box = document.getElementById('featMyProfile');
+  box.classList.add('fp-hero');
+  box.innerHTML =
+    '<div class="fp-hero-cover"><span class="fp-hero-tag"><i class="fa-solid fa-id-badge"></i> โปรไฟล์ของฉัน</span></div>' +
+    '<div class="fp-hero-body">' +
+      '<div class="fp-hero-ava">' + (img ? '<img src="' + img + '" alt="">' : '<span>' + featInitials(me.name || me.key) + '</span>') +
+        '<button type="button" class="fp-cam" title="เปลี่ยนรูป" aria-label="เปลี่ยนรูปโปรไฟล์" onclick="featEditProfile(\'USER\',' + featJs(me.key) + ')"><i class="fa-solid fa-camera"></i></button></div>' +
+      '<div class="fp-hero-info">' +
+        '<div class="fp-hero-name">' + featEsc(me.name || me.key) + (p.nickname ? ' <span class="fp-hero-nick">(' + featEsc(p.nickname) + ')</span>' : '') + '</div>' +
+        '<div class="fp-chips"><span class="fp-chip strong">' + featEsc(roleLabel) + '</span><span class="fp-chip"><i class="fa-solid fa-user"></i> ' + featEsc(me.key) + '</span>' +
+          (p.contact ? '<span class="fp-chip"><i class="fa-solid fa-phone"></i> ' + featEsc(p.contact) + '</span>' : '') + '</div>' +
+        (p.note ? '<p class="fp-hero-note">' + featEsc(p.note) + '</p>' : '') +
+      '</div>' +
+      '<div class="fp-hero-actions"><button type="button" class="feat-btn primary" onclick="featEditProfile(\'USER\',' + featJs(me.key) + ')"><i class="fa-solid fa-pen"></i> แก้ไขโปรไฟล์</button>' +
+        '<button type="button" class="feat-btn" onclick="switchNavPage(\'changePassword\')"><i class="fa-solid fa-key"></i> เปลี่ยนรหัสผ่าน</button></div>' +
+    '</div>';
 }
 function featJs(v) { return JSON.stringify(String(v)).replace(/"/g, '&quot;'); }
 function featProfileTab(tab) {
@@ -9080,24 +9168,68 @@ function featProfileItems() {
   var d = featState.dir;
   if (!d) return [];
   if (featState.profTab === 'TEAM') return d.teams.map(function (t) { return { type: 'TEAM', key: t.key, title: t.key, meta: 'โลโก้ทีม', profile: t.profile, canEdit: t.canEdit }; });
-  if (featState.profTab === 'USER') return d.users.map(function (u) { return { type: 'USER', key: u.key, title: u.name || u.key, meta: u.key + ' · ' + (u.role || '-') + (u.disabled ? ' · ปิดใช้งาน' : ''), profile: u.profile, canEdit: u.canEdit }; });
-  return d.vjs.map(function (v) { return { type: 'VJ', key: v.key, title: v.key, meta: (v.team || '-') + (v.tiktokId ? ' · @' + String(v.tiktokId).replace(/^@/, '') : ''), profile: v.profile, canEdit: v.canEdit, team: v.team, fallback: v.fallback }; });
+  if (featState.profTab === 'USER') return d.users.map(function (u) { return { type: 'USER', key: u.key, title: u.name || u.key, meta: u.key + ' · ' + (u.role || '-') + (u.disabled ? ' · ปิดใช้งาน' : ''), profile: u.profile, canEdit: u.canEdit, role: u.role, disabled: u.disabled }; });
+  return d.vjs.map(function (v) { return { type: 'VJ', key: v.key, title: v.key, meta: (v.team || '-') + (v.tiktokId ? ' · @' + String(v.tiktokId).replace(/^@/, '') : ''), profile: v.profile, canEdit: v.canEdit, team: v.team, fallback: v.fallback, tiktokId: v.tiktokId }; });
+}
+function featProfFilter(f) {
+  featState.profFilter = f;
+  featRenderProfiles();
+}
+function featProfCard(it) {
+  var p = it.profile || {};
+  var own = p.image ? safeImageUrl(p.image) : '';
+  var ava = own
+    ? '<img src="' + own + '" alt="">'
+    : (function () {
+        var fb = it.fallback ? safeImageUrl(it.fallback) : '';
+        return '<span>' + featInitials(it.title) + '</span>' + (fb ? '<img src="' + fb + '" alt="" loading="lazy" onerror="this.remove()">' : '');
+      })();
+  var open = it.canEdit ? ' role="button" tabindex="0" onclick="featEditProfile(' + featJs(it.type) + ',' + featJs(it.key) + ')" onkeydown="if(event.key===\'Enter\')this.click()"' : '';
+  var meta = [];
+  if (it.type === 'VJ' && it.team) meta.push('<span class="fp-pill">' + featAvatar('TEAM', it.team, 'xs') + featEsc(it.team) + '</span>');
+  if (it.tiktokId) meta.push('<span class="fp-pill ghost">@' + featEsc(String(it.tiktokId).replace(/^@/, '')) + '</span>');
+  if (it.type === 'USER') meta.push('<span class="fp-pill">' + featEsc(it.role || '-') + '</span>' + (it.disabled ? '<span class="fp-pill warn">ปิดใช้งาน</span>' : ''));
+  return '<article class="fp-card' + (it.canEdit ? ' editable' : '') + '"' + open + '>' +
+    '<div class="fp-cover"></div>' +
+    (it.canEdit ? '<span class="fp-edit" aria-hidden="true"><i class="fa-solid fa-pen"></i></span>' : '') +
+    '<div class="fp-ava' + (own ? '' : ' empty') + '">' + ava + (!own && it.canEdit ? '<span class="fp-ava-add"><i class="fa-solid fa-camera"></i></span>' : '') + '</div>' +
+    '<div class="fp-name">' + featEsc(it.title) + '</div>' +
+    (p.nickname ? '<div class="fp-nick">“' + featEsc(p.nickname) + '”</div>' : '<div class="fp-nick muted">' + (it.type === 'TEAM' ? 'โลโก้ทีม' : 'ยังไม่มีชื่อเล่น') + '</div>') +
+    (meta.length ? '<div class="fp-meta">' + meta.join('') + '</div>' : '') +
+    (p.contact ? '<div class="fp-contact"><i class="fa-solid fa-phone"></i> ' + featEsc(p.contact) + '</div>' : '') +
+    '<div class="fp-foot">' + (own ? '<span class="fp-dot ok"></span>มีรูปแล้ว' : '<span class="fp-dot"></span>ยังไม่มีรูป') + (p.updatedAt ? ' · ' + featEsc(String(p.updatedAt).slice(0, 10)) : '') + '</div>' +
+  '</article>';
 }
 function featRenderProfiles() {
   var q = (document.getElementById('featProfSearch').value || '').trim().toLowerCase();
-  var items = featProfileItems().filter(function (it) {
+  var filter = featState.profFilter || 'all';
+  var all = featProfileItems();
+  var withPhoto = all.filter(function (it) { return it.profile && it.profile.image; }).length;
+  var items = all.filter(function (it) {
     var p = it.profile || {};
+    if (filter === 'photo' && !p.image) return false;
+    if (filter === 'nophoto' && p.image) return false;
     return !q || (it.title + ' ' + it.meta + ' ' + (p.nickname || '')).toLowerCase().indexOf(q) >= 0;
   });
-  document.getElementById('featProfList').innerHTML = items.length ? items.map(function (it) {
-    var p = it.profile || {};
-    var img = p.image || '';
-    return '<div class="feat-prof-card">' + (img ? '<img class="feat-avatar lg" style="width:56px;height:56px" src="' + safeImageUrl(img) + '" alt="">' : featAvatar(it.type, it.key, 'lg', it.fallback).replace('class="feat-avatar lg"', 'class="feat-avatar lg" style="width:56px;height:56px;font-size:1rem"')) +
-      '<div style="min-width:0;flex:1"><div class="n">' + featEsc(it.title) + (p.nickname ? ' · ' + featEsc(p.nickname) : '') + '</div><div class="m">' + featEsc(it.meta) + '</div>' +
-      (p.contact ? '<div class="m">' + featEsc(p.contact) + '</div>' : '') +
-      (it.canEdit ? '<button type="button" class="feat-btn small" style="margin-top:6px" onclick="featEditProfile(' + featJs(it.type) + ',' + featJs(it.key) + ')">' + (img ? 'แก้ไข' : 'เพิ่มรูป / ข้อมูล') + '</button>' : '') +
-      '</div></div>';
-  }).join('') : '<div class="feat-empty">ไม่พบรายการ</div>';
+  var pct = all.length ? Math.round((withPhoto / all.length) * 100) : 0;
+  var label = { VJ: 'VJ', TEAM: 'ทีม', USER: 'ผู้ใช้' }[featState.profTab];
+  var stats = '<div class="fp-stats"><div class="fp-stat-text"><b>' + featN(all.length) + '</b> ' + label + ' · มีรูป <b>' + featN(withPhoto) + '</b> · ยังไม่มีรูป <b>' + featN(all.length - withPhoto) + '</b></div>' +
+    '<div class="fp-progress" title="มีรูปแล้ว ' + pct + '%"><div style="width:' + pct + '%"></div></div>' +
+    '<div class="feat-seg fp-filter" role="group" aria-label="กรองรูป">' +
+      [['all', 'ทั้งหมด'], ['photo', 'มีรูป'], ['nophoto', 'ยังไม่มีรูป']].map(function (f) {
+        return '<button type="button" class="' + (filter === f[0] ? 'on' : '') + '" onclick="featProfFilter(\'' + f[0] + '\')">' + f[1] + '</button>';
+      }).join('') + '</div></div>';
+  var body;
+  if (!items.length) body = '<div class="feat-empty">ไม่พบรายการ</div>';
+  else if (featState.profTab === 'VJ' && !q) {
+    var groups = {}, order = [];
+    items.forEach(function (it) { var t = it.team || 'ไม่ระบุทีม'; if (!groups[t]) { groups[t] = []; order.push(t); } groups[t].push(it); });
+    body = order.map(function (t) {
+      return '<div class="fp-group"><div class="fp-group-head">' + featAvatar('TEAM', t, 'sm') + '<span>' + featEsc(t) + '</span><span class="fp-count">' + groups[t].length + ' คน</span></div>' +
+        '<div class="fp-grid">' + groups[t].map(featProfCard).join('') + '</div></div>';
+    }).join('');
+  } else body = '<div class="fp-grid">' + items.map(featProfCard).join('') + '</div>';
+  document.getElementById('featProfList').innerHTML = stats + body;
 }
 function featFindProfileItem(type, key) {
   if (type === 'USER' && featState.dir && featState.dir.me.key === key) return { type: 'USER', key: key, title: featState.dir.me.name || key, profile: featState.dir.me.profile, canEdit: true };
@@ -9144,37 +9276,49 @@ function featEditProfile(type, key) {
   var it = featFindProfileItem(type, key);
   if (!it) return showToast('ไม่พบโปรไฟล์', 'error');
   var p = it.profile || {};
-  var state = { image: null, remove: false };
+  var state = { image: null, thumb: null, remove: false };
   var wrap = document.createElement('div');
-  wrap.className = 'feat-modal';
+  wrap.className = 'feat-modal fp-modal';
   wrap.setAttribute('role', 'dialog');
   wrap.setAttribute('aria-modal', 'true');
   var label = { VJ: 'โปรไฟล์ VJ', USER: 'โปรไฟล์ผู้ใช้', TEAM: 'โลโก้ทีม' }[type];
-  wrap.innerHTML = '<div><h3 class="feat-title">' + featEsc(label) + ' · ' + featEsc(it.title) + '</h3>' +
-    '<div class="feat-row" style="margin-top:14px;gap:14px"><span data-preview>' + (p.image ? '<img class="feat-avatar lg" src="' + safeImageUrl(p.image) + '" alt="">' : '<span class="feat-avatar lg">' + featInitials(it.title) + '</span>') + '</span>' +
-    '<div class="space-y-2"><label class="feat-btn primary" style="cursor:pointer"><i class="fa-solid fa-upload"></i> เลือกรูป<input type="file" accept="image/*" data-file style="display:none"></label>' +
-    '<button type="button" class="feat-btn small danger" data-remove' + (p.image ? '' : ' style="display:none"') + '>ลบรูป</button><p class="feat-sub">ระบบย่อรูปเป็นสี่เหลี่ยมจัตุรัสให้อัตโนมัติ</p></div></div>' +
+  var avatarHtml = function (src) { return src ? '<img src="' + safeImageUrl(src) + '" alt="">' : '<span>' + featInitials(it.title) + '</span>'; };
+  wrap.innerHTML = '<div>' +
+    '<div class="fp-modal-cover"><div class="fp-modal-title">' + featEsc(label) + '</div><button type="button" class="fp-x" data-cancel aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button></div>' +
+    '<div class="fp-modal-ava"><label class="fp-drop" title="คลิกหรือลากรูปมาวาง"><span data-preview class="fp-ava-lg">' + avatarHtml(p.image) + '</span>' +
+      '<span class="fp-cam"><i class="fa-solid fa-camera"></i></span><input type="file" accept="image/*" data-file style="display:none"></label></div>' +
+    '<div class="fp-modal-name">' + featEsc(it.title) + '</div>' +
+    '<div class="fp-modal-hint">คลิกที่รูป หรือลากรูปมาวาง · ระบบครอปเป็นสี่เหลี่ยมจัตุรัสให้อัตโนมัติ' +
+      ' <button type="button" class="fp-link danger" data-remove' + (p.image ? '' : ' style="display:none"') + '><i class="fa-solid fa-trash"></i> ลบรูป</button></div>' +
     (type === 'TEAM' ? '' :
-      '<div class="space-y-3" style="margin-top:14px"><div class="feat-field"><label class="feat-label">ชื่อเล่น</label><input class="feat-input" data-f="nickname" maxlength="60" value="' + featEsc(p.nickname || '') + '"></div>' +
-      '<div class="feat-field"><label class="feat-label">ช่องทางติดต่อ (เบอร์ / LINE)</label><input class="feat-input" data-f="contact" maxlength="200" value="' + featEsc(p.contact || '') + '"></div>' +
-      '<div class="feat-field"><label class="feat-label">หมายเหตุ</label><textarea class="feat-input" data-f="note" rows="2" maxlength="500">' + featEsc(p.note || '') + '</textarea></div></div>') +
-    '<div class="feat-row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="feat-btn" data-cancel>ยกเลิก</button><button type="button" class="feat-btn primary" data-save>บันทึก</button></div></div>';
+      '<div class="fp-form"><div class="feat-field"><label class="feat-label">ชื่อเล่น</label><input class="feat-input" data-f="nickname" maxlength="60" placeholder="เช่น น้องมิว" value="' + featEsc(p.nickname || '') + '"></div>' +
+      '<div class="feat-field"><label class="feat-label">ช่องทางติดต่อ (เบอร์ / LINE)</label><input class="feat-input" data-f="contact" maxlength="200" placeholder="เช่น 08x-xxx-xxxx / LINE: @id" value="' + featEsc(p.contact || '') + '"></div>' +
+      '<div class="feat-field fp-wide"><label class="feat-label">หมายเหตุ</label><textarea class="feat-input" data-f="note" rows="2" maxlength="500">' + featEsc(p.note || '') + '</textarea></div></div>') +
+    (p.updatedBy || p.updatedAt ? '<div class="fp-modal-meta">แก้ไขล่าสุด ' + featEsc(p.updatedAt || '') + (p.updatedBy ? ' โดย ' + featEsc(p.updatedBy) : '') + '</div>' : '') +
+    '<div class="fp-modal-actions"><button type="button" class="feat-btn" data-cancel>ยกเลิก</button><button type="button" class="feat-btn primary" data-save><i class="fa-solid fa-check"></i> บันทึก</button></div></div>';
   document.body.appendChild(wrap);
   var close = function () { wrap.remove(); };
-  var preview = wrap.querySelector('[data-preview]'), removeBtn = wrap.querySelector('[data-remove]');
-  wrap.querySelector('[data-cancel]').onclick = close;
+  var preview = wrap.querySelector('[data-preview]'), removeBtn = wrap.querySelector('[data-remove]'), drop = wrap.querySelector('.fp-drop');
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-cancel]'), function (b) { b.onclick = close; });
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
   wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-  wrap.querySelector('[data-file]').onchange = function (e) {
-    var file = e.target.files && e.target.files[0];
+  var useFile = function (file) {
+    if (!file) return;
+    drop.classList.add('busy');
     featResizeImage(file).then(function (r) {
       state.image = r.image; state.thumb = r.thumb; state.remove = false;
-      preview.innerHTML = '<img class="feat-avatar lg" src="' + safeImageUrl(r.image) + '" alt="">';
+      preview.innerHTML = avatarHtml(r.image);
       removeBtn.style.display = '';
-    }).catch(function (err) { showToast(err.message, 'error'); });
+    }).catch(function (err) { showToast(err.message, 'error'); }).then(function () { drop.classList.remove('busy'); });
   };
-  removeBtn.onclick = function () {
+  wrap.querySelector('[data-file]').onchange = function (e) { useFile(e.target.files && e.target.files[0]); };
+  drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+  drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); useFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
+  removeBtn.onclick = function (e) {
+    e.preventDefault();
     state.image = null; state.thumb = null; state.remove = true;
-    preview.innerHTML = '<span class="feat-avatar lg">' + featInitials(it.title) + '</span>';
+    preview.innerHTML = avatarHtml('');
     removeBtn.style.display = 'none';
   };
   var saveBtn = wrap.querySelector('[data-save]');
@@ -9190,7 +9334,7 @@ function featEditProfile(type, key) {
       featLoadProfiles();
     }, null, saveBtn);
   };
-  wrap.querySelector('[data-cancel]').focus();
+  (wrap.querySelector('[data-f="nickname"]') || saveBtn).focus();
 }
 /* ---------- CSV export of any feature table ---------- */
 function featCsvCell(text) {
