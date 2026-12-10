@@ -459,6 +459,7 @@ function resetManagedUserPassword(username, sessionToken) {
       if (!u) throw new Error('ไม่พบบัญชีนี้');
       var pw = featTempPassword_();
       featWritePassword_(sheet, u.row, pw);
+      featRevokeSessions_(u.username, null);
       featAudit_('USER_RESET_PASSWORD', me, 'Admin_Users', 'รีเซ็ตรหัสผ่าน ' + u.username);
       return {
         success: true,
@@ -489,6 +490,50 @@ function deleteManagedUser(username, sessionToken) {
 }
 
 /** Any signed-in user can change their own password after confirming the current one. */
+/* Session revocation: a password change/reset signs the account out everywhere (within ~60s,
+   the role-cache window in requireRole_). Sessions keep living in CacheService; we only record
+   the time of the last revocation per account and compare it with the session's issue time. */
+function featSessionKey_(token) {
+  return (
+    'ace_session_' +
+    Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(token || ''))
+    ).substring(0, 40)
+  );
+}
+
+function featRevokeProp_(username) {
+  return 'FEAT_REVOKE_' + featKey_(username).replace(/[^a-z0-9_.@-]/g, '_').substring(0, 80);
+}
+
+function featRevokeSessions_(username, keepToken) {
+  var now = Date.now();
+  featProps_().setProperty(featRevokeProp_(username), String(now));
+  if (!keepToken) return;
+  try {
+    var cache = CacheService.getScriptCache();
+    var key = featSessionKey_(keepToken);
+    var raw = cache.get(key);
+    if (!raw) return;
+    var u = JSON.parse(raw);
+    u.featIssuedAt = now + 1;
+    var ttl = Math.max(60, Math.min(21600, Math.floor((Number(u.sessionExpiresAt) - now) / 1000) || 21600));
+    cache.put(key, JSON.stringify(u), ttl);
+  } catch (e) {}
+}
+
+/** Called by requireRole_ (Code.gs) whenever it re-reads the account. */
+function featSessionRevoked_(user) {
+  try {
+    var at = Number(featProps_().getProperty(featRevokeProp_(user.username)) || 0);
+    if (!at) return false;
+    var issued = Number(user.featIssuedAt) || Number(user.sessionExpiresAt) - 21600 * 1000;
+    return issued < at;
+  } catch (e) {
+    return false;
+  }
+}
+
 function changeMyPassword(currentPassword, newPassword, sessionToken) {
   return featRun_(sessionToken, function () {
     var me = requireRole_(sessionToken, 'SESSION');
@@ -508,6 +553,7 @@ function changeMyPassword(currentPassword, newPassword, sessionToken) {
       }
       if (stored === pw) throw new Error('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม');
       featWritePassword_(sheet, u.row, pw);
+      featRevokeSessions_(u.username, sessionToken); // sign out other devices, keep this one
       cache.remove(key);
       featAudit_('USER_CHANGE_PASSWORD', me, 'Admin_Users', 'เปลี่ยนรหัสผ่านตัวเอง');
       return { success: true, message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว' };
@@ -917,6 +963,12 @@ function authorizeFeatures() {
   UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
   featProps_().setProperty('CHAT_URLFETCH_AUTHORIZED', 'true');
   featEnsureTrigger_();
+  // Also the on-edit trigger that refreshes caches when someone edits the sheet directly.
+  try {
+    if (typeof setupPerformanceCacheTrigger_ === 'function') setupPerformanceCacheTrigger_();
+  } catch (e) {
+    Logger.log('Edit trigger not installed: ' + e);
+  }
   Logger.log('อนุญาตสิทธิ์และติดตั้งตัวตั้งเวลาแล้ว');
   return 'อนุญาตสิทธิ์และติดตั้งตัวตั้งเวลาแล้ว';
 }
@@ -1779,7 +1831,10 @@ function featuresApplyProfileImages_(map) {
       var image = '';
       [p.nameB, p.nameH, p.tiktokId && String(p.tiktokId).replace(/^@/, '')].some(function (name) {
         var hit = name && profiles['VJ|' + featKey_(name)];
-        if (hit && hit.image) image = hit.image;
+        // A short reference instead of the photo itself: summary payloads list every VJ up to
+        // three times, so inlining photos would add megabytes. The page resolves it from the
+        // image map it already holds (getProfileImages, cached in the browser).
+        if (hit && hit.image) image = featImageRef_('VJ', hit.key);
         return !!image;
       });
       if (image) p.profilePic = image;
@@ -1787,6 +1842,21 @@ function featuresApplyProfileImages_(map) {
     });
   } catch (e) {}
   return map;
+}
+
+function featImageRef_(type, key) {
+  return 'ace-img:' + type + ':' + encodeURIComponent(featKey_(key));
+}
+
+/** Turns an ace-img: reference back into the stored thumbnail (server-side consumers). */
+function featResolveImageRef_(value) {
+  var m = /^ace-img:(VJ|USER|TEAM):(.+)$/.exec(String(value || ''));
+  if (!m) return String(value || '');
+  try {
+    return featProfileImage_(m[1], decodeURIComponent(m[2]));
+  } catch (e) {
+    return '';
+  }
 }
 
 /** Called from getTeamProfileImages (Code.gs): an uploaded team logo wins over URL/TikTok. */
@@ -2008,4 +2078,134 @@ function saveProfile(profile, sessionToken) {
       return { success: true, message: 'บันทึกโปรไฟล์แล้ว', image: finalThumb, rev: featProfileRev_() };
     });
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* 8. System health + cache reset (SUPER_ADMIN)                         */
+/* ------------------------------------------------------------------ */
+
+var FEAT_CELL_WARN_ = 300000; // appReadGrid_ refuses reads above 500,000 cells
+var FEAT_WORKBOOK_LIMIT_ = 10000000; // Google Sheets limit per spreadsheet
+
+function getSystemHealth(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SUPER_ADMIN');
+    var started = Date.now();
+    var ss = openAppSpreadsheet_();
+    var sheets = [],
+      totalCells = 0,
+      warnings = [];
+    ss.getSheets().forEach(function (sh) {
+      var rows = sh.getLastRow(),
+        cols = sh.getLastColumn(),
+        maxCells = (sh.getMaxRows ? sh.getMaxRows() : rows) * (sh.getMaxColumns ? sh.getMaxColumns() : cols);
+      totalCells += maxCells;
+      var used = rows * cols;
+      var item = { name: sh.getName(), rows: rows, cols: cols, cells: used, allocated: maxCells, level: 'ok' };
+      if (used > FEAT_CELL_WARN_) {
+        item.level = used > 500000 ? 'bad' : 'warn';
+        warnings.push('ชีต ' + item.name + ' มี ' + used.toLocaleString() + ' เซลล์ ' + (used > 500000 ? 'เกินขีดที่ระบบอ่านได้ (500,000)' : 'ใกล้ขีดที่ระบบอ่านได้ (500,000)') + ' ควรย้ายข้อมูลเก่าไปเก็บ');
+      }
+      sheets.push(item);
+    });
+    sheets.sort(function (a, b) {
+      return b.cells - a.cells;
+    });
+    if (totalCells > FEAT_WORKBOOK_LIMIT_ * 0.7)
+      warnings.push('ไฟล์ใช้ ' + Math.round((totalCells / FEAT_WORKBOOK_LIMIT_) * 100) + '% ของขีดจำกัด 10 ล้านเซลล์ ควรลบแถว/คอลัมน์ว่าง หรือย้ายเดือนเก่าไปไฟล์อื่น');
+
+    var handlers = [];
+    try {
+      handlers = ScriptApp.getProjectTriggers().map(function (t) {
+        return t.getHandlerFunction();
+      });
+    } catch (e) {}
+    var triggers = {
+      featuresHourlyWorker_: handlers.indexOf('featuresHourlyWorker_') >= 0,
+      invalidateRevenueFromEdit_: handlers.indexOf('invalidateRevenueFromEdit_') >= 0,
+      all: handlers
+    };
+    if (!triggers.featuresHourlyWorker_) warnings.push('ยังไม่ได้ติดตั้งตัวตั้งเวลางานอัตโนมัติ: เจ้าของสคริปต์รัน authorizeFeatures ใน Apps Script editor');
+    if (!triggers.invalidateRevenueFromEdit_)
+      warnings.push('ยังไม่มีตัวจับการแก้ไขชีต: ถ้าแก้ยอดในชีตโดยตรง หน้าเว็บจะอัปเดตช้าสุด ~5 นาที (หรือกด "ล้างแคช") รัน authorizeFeatures เพื่อติดตั้ง');
+
+    var jobs = featJobStatus_();
+    Object.keys(jobs).forEach(function (k) {
+      if (jobs[k] && !jobs[k].ok) warnings.push('งาน ' + FEAT_JOBS_[k] + ' ล่าสุดไม่สำเร็จ: ' + jobs[k].text);
+    });
+
+    var profiles = featProfiles_(),
+      profileCount = 0,
+      withPhoto = 0;
+    Object.keys(profiles).forEach(function (k) {
+      profileCount++;
+      if (profiles[k].image) withPhoto++;
+    });
+    var oldPhotos = 0;
+    try {
+      var ps = featProfileSheet_(false);
+      if (ps && ps.getLastRow() > 1)
+        ps.getRange(2, 4, ps.getLastRow() - 1, 7)
+          .getValues()
+          .forEach(function (r) {
+            if (r[0] && !r[6]) oldPhotos++;
+          });
+    } catch (e) {}
+    if (oldPhotos) warnings.push(oldPhotos + ' โปรไฟล์ยังใช้รูปแบบเก่า (ไม่มีรูปย่อ) อัปโหลดรูปใหม่อีกครั้งจะโหลดเร็วขึ้น');
+
+    var quota = null;
+    try {
+      quota = MailApp.getRemainingDailyQuota();
+    } catch (e) {}
+    var props = featProps_();
+    var readStart = Date.now(),
+      readMs = null,
+      current = '';
+    try {
+      var target = getTargetSheet_();
+      if (target) {
+        current = target.getName();
+        appReadGrid_(target, target.getLastRow(), target.getLastColumn());
+        readMs = Date.now() - readStart;
+      }
+    } catch (e) {}
+    return {
+      success: true,
+      checkedAt: featFormat_(new Date(), 'yyyy-MM-dd HH:mm:ss'),
+      warnings: warnings,
+      sheets: sheets,
+      totalCells: totalCells,
+      workbookLimit: FEAT_WORKBOOK_LIMIT_,
+      triggers: triggers,
+      jobs: jobs,
+      profiles: { count: profileCount, withPhoto: withPhoto, withoutThumb: oldPhotos },
+      emailQuotaRemaining: quota,
+      lineConfigured: !!(props.getProperty('LINE_CHANNEL_ACCESS_TOKEN') && props.getProperty('LINE_TO')),
+      currentSheet: current,
+      currentSheetReadMs: readMs,
+      revenueRev: typeof revenueCacheVersion_ === 'function' ? revenueCacheVersion_() : null,
+      profileRev: featProfileRev_(),
+      elapsedMs: Date.now() - started
+    };
+  });
+}
+
+/** Forget every cached read (after editing sheets directly, or if a page looks stale). */
+function clearAppCaches(sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    if (typeof invalidateRevenueCache_ === 'function') invalidateRevenueCache_();
+    featProps_().setProperty('FEAT_PROFILE_REV', String(Math.max(Date.now(), (Number(featProfileRev_()) || 0) + 1)));
+    featAudit_('CACHE_CLEAR', me, 'Cache', 'ล้างแคชข้อมูลทั้งหมด');
+    return { success: true, message: 'ล้างแคชแล้ว หน้าเว็บจะอ่านข้อมูลล่าสุดจากชีต' };
+  });
+}
+
+/** Called by invalidateRevenueFromEdit_ (Code.gs): a direct edit of the Profiles sheet refreshes avatars. */
+function featuresOnSheetEdit_(event) {
+  try {
+    var sheet = event && event.range && event.range.getSheet ? event.range.getSheet() : null;
+    if (sheet && sheet.getName() === FEAT_PROFILE_SHEET_)
+      featProps_().setProperty('FEAT_PROFILE_REV', String(Math.max(Date.now(), (Number(featProfileRev_()) || 0) + 1)));
+  } catch (e) {}
 }

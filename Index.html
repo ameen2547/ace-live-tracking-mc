@@ -4136,6 +4136,15 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           <i class="fa-solid fa-robot text-base"></i><span>แจ้งเตือน / สำรองข้อมูล</span>
         </button>
         <button
+          id="navBtnHealth"
+          type="button"
+          data-mobile-overflow="true"
+          onclick="switchNavPage('health')"
+          class="hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3"
+        >
+          <i class="fa-solid fa-heart-pulse text-base"></i><span>สุขภาพระบบ</span>
+        </button>
+        <button
           id="navBtnChangePassword"
           type="button"
           data-mobile-overflow="true"
@@ -7268,6 +7277,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
               <button type="button" id="featLbWeek" class="on" onclick="featLoadLeaderboard('week')">7 วันล่าสุด</button>
               <button type="button" id="featLbMonth" onclick="featLoadLeaderboard('month')">เดือนนี้</button>
             </div>
+            <button type="button" class="feat-btn" onclick="featTableCsv('featLbBody','leaderboard')"><i class="fa-solid fa-file-csv"></i> CSV</button>
           </div>
         </section>
         <div id="featLbBody" class="space-y-6"></div>
@@ -7291,6 +7301,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                 <option value="no_target">ไม่มีเป้า</option>
               </select>
               <button type="button" class="feat-btn" onclick="featLoadForecast()"><i class="fa-solid fa-rotate"></i> รีเฟรช</button>
+              <button type="button" class="feat-btn" onclick="featTableCsv('featFcBody','forecast')"><i class="fa-solid fa-file-csv"></i> CSV</button>
             </div>
           </div>
         </section>
@@ -7304,6 +7315,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
               <h2 class="feat-title"><i class="fa-solid fa-pen-ruler"></i> ประวัติการแก้ยอด</h2>
               <p class="feat-sub">ใครบันทึกหรือแก้ยอดของใคร วันไหน จากเท่าไหร่เป็นเท่าไหร่ (เริ่มเก็บตั้งแต่ติดตั้งเวอร์ชันนี้)</p>
             </div>
+            <button type="button" class="feat-btn" onclick="featTableCsv('featEhBody','edit-history')"><i class="fa-solid fa-file-csv"></i> CSV</button>
           </div>
           <div class="feat-row" style="margin-top:12px">
             <div class="feat-field"><label class="feat-label" for="featEhMonth">เดือน</label><select id="featEhMonth" class="feat-input"></select></div>
@@ -7337,6 +7349,22 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           </div>
           <div id="featUserBody" class="feat-table-wrap"></div>
         </section>
+      </div>
+
+      <div id="pageHealth" class="hidden space-y-6">
+        <section class="feat-card">
+          <div class="feat-head">
+            <div>
+              <h2 class="feat-title"><i class="fa-solid fa-heart-pulse"></i> สุขภาพระบบ</h2>
+              <p class="feat-sub">ขนาดชีต ตัวตั้งเวลา งานอัตโนมัติ และแคช · ถ้าแก้ข้อมูลในชีตโดยตรงแล้วหน้าเว็บยังไม่อัปเดต กด "ล้างแคช"</p>
+            </div>
+            <div class="feat-row">
+              <button type="button" class="feat-btn" onclick="featLoadHealth()"><i class="fa-solid fa-rotate"></i> ตรวจใหม่</button>
+              <button type="button" class="feat-btn primary" id="featHealthClear" onclick="featClearCaches()"><i class="fa-solid fa-broom"></i> ล้างแคช</button>
+            </div>
+          </div>
+        </section>
+        <div id="featHealthBody" class="space-y-6"></div>
       </div>
 
       <div id="pageAutomation" class="hidden space-y-6">
@@ -8501,7 +8529,8 @@ var FEAT_PAGES = {
   users: { btn: 'navBtnUsers', page: 'pageUsers', roles: ['SUPER_ADMIN'], load: function () { featLoadUsers(); } },
   automation: { btn: 'navBtnAutomation', page: 'pageAutomation', roles: ['SUPER_ADMIN'], load: function () { featLoadAutomation(); } },
   changePassword: { btn: 'navBtnChangePassword', page: 'pageChangePassword', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () {} },
-  profiles: { btn: 'navBtnProfiles', page: 'pageProfiles', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadProfiles(); } }
+  profiles: { btn: 'navBtnProfiles', page: 'pageProfiles', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadProfiles(); } },
+  health: { btn: 'navBtnHealth', page: 'pageHealth', roles: ['SUPER_ADMIN'], load: function () { featLoadHealth(); } }
 };
 function featRole() { return String((loggedUserInfo && loggedUserInfo.role) || '').toUpperCase(); }
 function featEsc(v) { return escapeHtml(v == null ? '' : String(v)); }
@@ -8632,8 +8661,24 @@ function featShowPage(key) {
       featAnomalyModal(res.anomalies, function () { confirmed = true; saveData.apply(self, args); });
     }, function () { if (timer) { clearTimeout(timer); proceed(); } });
   };
+  // Uploaded photos arrive as short "ace-img:TYPE:key" references (see featImageRef_ in Features.gs).
+  var originalSafeImage = safeImageUrl;
+  safeImageUrl = function (value) { return originalSafeImage(featResolveImg(value)); };
+  if (typeof loadReportImage === 'function') {
+    var originalReportImage = loadReportImage;
+    loadReportImage = function (url) { return originalReportImage(featResolveImg(url)); };
+  }
   featApplyRole(featRole());
 })();
+function featResolveImg(value) {
+  var s = String(value == null ? '' : value);
+  if (s.indexOf('ace-img:') !== 0) return value;
+  var m = /^ace-img:(VJ|USER|TEAM):(.+)$/.exec(s);
+  if (!m) return '';
+  var key = m[2];
+  try { key = decodeURIComponent(key); } catch (e) {}
+  return featImageFor(m[1], key);
+}
 function featAnomalyModal(list, onConfirm) {
   var wrap = document.createElement('div');
   wrap.className = 'feat-modal';
@@ -9146,6 +9191,71 @@ function featEditProfile(type, key) {
     }, null, saveBtn);
   };
   wrap.querySelector('[data-cancel]').focus();
+}
+/* ---------- CSV export of any feature table ---------- */
+function featCsvCell(text) {
+  var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (/^[=+@\t\r]/.test(t) || (/^-./.test(t) && !/^-[\d.,]+$/.test(t))) t = "'" + t; // no spreadsheet formulas
+  return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+function featTableCsv(containerId, name) {
+  var box = document.getElementById(containerId);
+  var tables = box ? box.querySelectorAll('table') : [];
+  if (!tables.length) return showToast('ยังไม่มีข้อมูลให้ดาวน์โหลด', 'warning');
+  var lines = [];
+  Array.prototype.forEach.call(tables, function (table, ti) {
+    if (ti) lines.push('');
+    var card = table.closest('.feat-card');
+    var title = card && card.querySelector('.feat-section-title, h3');
+    if (tables.length > 1 && title) lines.push(featCsvCell(title.textContent));
+    Array.prototype.forEach.call(table.rows, function (row) {
+      lines.push(Array.prototype.map.call(row.cells, function (c) { var k = c.cloneNode(true); Array.prototype.forEach.call(k.querySelectorAll('.feat-avatar'), function (n) { n.remove(); }); return featCsvCell(k.textContent); }).join(','));
+    });
+  });
+  var stamp = new Date().toISOString().slice(0, 10);
+  var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'ace-' + name + '-' + stamp + '.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ---------- system health ---------- */
+function featLoadHealth() {
+  featLoading('featHealthBody', 'กำลังตรวจระบบ...');
+  featCall('getSystemHealth', [], featRenderHealth, function (m) { featError('featHealthBody', m); });
+}
+function featRenderHealth(h) {
+  var warn = h.warnings && h.warnings.length
+    ? h.warnings.map(function (w) { return '<div class="feat-note warn" style="margin-top:6px">' + featEsc(w) + '</div>'; }).join('')
+    : '<div class="feat-note ok">ไม่พบปัญหา</div>';
+  var pct = Math.round((h.totalCells / h.workbookLimit) * 1000) / 10;
+  var tile = function (label, value, sub) { return '<div class="feat-stat"><div class="k">' + label + '</div><div class="v">' + value + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>'; };
+  var tiles = '<div class="feat-grid">' +
+    tile('เซลล์ทั้งไฟล์', featN(h.totalCells), pct + '% ของ 10 ล้าน') +
+    tile('อ่านชีตเดือนปัจจุบัน', h.currentSheetReadMs == null ? '-' : featN(h.currentSheetReadMs) + ' ms', featEsc(h.currentSheet || '')) +
+    tile('โปรไฟล์', featN(h.profiles.count), 'มีรูป ' + featN(h.profiles.withPhoto)) +
+    tile('โควตาอีเมลวันนี้', h.emailQuotaRemaining == null ? '-' : featN(h.emailQuotaRemaining), 'LINE ' + (h.lineConfigured ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้งค่า')) +
+    '</div>';
+  var trig = '<p class="feat-sub" style="margin-top:10px">ตัวตั้งเวลา: งานอัตโนมัติ ' + (h.triggers.featuresHourlyWorker_ ? '✅' : '❌') + ' · ตัวจับการแก้ไขชีต ' + (h.triggers.invalidateRevenueFromEdit_ ? '✅' : '❌') + ' · ทั้งหมด ' + h.triggers.all.length + ' ตัว · ตรวจเมื่อ ' + featEsc(h.checkedAt) + ' (' + featN(h.elapsedMs) + ' ms)</p>';
+  var rows = h.sheets.map(function (sh) {
+    var color = sh.level === 'bad' ? '#b91c1c' : sh.level === 'warn' ? '#b45309' : '';
+    return '<tr><td>' + featEsc(sh.name) + '</td><td class="num">' + featN(sh.rows) + '</td><td class="num">' + featN(sh.cols) + '</td><td class="num"' + (color ? ' style="color:' + color + ';font-weight:700"' : '') + '>' + featN(sh.cells) + '</td><td class="num">' + featN(sh.allocated) + '</td></tr>';
+  }).join('');
+  document.getElementById('featHealthBody').innerHTML =
+    '<section class="feat-card"><h3 class="feat-section-title">สิ่งที่ควรดู</h3>' + warn + '</section>' +
+    '<section class="feat-card">' + tiles + trig + featJobStatusHtml(h.jobs) + '</section>' +
+    '<section class="feat-card"><h3 class="feat-section-title">ขนาดแต่ละชีต</h3><p class="feat-sub">ชีตที่ใช้เกิน 300,000 เซลล์จะเริ่มช้า ระบบอ่านได้สูงสุด 500,000 เซลล์ต่อครั้ง · "จองไว้" คือแถว×คอลัมน์ทั้งหมดรวมช่องว่าง ซึ่งนับรวมในขีดจำกัด 10 ล้านเซลล์</p>' +
+    '<div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>ชีต</th><th class="num">แถว</th><th class="num">คอลัมน์</th><th class="num">เซลล์ที่ใช้</th><th class="num">จองไว้</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+}
+function featClearCaches() {
+  featCall('clearAppCaches', [], function (res) {
+    showToast(res.message || 'ล้างแคชแล้ว', 'success');
+    try { featImgStore() && featImgStore().removeItem(FEAT_IMG_CACHE_KEY); } catch (e) {}
+    featLoadProfileImages();
+    featLoadHealth();
+  }, null, document.getElementById('featHealthClear'));
 }
 /* ===== /feature pack ===== */
 

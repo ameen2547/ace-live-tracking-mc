@@ -1351,6 +1351,11 @@ function requireRole_(sessionToken, minimumRole) {
     user.role = cachedRole.role;
     user.name = cachedRole.name;
   } else {
+    // Features.gs: a password change/reset revokes older sessions of that account.
+    if (typeof featSessionRevoked_ === 'function' && featSessionRevoked_(user)) {
+      CacheService.getScriptCache().remove(key);
+      throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    }
     var accountSheet = openAppSpreadsheet_().getSheetByName('Admin_Users');
     if (!accountSheet || accountSheet.getLastRow() < 2)
       throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งานแล้ว');
@@ -7579,6 +7584,7 @@ function bonusGetPersonImages(targetSheetName, offset, sessionToken) {
     for (var i = start; i < end; i++) {
       var person = people[i],
         url = String(person.profilePic || '');
+      if (typeof featResolveImageRef_ === 'function') url = featResolveImageRef_(url);
       if (/^data:image\/(png|jpeg|webp);base64,/.test(url)) {
         // Photo uploaded on the profile page (Features.gs): already an inline image.
         images[String(person.vjName || '').normalize('NFKC').trim().toLowerCase()] = url;
@@ -9399,6 +9405,7 @@ function getRevenueDetails(month, kind, key, sessionToken) {
 }
 function invalidateRevenueFromEdit_(event) {
   invalidateRevenueCache_();
+  if (typeof featuresOnSheetEdit_ === 'function') featuresOnSheetEdit_(event);
 }
 
 /** Run once from the Apps Script editor as project owner after updating the files.
