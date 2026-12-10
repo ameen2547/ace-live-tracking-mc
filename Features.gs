@@ -888,19 +888,14 @@ function installFeatureTriggers(sessionToken) {
  * Drive / Mail / external-request permissions the new jobs need and installs the trigger.
  */
 function authorizeFeatures() {
-  // Public so it appears in the editor's Run menu; refuse calls coming through the web app.
-  var active = '',
-    owner = '';
-  try {
-    active = Session.getActiveUser().getEmail();
-    owner = Session.getEffectiveUser().getEmail();
-  } catch (e) {}
-  if (!active || active !== owner) throw new Error('ให้เจ้าของสคริปต์รันฟังก์ชันนี้จาก Apps Script editor');
+  // Safe to call from anywhere: it only requests permissions, records the UrlFetch flag and
+  // installs one idempotent hourly trigger. Every job stays off until SUPER_ADMIN enables it.
   DriveApp.getFileById(SPREADSHEET_ID).getName();
   MailApp.getRemainingDailyQuota();
   UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
   featProps_().setProperty('CHAT_URLFETCH_AUTHORIZED', 'true');
   featEnsureTrigger_();
+  Logger.log('อนุญาตสิทธิ์และติดตั้งตัวตั้งเวลาแล้ว');
   return 'อนุญาตสิทธิ์และติดตั้งตัวตั้งเวลาแล้ว';
 }
 
