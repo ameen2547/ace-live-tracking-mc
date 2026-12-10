@@ -132,22 +132,26 @@ function featSheetMonth_(name) {
 
 /**
  * Parse a monthly sheet into VJ rows. Each VJ: { team, vj, row, days: {1: raw, ...} }.
- * Memoised per request.
+ * Returns a compact structure (no raw grid) so it fits in CacheService: memoised per request
+ * and cached for a few minutes across requests. The cache key carries the revenue data
+ * version, which saveDailyData bumps, so a save is visible on the next request.
  */
+var FEAT_MONTH_CACHE_SECONDS_ = 300;
 function featParseMonth_(sheet) {
   var name = sheet.getName();
   var load = function () {
     var lastRow = sheet.getLastRow(),
       lastCol = sheet.getLastColumn();
-    var out = { name: name, dayCols: {}, vjs: [], teams: [], mcRows: {}, data: [] };
+    var out = { name: name, dayCols: {}, vjs: [], teams: [], mcRows: {}, mcDays: {} };
     if (lastRow < 2 || lastCol < 2) return out;
     var data = appReadGrid_(sheet, lastRow, lastCol);
     var cols = detectTeamAndVJColumns_(data);
-    out.data = data;
-    out.cols = cols;
     out.dayCols = featDayCols_(data, cols, lastCol);
     var teamCursor = '',
       seenTeams = {};
+    var cell = function (v) {
+      return v instanceof Date ? featFormat_(v, 'yyyy-MM-dd') : v === undefined ? '' : v;
+    };
     for (var i = 1; i < data.length; i++) {
       var team = String(data[i][cols.teamCol] == null ? '' : data[i][cols.teamCol]).trim();
       var vj = String(data[i][cols.vjCol] == null ? '' : data[i][cols.vjCol]).trim();
@@ -157,7 +161,7 @@ function featParseMonth_(sheet) {
       if (team && team !== teamCursor) continue;
       if (!team) continue; // VJ rows always carry their team in column A in this workbook
       var days = {};
-      for (var d in out.dayCols) days[d] = data[i][out.dayCols[d]];
+      for (var d in out.dayCols) days[d] = cell(data[i][out.dayCols[d]]);
       out.vjs.push({ team: teamCursor, vj: vj, row: i + 1, days: days });
       if (!seenTeams[teamCursor]) {
         seenTeams[teamCursor] = true;
@@ -166,11 +170,27 @@ function featParseMonth_(sheet) {
     }
     out.teams.forEach(function (t) {
       var r = findMCRowForTeam_(data, cols, t);
-      if (r > 0) out.mcRows[t] = r;
+      if (r > 0) {
+        out.mcRows[t] = r;
+        var who = {};
+        for (var d in out.dayCols) {
+          var v = data[r - 1] ? data[r - 1][out.dayCols[d]] : '';
+          if (v !== '' && v != null) who[d] = String(v);
+        }
+        out.mcDays[t] = who;
+      }
     });
     return out;
   };
-  return typeof appMemo_ === 'function' ? appMemo_('feat_month_' + name, load) : load();
+  var cached = function () {
+    if (typeof appCachedRead_ !== 'function') return load();
+    try {
+      return appCachedRead_('featmonth', name, FEAT_MONTH_CACHE_SECONDS_, load);
+    } catch (e) {
+      return load();
+    }
+  };
+  return typeof appMemo_ === 'function' ? appMemo_('feat_month_' + name, cached) : cached();
 }
 
 function featDayCols_(data, cols, lastCol) {
@@ -568,10 +588,11 @@ function listBackups(sessionToken) {
  * Uses the median of positive amounts so one odd day doesn't skew it.
  */
 function featTypicalAmount_(rowValues, dayCols, excludeDay) {
+  // rowValues: a raw sheet row (with dayCols = {day: column}) or a {day: value} map (dayCols null).
   var nums = [];
-  for (var d in dayCols) {
+  for (var d in dayCols || rowValues) {
     if (+d === +excludeDay) continue;
-    var n = featNum_(rowValues[dayCols[d]]);
+    var n = featNum_(dayCols ? rowValues[dayCols[d]] : rowValues[d]);
     if (n !== null && n > 0) nums.push(n);
   }
   if (nums.length < 3) return null;
@@ -740,7 +761,7 @@ function checkDailyAnomalies(payload, sessionToken) {
       var amount = featNum_(item.value);
       var reason = featAnomalyReason_(
         amount,
-        featTypicalAmount_(parsed.data[v.row - 1], parsed.dayCols, payload.date)
+        featTypicalAmount_(v.days, null, payload.date)
       );
       if (reason) anomalies.push({ vjName: v.vj, row: v.row, value: amount, reason: reason });
     });
@@ -806,6 +827,7 @@ function getAutomationSettings(sessionToken) {
       props.getProperty('LINE_CHANNEL_ACCESS_TOKEN') && props.getProperty('LINE_TO')
     );
     s.triggerInstalled = featTriggerInstalled_();
+    s.jobStatus = featJobStatus_();
     s.emailQuotaRemaining = (function () {
       try {
         return MailApp.getRemainingDailyQuota();
@@ -899,43 +921,119 @@ function authorizeFeatures() {
   return 'อนุญาตสิทธิ์และติดตั้งตัวตั้งเวลาแล้ว';
 }
 
-/** Hourly trigger: runs each job once per day at its configured hour. */
+var FEAT_JOBS_ = {
+  backup: 'สำรองข้อมูล',
+  reminder: 'เตือนทีมที่ยังไม่ส่งยอด',
+  daily: 'สรุปรายวัน',
+  weekly: 'สรุปรายสัปดาห์'
+};
+
+/** Short Thai summary of a job result, plus whether anything failed. */
+function featDescribeResult_(result) {
+  var parts = [],
+    failed = false;
+  var channel = function (label, r) {
+    if (!r) return;
+    if (r.skipped) parts.push(label + ': ' + r.skipped);
+    else parts.push(label + ': ส่ง ' + (r.sent || 0));
+    if (r.error || (r.errors && r.errors.length)) {
+      failed = true;
+      parts.push(label + ' ผิดพลาด ' + String(r.error || r.errors.join(', ')).substring(0, 150));
+    }
+  };
+  if (result && typeof result === 'object') {
+    if (result.name && result.url) parts.push('ไฟล์ ' + result.name + (result.removed ? ' · ลบของเก่า ' + result.removed : ''));
+    if (result.skipped) parts.push(String(result.skipped));
+    channel('LINE', result.line);
+    channel('อีเมล', result.email);
+  }
+  return { ok: !failed, text: parts.join(' · ') || 'ทำงานแล้ว' };
+}
+
+/** Last run of each job, shown on the automation page. */
+function featRecordJob_(kind, ok, text, trigger) {
+  try {
+    featProps_().setProperty(
+      'FEAT_LAST_' + kind.toUpperCase(),
+      JSON.stringify({ at: featFormat_(new Date(), 'yyyy-MM-dd HH:mm'), ok: !!ok, text: String(text || '').substring(0, 300), by: trigger || 'auto' })
+    );
+  } catch (e) {}
+}
+
+function featJobStatus_() {
+  var props = featProps_().getProperties(),
+    out = {};
+  Object.keys(FEAT_JOBS_).forEach(function (k) {
+    try {
+      out[k] = JSON.parse(props['FEAT_LAST_' + k.toUpperCase()] || 'null');
+    } catch (e) {
+      out[k] = null;
+    }
+  });
+  return out;
+}
+
+/** Run one job with error capture; never throws. */
+function featRunJob_(kind, trigger) {
+  var fn = { backup: featRunBackup_, reminder: featSendReminder_, daily: featSendDailySummary_, weekly: featSendWeeklySummary_ }[kind];
+  try {
+    var result = fn();
+    var d = featDescribeResult_(result);
+    featRecordJob_(kind, d.ok, d.text, trigger);
+    if (!d.ok) featAudit_('AUTOMATION_ERROR', null, kind, d.text);
+    return { ok: d.ok, result: result, text: d.text };
+  } catch (e) {
+    var msg = String(e && e.message ? e.message : e);
+    featRecordJob_(kind, false, msg, trigger);
+    try {
+      featAudit_('AUTOMATION_ERROR', null, kind, msg);
+    } catch (e2) {}
+    return { ok: false, error: msg, text: msg };
+  }
+}
+
+/**
+ * Hourly trigger. Each job runs once per day at its hour or, if Google skipped or delayed that
+ * hour's trigger, at the next run the same day. A failed job is retried once an hour later.
+ * The 08:00 reminder only runs before the cutoff, so it never fires after the deadline.
+ */
 function featuresHourlyWorker_() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return;
+  var jobs = [];
   try {
     var s = featGetSettings_();
     var now = new Date();
     var p = featParts_(now);
     var today = featFormat_(now, 'yyyy-MM-dd');
     var props = featProps_();
-    var due = function (key, enabled, hour) {
-      if (!enabled || p.h !== hour) return false;
-      if (props.getProperty(key) === today) return false;
-      props.setProperty(key, today);
+    var due = function (kind, enabled, hour, until) {
+      if (!enabled || p.h < hour || (until != null && p.h >= until)) return false;
+      var key = 'FEAT_RAN_' + kind.toUpperCase();
+      var mark = String(props.getProperty(key) || '');
+      if (mark === today || mark === today + '|retry') return false;
+      props.setProperty(key, mark === today + '|failed' ? today + '|retry' : today);
       return true;
     };
-    var jobs = [];
-    if (due('FEAT_RAN_BACKUP', s.backupEnabled, s.backupHour)) jobs.push(featRunBackup_);
-    if (due('FEAT_RAN_REMINDER', s.reminderEnabled, s.reminderHour)) jobs.push(featSendReminder_);
-    if (due('FEAT_RAN_DAILY', s.dailySummaryEnabled, s.dailySummaryHour)) jobs.push(featSendDailySummary_);
+    if (due('backup', s.backupEnabled, s.backupHour)) jobs.push('backup');
+    if (due('reminder', s.reminderEnabled, s.reminderHour, 8)) jobs.push('reminder');
+    if (due('daily', s.dailySummaryEnabled, s.dailySummaryHour)) jobs.push('daily');
     // Weekly summary: Monday (ISO day 1) at the daily-summary hour.
-    if (p.dow === 1 && due('FEAT_RAN_WEEKLY', s.weeklySummaryEnabled, s.dailySummaryHour))
-      jobs.push(featSendWeeklySummary_);
-    lock.releaseLock();
-    lock = null;
-    jobs.forEach(function (job) {
-      withAppRequest_('feat-worker', function () {
-        try {
-          job();
-        } catch (e) {
-          featAudit_('AUTOMATION_ERROR', null, job.name || 'job', String(e && e.message ? e.message : e));
-        }
-      });
-    });
+    if (p.dow === 1 && due('weekly', s.weeklySummaryEnabled, s.dailySummaryHour)) jobs.push('weekly');
   } finally {
-    if (lock) lock.releaseLock();
+    lock.releaseLock();
   }
+  jobs.forEach(function (kind) {
+    var r = withAppRequest_('feat-worker', function () {
+      return featRunJob_(kind, 'auto');
+    });
+    if (r && !r.ok) {
+      var key = 'FEAT_RAN_' + kind.toUpperCase();
+      var today = featFormat_(new Date(), 'yyyy-MM-dd');
+      // First failure today: allow one retry on the next hourly run.
+      if (featProps_().getProperty(key) === today) featProps_().setProperty(key, today + '|failed');
+    }
+  });
 }
 
 /** LINE push to the recipients configured on the existing notification settings page. */
@@ -968,7 +1066,16 @@ function featSendLine_(text) {
 function featSendEmail_(subject, text, html) {
   var list = featEmailList_(featGetSettings_().reportEmails);
   if (!list.length) return { sent: 0, skipped: 'ยังไม่ได้ใส่อีเมลผู้รับ' };
-  MailApp.sendEmail({ to: list.join(','), subject: subject, body: text, htmlBody: html, name: 'ACE LIVE Tracking' });
+  var quota = null;
+  try {
+    quota = MailApp.getRemainingDailyQuota();
+  } catch (e) {}
+  if (quota !== null && quota < list.length) return { sent: 0, error: 'โควตาอีเมลวันนี้เหลือ ' + quota + ' ฉบับ ไม่พอส่ง ' + list.length + ' คน' };
+  try {
+    MailApp.sendEmail({ to: list.join(','), subject: subject, body: text, htmlBody: html, name: 'ACE LIVE Tracking' });
+  } catch (e) {
+    return { sent: 0, error: String(e && e.message ? e.message : e) };
+  }
   return { sent: list.length };
 }
 
@@ -989,7 +1096,7 @@ function featPendingTeams_(day) {
   var status = {};
   parsed.vjs.forEach(function (v) {
     if (status[v.team] === undefined) status[v.team] = false;
-    var raw = col === undefined ? '' : parsed.data[v.row - 1][col];
+    var raw = col === undefined ? '' : v.days[d];
     if (raw !== '' && raw !== null && raw !== undefined && String(raw).trim() !== '') status[v.team] = true;
   });
   var pending = [],
@@ -1201,16 +1308,10 @@ function featSendWeeklySummary_() {
 function runAutomationNow(kind, sessionToken) {
   return featRun_(sessionToken, function () {
     var me = requireRole_(sessionToken, 'SUPER_ADMIN');
-    var jobs = {
-      reminder: featSendReminder_,
-      daily: featSendDailySummary_,
-      weekly: featSendWeeklySummary_,
-      backup: featRunBackup_
-    };
-    if (!jobs[kind]) throw new Error('ไม่รู้จักงานนี้');
-    var result = jobs[kind]();
-    featAudit_('AUTOMATION_TEST', me, kind, JSON.stringify(result).substring(0, 500));
-    return { success: true, result: result, message: 'ทำงานแล้ว' };
+    if (!Object.prototype.hasOwnProperty.call(FEAT_JOBS_, kind)) throw new Error('ไม่รู้จักงานนี้');
+    var r = featRunJob_(kind, me.name || me.username);
+    featAudit_('AUTOMATION_TEST', me, kind, r.text);
+    return { success: r.ok, result: r.result, message: (r.ok ? 'ทำงานแล้ว: ' : 'ทำงานไม่สำเร็จ: ') + r.text, status: featJobStatus_() };
   });
 }
 
@@ -1454,9 +1555,9 @@ function getMyPerformance(monthName, sessionToken) {
     var duty = [];
     Object.keys(parsed.mcRows).forEach(function (team) {
       if (!mcCanSeeTeam_(scope, team)) return;
-      var mcRow = parsed.data[parsed.mcRows[team] - 1] || [];
+      var mcDays = (parsed.mcDays && parsed.mcDays[team]) || {};
       for (var d in parsed.dayCols) {
-        var who = featKey_(mcRow[parsed.dayCols[d]]);
+        var who = featKey_(mcDays[d]);
         if (!who || ids.indexOf(who) < 0) continue;
         var total = 0;
         parsed.vjs.forEach(function (v) {
@@ -1587,7 +1688,8 @@ function featAppIconUrl_() {
 /* ------------------------------------------------------------------ */
 
 var FEAT_PROFILE_SHEET_ = 'Profiles';
-var FEAT_PROFILE_HEADERS_ = ['Type', 'Key', 'Display Name', 'Image', 'Nickname', 'Contact', 'Note', 'Updated By', 'Updated At'];
+var FEAT_PROFILE_HEADERS_ = ['Type', 'Key', 'Display Name', 'Image', 'Nickname', 'Contact', 'Note', 'Updated By', 'Updated At', 'Thumb'];
+var FEAT_THUMB_MAX_ = 16000; // 96px avatar used by every page; the full photo stays in column D
 var FEAT_PROFILE_TYPES_ = ['VJ', 'USER', 'TEAM'];
 var FEAT_IMAGE_MAX_ = 45000; // a sheet cell holds 50,000 characters
 
@@ -1603,7 +1705,11 @@ function featProfileSheet_(create) {
   return sheet;
 }
 
-/** All stored profiles keyed "TYPE|key". Cached and invalidated on every save. */
+/**
+ * All stored profiles keyed "TYPE|key", with the small thumbnail only (never the full photo),
+ * so the map stays small enough for CacheService and for page payloads.
+ * Cached for 6 hours under its own revision: daily saves don't evict it, only saveProfile does.
+ */
 function featProfiles_() {
   var load = function () {
     var out = {};
@@ -1616,13 +1722,15 @@ function featProfiles_() {
         var type = String(r[0] || '').trim().toUpperCase();
         var key = featKey_(r[1]);
         if (FEAT_PROFILE_TYPES_.indexOf(type) < 0 || !key) return;
-        var image = String(r[3] || '');
+        var image = String(r[3] || ''),
+          thumb = String(r[9] || '');
+        if (!featValidImage_(thumb, FEAT_THUMB_MAX_)) thumb = featValidImage_(image) ? image : '';
         out[type + '|' + key] = {
           row: i + 2,
           type: type,
           key: key,
           displayName: String(r[2] || ''),
-          image: featValidImage_(image) ? image : '',
+          image: thumb,
           nickname: String(r[4] || ''),
           contact: String(r[5] || ''),
           note: String(r[6] || ''),
@@ -1632,19 +1740,24 @@ function featProfiles_() {
       });
     return out;
   };
-  var memo = function () {
-    return typeof appCachedRead_ === 'function' ? appCachedRead_('profiles', featProfileRev_(), 1500, load) : load();
+  var cached = function () {
+    var key = 'feat_prof_' + featProfileRev_();
+    var hit = typeof revenueCacheRead_ === 'function' ? revenueCacheRead_(key) : null;
+    if (hit) return hit;
+    var fresh = load();
+    if (typeof revenueCacheWrite_ === 'function') revenueCacheWrite_(key, fresh, 21600);
+    return fresh;
   };
-  return typeof appMemo_ === 'function' ? appMemo_('feat_profiles', memo) : memo();
+  return typeof appMemo_ === 'function' ? appMemo_('feat_profiles', cached) : cached();
 }
 
 function featProfileRev_() {
   return featProps_().getProperty('FEAT_PROFILE_REV') || '0';
 }
 
-function featValidImage_(value) {
+function featValidImage_(value, max) {
   var s = String(value || '');
-  return s.length <= FEAT_IMAGE_MAX_ && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+  return !!s && s.length <= (max || FEAT_IMAGE_MAX_) && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 }
 
 function featProfileImage_(type, key) {
@@ -1794,17 +1907,26 @@ function getProfileDirectory(sessionToken) {
   });
 }
 
-/** Small map of images only, for avatars across the new pages: {VJ: {key: img}, USER: {...}, TEAM: {...}}. */
-function getProfileImages(sessionToken) {
+/**
+ * Small map of thumbnails for avatars across the new pages: {VJ: {key: img}, USER: {...}, TEAM: {...}}.
+ * The browser keeps the last map with its revision; when knownRev still matches, nothing is resent.
+ */
+function getProfileImages(knownRev, sessionToken) {
+  if (sessionToken === undefined && typeof knownRev === 'string' && !/^\d+$/.test(knownRev)) {
+    sessionToken = knownRev; // old clients call getProfileImages(token)
+    knownRev = null;
+  }
   return featRun_(sessionToken, function () {
     requireRole_(sessionToken, 'SESSION');
+    var rev = featProfileRev_();
+    if (knownRev != null && String(knownRev) === rev) return { success: true, rev: rev, unchanged: true };
     var out = { VJ: {}, USER: {}, TEAM: {} };
     var profiles = featProfiles_();
     Object.keys(profiles).forEach(function (k) {
       var p = profiles[k];
       if (p.image) out[p.type][p.key] = p.image;
     });
-    return { success: true, images: out };
+    return { success: true, rev: rev, images: out };
   });
 }
 
@@ -1834,6 +1956,7 @@ function saveProfile(profile, sessionToken) {
     if (!featCanEditProfile_(user, scope, type, key, team)) throw new Error('ไม่มีสิทธิ์แก้ไขโปรไฟล์นี้');
     var image = profile.image == null ? null : String(profile.image);
     if (image && !featValidImage_(image)) throw new Error('รูปต้องเป็น JPG/PNG/WebP ขนาดไม่เกิน 32 KB หลังย่อ');
+    var thumb = image && profile.thumb && featValidImage_(profile.thumb, FEAT_THUMB_MAX_) ? String(profile.thumb) : image;
     var text = function (v, max) {
       return sheetText_(String(v == null ? '' : v).trim().substring(0, max));
     };
@@ -1851,8 +1974,13 @@ function saveProfile(profile, sessionToken) {
           }
         }
       }
-      var keepImage = current ? current.image : '';
+      if (String(sheet.getRange(1, 10).getValue() || '') !== 'Thumb') sheet.getRange(1, 10).setValue('Thumb');
+      // Keep the stored photo when no new one was sent (the cached map only has thumbnails).
+      var kept = row ? sheet.getRange(row, 4, 1, 7).getValues()[0] : [];
+      var keepImage = featValidImage_(kept[0]) ? String(kept[0]) : '';
+      var keepThumb = featValidImage_(kept[6], FEAT_THUMB_MAX_) ? String(kept[6]) : keepImage;
       var finalImage = profile.removeImage ? '' : image || keepImage;
+      var finalThumb = profile.removeImage ? '' : image ? thumb : keepThumb;
       var values = [
         type,
         sheetText_(key),
@@ -1862,11 +1990,13 @@ function saveProfile(profile, sessionToken) {
         text(profile.contact, 200),
         text(profile.note, 500),
         sheetText_(String(user.name || user.username)),
-        new Date()
+        new Date(),
+        finalThumb
       ];
       if (row) sheet.getRange(row, 1, 1, values.length).setValues([values]);
       else sheet.getRange(sheet.getLastRow() + 1, 1, 1, values.length).setValues([values]);
-      featProps_().setProperty('FEAT_PROFILE_REV', String(Date.now()));
+      // Monotonic revision: names the profile cache entry and the browsers' image cache.
+      featProps_().setProperty('FEAT_PROFILE_REV', String(Math.max(Date.now(), (Number(featProfileRev_()) || 0) + 1)));
       if (typeof appRequest_ !== 'undefined' && appRequest_ && appRequest_.memo) {
         delete appRequest_.memo.feat_profiles;
         appRequest_.profiles = null;
@@ -1875,7 +2005,7 @@ function saveProfile(profile, sessionToken) {
         if (typeof invalidateRevenueCache_ === 'function') invalidateRevenueCache_();
       } catch (e) {}
       featAudit_('PROFILE_SAVE', user, FEAT_PROFILE_SHEET_, type + ' ' + key + (image ? ' (อัปโหลดรูปใหม่)' : profile.removeImage ? ' (ลบรูป)' : ''));
-      return { success: true, message: 'บันทึกโปรไฟล์แล้ว', image: finalImage };
+      return { success: true, message: 'บันทึกโปรไฟล์แล้ว', image: finalThumb, rev: featProfileRev_() };
     });
   });
 }

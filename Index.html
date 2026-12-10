@@ -8624,7 +8624,7 @@ function featShowPage(key) {
     var vjs = (typeof currentVJs !== 'undefined' && currentVJs || []).map(function (v) { return { row: v.row, value: v.value }; });
     if (!date || !vjs.length) return originalSave.apply(self, args);
     var proceed = function () { originalSave.apply(self, args); };
-    var timer = setTimeout(function () { timer = null; proceed(); }, 8000);
+    var timer = setTimeout(function () { timer = null; proceed(); }, 4000);
     featCall('checkDailyAnomalies', [{ targetSheetName: sheet, date: date, vjs: vjs }], function (res) {
       if (!timer) return;
       clearTimeout(timer);
@@ -8894,8 +8894,19 @@ function featLoadAutomation() {
     var notes = [];
     notes.push(s.triggerInstalled ? '<div class="feat-note ok">ตัวตั้งเวลาทำงานอยู่ (ตรวจทุกชั่วโมง)</div>' : '<div class="feat-note warn">ยังไม่ได้ติดตั้งตัวตั้งเวลา: เจ้าของสคริปต์ต้องเปิด Apps Script editor เลือกฟังก์ชัน <b>authorizeFeatures</b> แล้วกด Run หนึ่งครั้ง เพื่ออนุญาตสิทธิ์ Drive/Gmail และติดตั้งตัวตั้งเวลา</div>');
     notes.push('<div class="feat-note" style="margin-top:8px">LINE: ' + (s.lineConfigured ? 'ตั้งค่าแล้ว' : 'ยังไม่ได้ตั้งค่า (ไปที่หน้า ตั้งค่าแจ้งเตือน)') + ' · โควตาอีเมลวันนี้เหลือ: ' + (s.emailQuotaRemaining == null ? '-' : featN(s.emailQuotaRemaining)) + ' · สำรองล่าสุด: ' + (s.lastBackup ? featEsc(new Date(s.lastBackup).toLocaleString()) : 'ยังไม่เคย') + '</div>');
+    notes.push(featJobStatusHtml(s.jobStatus));
     document.getElementById('featAutoStatus').innerHTML = notes.join('');
   }, function (m) { featError('featAutoStatus', m); });
+}
+function featJobStatusHtml(st) {
+  if (!st) return '';
+  var labels = { backup: 'สำรองข้อมูล', reminder: 'เตือนทีมที่ยังไม่ส่งยอด', daily: 'สรุปรายวัน', weekly: 'สรุปรายสัปดาห์' };
+  var rows = Object.keys(labels).map(function (k) {
+    var j = st[k];
+    var badge = !j ? '<span class="feat-sub">ยังไม่เคยทำงาน</span>' : (j.ok ? '<b style="color:#047857">สำเร็จ</b>' : '<b style="color:#b91c1c">ไม่สำเร็จ</b>');
+    return '<tr><td>' + labels[k] + '</td><td>' + badge + '</td><td>' + (j ? featEsc(j.at) + (j.by && j.by !== 'auto' ? ' · ' + featEsc(j.by) : ' · อัตโนมัติ') : '-') + '</td><td style="white-space:normal">' + (j ? featEsc(j.text) : '') + '</td></tr>';
+  }).join('');
+  return '<div class="feat-table-wrap" style="margin-top:8px"><table class="feat-table"><thead><tr><th>งาน</th><th>ผลล่าสุด</th><th>เวลา</th><th>รายละเอียด</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 function featSaveAutomation() {
   var v = function (id) { return document.getElementById(id).value; }, c = function (id) { return document.getElementById(id).checked; };
@@ -8918,7 +8929,8 @@ function featRunAutomation(kind) {
     if (r.name) parts.push('สร้างไฟล์ ' + r.name);
     showToast(label + ' · ' + (parts.join(' · ') || 'เรียบร้อย'), 'success');
     if (kind === 'backup') featLoadBackups();
-  });
+    featLoadAutomation();
+  }, function (m) { showToast(m, 'error'); featLoadAutomation(); });
 }
 function featLoadBackups() {
   featLoading('featBackupList');
@@ -8961,11 +8973,24 @@ function featAvatar(type, key, size, fallbackUrl) {
 function featWho(type, key, label) {
   return '<span class="feat-who">' + featAvatar(type, key, 'sm') + '<span>' + (label || featEsc(key)) + '</span></span>';
 }
+var FEAT_IMG_CACHE_KEY = 'ace_feat_profile_images_v2';
+function featImgStore() { try { return window.aceLocalStorage || window.localStorage; } catch (e) { return null; } }
 function featLoadProfileImages() {
-  featCall('getProfileImages', [], function (res) {
+  var store = featImgStore(), cached = null;
+  try { cached = JSON.parse((store && store.getItem(FEAT_IMG_CACHE_KEY)) || 'null'); } catch (e) { cached = null; }
+  if (cached && cached.images) { featState.images = cached.images; featPaintSidebarAvatar(); }
+  featCall('getProfileImages', [cached && cached.rev ? String(cached.rev) : ''], function (res) {
+    if (res.unchanged) return;
     featState.images = res.images || { VJ: {}, USER: {}, TEAM: {} };
     featPaintSidebarAvatar();
+    featSaveImageCache(res.rev);
   }, function () {});
+}
+function featSaveImageCache(rev) {
+  var store = featImgStore();
+  if (!store) return;
+  try { store.setItem(FEAT_IMG_CACHE_KEY, JSON.stringify({ rev: String(rev || ''), images: featState.images })); }
+  catch (e) { try { store.removeItem(FEAT_IMG_CACHE_KEY); } catch (e2) {} }
 }
 function featPaintSidebarAvatar() {
   var holder = document.querySelector('.sidebar-user-icon');
@@ -9057,7 +9082,13 @@ function featResizeImage(file) {
         var q = 0.85, out = canvas.toDataURL('image/jpeg', q);
         while (out.length > 30000 && q > 0.35) { q -= 0.1; out = canvas.toDataURL('image/jpeg', q); }
         if (out.length > 30000) { canvas.width = canvas.height = 128; canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 128, 128); out = canvas.toDataURL('image/jpeg', 0.6); }
-        resolve(out);
+        // 96px thumbnail: what every page shows, so lists load fast.
+        var t = document.createElement('canvas'); t.width = t.height = 96;
+        var tc = t.getContext('2d'); tc.fillStyle = '#ffffff'; tc.fillRect(0, 0, 96, 96);
+        tc.drawImage(img, sx, sy, side, side, 0, 0, 96, 96);
+        var tq = 0.8, thumb = t.toDataURL('image/jpeg', tq);
+        while (thumb.length > 12000 && tq > 0.4) { tq -= 0.1; thumb = t.toDataURL('image/jpeg', tq); }
+        resolve({ image: out, thumb: thumb });
       };
       img.src = reader.result;
     };
@@ -9090,24 +9121,25 @@ function featEditProfile(type, key) {
   wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   wrap.querySelector('[data-file]').onchange = function (e) {
     var file = e.target.files && e.target.files[0];
-    featResizeImage(file).then(function (dataUrl) {
-      state.image = dataUrl; state.remove = false;
-      preview.innerHTML = '<img class="feat-avatar lg" src="' + safeImageUrl(dataUrl) + '" alt="">';
+    featResizeImage(file).then(function (r) {
+      state.image = r.image; state.thumb = r.thumb; state.remove = false;
+      preview.innerHTML = '<img class="feat-avatar lg" src="' + safeImageUrl(r.image) + '" alt="">';
       removeBtn.style.display = '';
     }).catch(function (err) { showToast(err.message, 'error'); });
   };
   removeBtn.onclick = function () {
-    state.image = null; state.remove = true;
+    state.image = null; state.thumb = null; state.remove = true;
     preview.innerHTML = '<span class="feat-avatar lg">' + featInitials(it.title) + '</span>';
     removeBtn.style.display = 'none';
   };
   var saveBtn = wrap.querySelector('[data-save]');
   saveBtn.onclick = function () {
     var f = function (name) { var el = wrap.querySelector('[data-f="' + name + '"]'); return el ? el.value : (p[name] || ''); };
-    featCall('saveProfile', [{ type: type, key: key, team: it.team || '', image: state.image, removeImage: state.remove, nickname: f('nickname'), contact: f('contact'), note: f('note') }], function (res) {
+    featCall('saveProfile', [{ type: type, key: key, team: it.team || '', image: state.image, thumb: state.thumb, removeImage: state.remove, nickname: f('nickname'), contact: f('contact'), note: f('note') }], function (res) {
       showToast(res.message || 'บันทึกแล้ว', 'success');
       var k = String(key).normalize('NFKC').trim().toLowerCase();
       if (res.image) featState.images[type][k] = res.image; else delete featState.images[type][k];
+      featSaveImageCache(''); // another user may have saved in between: refetch the map next time
       featPaintSidebarAvatar();
       close();
       featLoadProfiles();
