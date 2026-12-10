@@ -1,0 +1,68 @@
+name: Deploy to Google Apps Script
+
+# Push Code.gs / Index.html / appsscript.json to the Apps Script project when main changes.
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   CLASPRC_JSON   - contents of ~/.clasprc.json after `clasp login` (same clasp major version as below)
+#   SCRIPT_ID      - Apps Script project ID (Project Settings > IDs > Script ID)
+# Optional:
+#   DEPLOYMENT_ID  - existing Web app deployment ID; if set, the live Web app URL is updated in place
+
+on:
+  push:
+    branches: [main]
+    paths: ['Code.gs', 'Index.html', 'appsscript.json', '.github/workflows/deploy-gas.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-gas
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install clasp
+        run: npm install -g @google/clasp@3
+
+      - name: Check secrets
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "::error::Set CLASPRC_JSON and SCRIPT_ID repository secrets first"
+            exit 1
+          fi
+
+      - name: Write clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+
+      - name: Push code
+        run: clasp push --force
+
+      - name: Update Web app deployment
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          DESC="GitHub ${GITHUB_SHA::7}"
+          if [ -n "$DEPLOYMENT_ID" ]; then
+            clasp update-deployment "$DEPLOYMENT_ID" --description "$DESC"
+          else
+            echo "DEPLOYMENT_ID not set: code pushed to HEAD only (test with the /dev URL)"
+          fi
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json
