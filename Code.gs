@@ -17,7 +17,7 @@ function doGet() {
 /**
  * ฟังก์ชันกลางสำหรับบันทึก Log กิจกรรมลงชีต System_Logs
  */
-function logSystemData(action, username, sheetTarget, details, status) {
+function logSystemData_(action, username, sheetTarget, details, status) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var logSheet = ss.getSheetByName('System_Logs');
@@ -29,7 +29,7 @@ function logSystemData(action, username, sheetTarget, details, status) {
     }
     
     var nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
-    logSheet.appendRow([nowStr, username || 'System', action, sheetTarget || '-', details || '-', status || 'SUCCESS']);
+    logSheet.appendRow([nowStr, sanitizeCellText_(username || 'System', 100), sanitizeCellText_(action, 50), sanitizeCellText_(sheetTarget || '-', 100), sanitizeCellText_(details || '-', 1000), sanitizeCellText_(status || 'SUCCESS', 20)]);
   } catch (e) {
     Logger.log('Logging Error: ' + e.toString());
   }
@@ -41,13 +41,13 @@ function logSystemData(action, username, sheetTarget, details, status) {
  */
 var SESSION_TTL_SECONDS = 21600;
 
-function createSessionToken(user) {
+function createSessionToken_(user) {
   var token = Utilities.getUuid();
   CacheService.getScriptCache().put('session_' + token, JSON.stringify(user), SESSION_TTL_SECONDS);
   return token;
 }
 
-function getSessionUser(token) {
+function getSessionUser_(token) {
   if (!token) return null;
   var cached = CacheService.getScriptCache().get('session_' + token.toString());
   if (!cached) return null;
@@ -60,9 +60,81 @@ function logoutUser(token) {
 }
 
 /**
+ * ตรวจ session ก่อนทำงานทุกฟังก์ชันที่หน้าเว็บเรียกได้
+ * ถ้าไม่ผ่านจะ throw AuthError_ แล้ว withAuth_ จะแปลงเป็น { success:false, authError:true }
+ */
+function AuthError_(message) {
+  this.name = 'AuthError';
+  this.message = message;
+}
+
+function requireSession_(token) {
+  var user = getSessionUser_(token);
+  if (!user) throw new AuthError_('Session หมดอายุหรือยังไม่ได้เข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่');
+  return user;
+}
+
+function withAuth_(token, fn) {
+  try {
+    var user = requireSession_(token);
+    return fn(user);
+  } catch (e) {
+    if (e instanceof AuthError_) {
+      return { success: false, authError: true, message: e.message, error: e.message };
+    }
+    throw e;
+  }
+}
+
+/**
+ * ชีตระบบที่ห้ามอ่าน/เขียนผ่านฟังก์ชันข้อมูลรายเดือน
+ */
+var SYSTEM_SHEETS = ['Admin_Users', 'Team Data', 'MC_Schedule', 'KPI_Targets', 'vj mc all', 'Submission_Logs', 'System_Logs'];
+var MONTH_NAMES = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+
+function isSystemSheetName_(name) {
+  var n = (name || '').toString().trim().toLowerCase();
+  for (var k = 0; k < SYSTEM_SHEETS.length; k++) {
+    if (n.indexOf(SYSTEM_SHEETS[k].toLowerCase()) !== -1) return true;
+  }
+  return false;
+}
+
+/**
+ * ตรวจเลขวันที่ ต้องเป็นจำนวนเต็ม 1–31 เท่านั้น (กันการส่งค่าติดลบเพื่อเขียนทับคอลัมน์อื่น)
+ */
+function parseDayNumber_(dayNumber) {
+  var s = (dayNumber === null || dayNumber === undefined) ? '' : dayNumber.toString().trim();
+  if (!/^\d{1,2}$/.test(s)) throw new Error('วันที่ไม่ถูกต้อง: ' + s);
+  var d = parseInt(s, 10);
+  if (d < 1 || d > 31) throw new Error('วันที่ไม่ถูกต้อง: ' + s);
+  return d;
+}
+
+/**
+ * กันสูตร (Formula injection) เช่น =IMPORTXML(...) ที่พิมพ์มาจากหน้าเว็บ
+ */
+function sanitizeCellText_(value, maxLen) {
+  var s = (value === null || value === undefined) ? '' : value.toString().trim();
+  if (maxLen && s.length > maxLen) s = s.substring(0, maxLen);
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return s;
+}
+
+/**
+ * จำกัดการล็อกอินผิด: ผิดเกิน 5 ครั้งใน 15 นาที จะถูกล็อกชั่วคราว
+ */
+var LOGIN_MAX_FAILS = 5;
+var LOGIN_LOCK_SECONDS = 900;
+
+function loginFailKey_(username) {
+  return 'loginfail_' + (username || '').toString().trim().toLowerCase();
+}
+
+/**
  * รันฟังก์ชันภายใต้ Script Lock เพื่อป้องกันการเขียนชีตพร้อมกันหลายคน (ข้อมูลทับกัน / แถวซ้ำ)
  */
-function withScriptLock(fn) {
+function withScriptLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) {
     return { success: false, message: 'ระบบกำลังบันทึกข้อมูลของผู้ใช้อื่นอยู่ กรุณาลองใหม่อีกครั้ง' };
@@ -77,13 +149,17 @@ function withScriptLock(fn) {
 /**
  * ดึงข้อมูล System Logs ไปแสดงบน Frontend Web App
  */
-function getSystemLogs(actionFilter, limit) {
+function getSystemLogs(sessionToken, actionFilter, limit) {
+  return withAuth_(sessionToken, function () { return getSystemLogsImpl_(actionFilter, limit); });
+}
+
+function getSystemLogsImpl_(actionFilter, limit) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName('System_Logs');
     if (!sheet || sheet.getLastRow() < 2) return { success: true, logs: [] };
 
-    var maxRows = limit || 100;
+    var maxRows = Math.min(Math.max(parseInt(limit, 10) || 100, 1), 500);
     var lastRow = sheet.getLastRow();
     var startRow = Math.max(2, lastRow - maxRows + 1);
     var numRows = lastRow - startRow + 1;
@@ -128,6 +204,14 @@ function loginUser(username, password) {
     var data = sheet.getRange(2, 1, lastRow - 1, Math.max(sheet.getLastColumn(), 4)).getValues();
     var inputUser = (username || '').toString().trim().toLowerCase();
     var inputPass = (password || '').toString().trim();
+    if (!inputUser || !inputPass) return { success: false, message: 'กรุณากรอกข้อมูลให้ครบถ้วน' };
+
+    var cache = CacheService.getScriptCache();
+    var failKey = loginFailKey_(inputUser);
+    var failCount = parseInt(cache.get(failKey), 10) || 0;
+    if (failCount >= LOGIN_MAX_FAILS) {
+      return { success: false, message: 'ล็อกอินผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' };
+    }
 
     for (var i = 0; i < data.length; i++) {
       var userInSheet = data[i][0] ? data[i][0].toString().trim().toLowerCase() : '';
@@ -146,7 +230,8 @@ function loginUser(username, password) {
           name: activeName,
           role: roleInSheet
         };
-        logSystemData('LOGIN', activeName, 'System', 'เข้าสู่ระบบสำเร็จ สถานะ: ' + roleInSheet, 'SUCCESS');
+        cache.remove(failKey);
+        logSystemData_('LOGIN', activeName, 'System', 'เข้าสู่ระบบสำเร็จ สถานะ: ' + roleInSheet, 'SUCCESS');
         return {
           success: true,
           message: 'เข้าสู่ระบบสำเร็จ',
@@ -154,19 +239,20 @@ function loginUser(username, password) {
             username: sessionUser.username,
             name: sessionUser.name,
             role: sessionUser.role,
-            token: createSessionToken(sessionUser)
+            token: createSessionToken_(sessionUser)
           }
         };
       }
     }
-    logSystemData('LOGIN_FAILED', inputUser, 'System', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'FAILED');
+    cache.put(failKey, String(failCount + 1), LOGIN_LOCK_SECONDS);
+    logSystemData_('LOGIN_FAILED', sanitizeCellText_(inputUser, 60), 'System', 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (ครั้งที่ ' + (failCount + 1) + ')', 'FAILED');
     return { success: false, message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
   }
 }
 
-function isTotalRow(str) {
+function isTotalRow_(str) {
   if (!str) return false;
   var s = str.toString().trim().toUpperCase();
   var totalKeywords = ['TOTAL', 'GRAND TOTAL', 'SUM', 'SUMMARY', 'TOTALS', 'รวม', 'ยอดรวม', 'สรุป', 'เฉลี่ย', 'AVERAGE'];
@@ -176,21 +262,43 @@ function isTotalRow(str) {
   return false;
 }
 
-function isHeaderOrReserved(str) {
+function isHeaderOrReserved_(str) {
   if (!str) return true;
   var s = str.toString().trim().toUpperCase();
   var reserved = ['TEAM', 'ทีม', 'MC', 'ชื่อ MC', 'MC ผู้ปฏิบัติหน้าที่', 'ชื่อ MC ผู้ปฏิบัติหน้าที่', 'MC ผู้ปฏิบัติงาน', 'VJ', 'ชื่อ VJ', 'NAME', 'ชื่อ', 'NO', 'ลำดับ'];
   for (var k = 0; k < reserved.length; k++) {
     if (s === reserved[k] || s.indexOf('ชื่อ MC') !== -1 || s.indexOf('MC ผู้ปฏิบัติหน้าที่') !== -1) return true;
   }
-  return isTotalRow(s);
+  return isTotalRow_(s);
 }
 
-function getTargetSheet(targetSheetName) {
+/**
+ * หาชีตประจำเดือนตามวันที่ (ตรงทั้งชื่อเดือนและปีก่อน ถ้าไม่มีปีในชื่อชีตค่อยใช้ชื่อเดือนอย่างเดียว)
+ */
+function findMonthSheet_(sheets, date) {
+  var monthName = MONTH_NAMES[date.getMonth()];
+  var year = String(date.getFullYear());
+  var monthOnly = null;
+  for (var i = 0; i < sheets.length; i++) {
+    var name = sheets[i].getName().trim().toUpperCase();
+    if (isSystemSheetName_(name) || name.indexOf(monthName) === -1) continue;
+    if (name.indexOf(year) !== -1) return sheets[i];
+    if (!monthOnly && !/\d{4}/.test(name)) monthOnly = sheets[i];
+  }
+  return monthOnly;
+}
+
+/**
+ * คืนชีตข้อมูลรายเดือน ห้ามคืนชีตระบบ (Admin_Users ฯลฯ) เด็ดขาด
+ * @param {string} targetSheetName ชื่อชีตที่เลือกจากหน้าเว็บ (ไม่บังคับ)
+ * @param {Date} refDate วันที่ใช้หาชีตเดือนปัจจุบัน (ไม่บังคับ ค่าเริ่มต้นคือวันนี้)
+ */
+function getTargetSheet_(targetSheetName, refDate) {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   var sheets = ss.getSheets();
 
   if (targetSheetName) {
+    if (isSystemSheetName_(targetSheetName)) throw new Error('ไม่อนุญาตให้เข้าถึงชีตนี้');
     var cleanTarget = targetSheetName.toString().trim().toUpperCase();
     for (var i = 0; i < sheets.length; i++) {
       if (sheets[i].getName().trim().toUpperCase() === cleanTarget) {
@@ -199,19 +307,50 @@ function getTargetSheet(targetSheetName) {
     }
   }
 
-  var date = new Date();
-  var monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
-  var currentMonthName = monthNames[date.getMonth()];
+  var found = findMonthSheet_(sheets, refDate || new Date());
+  if (found) return found;
 
-  for (var i = 0; i < sheets.length; i++) {
-    if (sheets[i].getName().trim().toUpperCase().indexOf(currentMonthName) !== -1) {
-      return sheets[i];
-    }
+  for (var j = 0; j < sheets.length; j++) {
+    if (!isSystemSheetName_(sheets[j].getName())) return sheets[j];
   }
-  return sheets[0];
+  throw new Error('ไม่พบชีตข้อมูลประจำเดือน');
 }
 
-function detectTeamAndVJColumns(data) {
+/**
+ * หาคอลัมน์ของวันที่ 1–31 จากแถวหัวตาราง (แถวใน 5 แถวแรกที่มีเลขวันที่ไม่ซ้ำมากที่สุด)
+ * ใช้แถวเดียว เพื่อไม่ให้ยอด Diamond ที่เป็นเลข 1–31 ในแถวข้อมูลถูกนับเป็นวันที่
+ * @return {Object} map เลขวันที่ -> index คอลัมน์ (เริ่มที่ 0)
+ */
+function detectDayColumns_(data, cols) {
+  var startCol = Math.max((cols ? cols.vjCol : 3) + 1, 1);
+  var best = {}, bestCount = 0;
+  for (var r = 0; r < Math.min(5, data.length); r++) {
+    var map = {}, count = 0;
+    for (var c = startCol; c < data[r].length; c++) {
+      var day = cellToDay_(data[r][c]);
+      if (day && map[day] === undefined) {
+        map[day] = c;
+        count++;
+      }
+    }
+    if (count > bestCount) {
+      best = map;
+      bestCount = count;
+    }
+  }
+  return bestCount >= 3 ? best : {};
+}
+
+function cellToDay_(val) {
+  if (val === null || val === undefined || val === '') return 0;
+  if (val instanceof Date) return val.getDate();
+  var m = val.toString().trim().match(/^(\d{1,2})(?![\d,.])/);
+  if (!m) return 0;
+  var d = parseInt(m[1], 10);
+  return (d >= 1 && d <= 31) ? d : 0;
+}
+
+function detectTeamAndVJColumns_(data) {
   var teamCol = 0;
   var vjCol = 4;
 
@@ -229,7 +368,7 @@ function detectTeamAndVJColumns(data) {
 /**
  * ค้นหาตำแหน่งแถวบันทึก MC สำหรับทีมที่กำหนด (เจาะจงตำแหน่งแถวด้านบนก่อนแถว Total ของทีมนั้น)
  */
-function findMCRowForTeam(fullData, cols, teamName) {
+function findMCRowForTeam_(fullData, cols, teamName) {
   var cleanTeam = (teamName || '').toString().trim().toLowerCase();
   var currentTeam = '';
 
@@ -237,7 +376,7 @@ function findMCRowForTeam(fullData, cols, teamName) {
     var cellTeam = fullData[i][cols.teamCol] ? fullData[i][cols.teamCol].toString().trim() : '';
     var cellVJ = fullData[i][cols.vjCol] ? fullData[i][cols.vjCol].toString().trim() : '';
 
-    if (cellTeam && !isHeaderOrReserved(cellTeam) && !isTotalRow(cellTeam)) {
+    if (cellTeam && !isHeaderOrReserved_(cellTeam) && !isTotalRow_(cellTeam)) {
       currentTeam = cellTeam;
     }
 
@@ -246,7 +385,7 @@ function findMCRowForTeam(fullData, cols, teamName) {
                       (currentTeam && currentTeam.toLowerCase() === cleanTeam));
 
     if (isThisTeam) {
-      if (isTotalRow(cellVJ) || isTotalRow(cellTeam)) {
+      if (isTotalRow_(cellVJ) || isTotalRow_(cellTeam)) {
         var totalRowIndex = i + 1;
         if (totalRowIndex > 1) {
           return totalRowIndex - 1;
@@ -259,7 +398,7 @@ function findMCRowForTeam(fullData, cols, teamName) {
     var cellTeam = fullData[i][cols.teamCol] ? fullData[i][cols.teamCol].toString().trim() : '';
     var cellVJ = fullData[i][cols.vjCol] ? fullData[i][cols.vjCol].toString().trim() : '';
 
-    if (cellTeam && !isHeaderOrReserved(cellTeam) && !isTotalRow(cellTeam)) {
+    if (cellTeam && !isHeaderOrReserved_(cellTeam) && !isTotalRow_(cellTeam)) {
       currentTeam = cellTeam;
     }
 
@@ -278,21 +417,21 @@ function findMCRowForTeam(fullData, cols, teamName) {
   return -1;
 }
 
-function getDefaultAvatar(name) {
+function getDefaultAvatar_(name) {
   var cleanName = encodeURIComponent((name || 'VJ').toString().trim());
   return 'https://ui-avatars.com/api/?name=' + cleanName + '&background=7c3aed&color=ffffff&bold=true&size=256';
 }
 
-function fetchTikTokAvatar(tiktokId, vjName) {
+function fetchTikTokAvatar_(tiktokId, vjName) {
   if (!tiktokId || tiktokId === '-' || tiktokId.toString().trim() === '') {
-    return getDefaultAvatar(vjName);
+    return getDefaultAvatar_(vjName);
   }
   var username = tiktokId.toString().replace(/^@/, '').trim();
-  if (!username) return getDefaultAvatar(vjName);
+  if (!username) return getDefaultAvatar_(vjName);
   return 'https://unavatar.io/tiktok/' + encodeURIComponent(username);
 }
 
-function getVJProfilesMap() {
+function getVJProfilesMap_() {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName('vj mc all');
@@ -313,7 +452,7 @@ function getVJProfilesMap() {
 
       var targetName = valB || valH;
       var tiktokId = valH || valB || '-';
-      var profilePic = fetchTikTokAvatar(tiktokId, targetName);
+      var profilePic = fetchTikTokAvatar_(tiktokId, targetName);
 
       var profileObj = {
         nameB: valB,
@@ -331,24 +470,28 @@ function getVJProfilesMap() {
   }
 }
 
-function getInitialData(targetSheetName) {
+function listDataSheetNames_(ss) {
+  return ss.getSheets().map(function (s) { return s.getName().trim(); }).filter(function (name) {
+    return !isSystemSheetName_(name);
+  });
+}
+
+function getInitialData(sessionToken, targetSheetName) {
+  return withAuth_(sessionToken, function () { return getInitialDataImpl_(targetSheetName); });
+}
+
+function getInitialDataImpl_(targetSheetName) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = getTargetSheet(targetSheetName);
+    var sheet = getTargetSheet_(targetSheetName);
     var lastRow = sheet.getLastRow();
 
-    var excludedSheets = ['Admin_Users', 'Team Data', 'MC_Schedule', 'KPI_Targets', 'vj mc all', 'Submission_Logs', 'System_Logs'];
-    var allSheets = ss.getSheets().map(function (s) { return s.getName().trim(); }).filter(function (name) {
-      for (var k = 0; k < excludedSheets.length; k++) {
-        if (name.indexOf(excludedSheets[k]) !== -1) return false;
-      }
-      return true;
-    });
+    var allSheets = listDataSheetNames_(ss);
 
     if (lastRow < 2) return { success: true, sheetName: sheet.getName(), allSheets: allSheets, teams: [] };
 
     var data = sheet.getRange(1, 1, Math.min(lastRow, 100), Math.min(sheet.getLastColumn(), 10)).getValues();
-    var cols = detectTeamAndVJColumns(data);
+    var cols = detectTeamAndVJColumns_(data);
 
     var teamsSet = {};
     var teamsList = [];
@@ -358,7 +501,7 @@ function getInitialData(targetSheetName) {
     for (var i = 0; i < lastRow; i++) {
       var val = teamColValues[i][0];
       val = val ? val.toString().trim() : '';
-      if (val && !isHeaderOrReserved(val) && !teamsSet[val]) {
+      if (val && !isHeaderOrReserved_(val) && !teamsSet[val]) {
         teamsSet[val] = true;
         teamsList.push(val);
       }
@@ -369,27 +512,24 @@ function getInitialData(targetSheetName) {
   }
 }
 
-function getDateColumnIndex(sheet, dayNumber) {
-  var dayNum = parseInt(dayNumber, 10);
+/**
+ * คืนเลขคอลัมน์ (เริ่มที่ 1) ของวันที่ที่ระบุ จากแถวหัวตาราง
+ * ถ้าไม่พบหัวตารางวันที่ ใช้ตำแหน่งมาตรฐาน 6 + วันที่ (วันที่ 1 = คอลัมน์ G)
+ */
+function getDateColumnIndex_(sheet, dayNumber) {
+  var dayNum = parseDayNumber_(dayNumber);
   var maxCols = sheet.getLastColumn();
   var maxRowsScan = Math.min(sheet.getLastRow(), 5);
 
-  if (maxCols >= 5) {
+  if (maxCols >= 1 && maxRowsScan >= 1) {
     var topRows = sheet.getRange(1, 1, maxRowsScan, maxCols).getValues();
-    for (var r = 0; r < topRows.length; r++) {
-      for (var c = 4; c < topRows[r].length; c++) {
-        var cellVal = topRows[r][c];
-        if (cellVal !== "" && cellVal !== null) {
-          var strVal = cellVal.toString().trim();
-          if (strVal == dayNum || strVal == ("0" + dayNum).slice(-2)) return c + 1;
-        }
-      }
-    }
+    var dayCols = detectDayColumns_(topRows, detectTeamAndVJColumns_(topRows));
+    if (dayCols[dayNum] !== undefined) return dayCols[dayNum] + 1;
   }
   return 6 + dayNum;
 }
 
-function getMCNameFromTeamData(ss, teamName) {
+function getMCNameFromTeamData_(ss, teamName) {
   try {
     var teamDataSheet = ss.getSheetByName('Team Data');
     if (!teamDataSheet) return '';
@@ -403,119 +543,151 @@ function getMCNameFromTeamData(ss, teamName) {
       var rowTeam = teamValues[i][0] ? teamValues[i][0].toString().trim() : '';
       if (rowTeam === teamName.trim()) {
         var mcName = mcValues[i][0] ? mcValues[i][0].toString().trim() : '';
-        if (mcName && !isHeaderOrReserved(mcName)) return mcName;
+        if (mcName && !isHeaderOrReserved_(mcName)) return mcName;
       }
     }
   } catch (err) { }
   return '';
 }
 
-function getVJsByTeam(teamName, date, targetSheetName) {
+function getVJsByTeam(sessionToken, teamName, date, targetSheetName) {
+  return withAuth_(sessionToken, function () { return getVJsByTeamImpl_(teamName, date, targetSheetName); });
+}
+
+function getVJsByTeamImpl_(teamName, date, targetSheetName) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = getTargetSheet(targetSheetName);
+    var sheet = getTargetSheet_(targetSheetName);
     var lastRow = sheet.getLastRow();
     var lastCol = sheet.getLastColumn();
     if (lastRow < 2) return { success: true, sheetName: sheet.getName(), mcName: '', vjs: [] };
 
-    var detectedMC = getMCNameFromTeamData(ss, teamName);
-    var dateColIndex = date ? getDateColumnIndex(sheet, date) : 7;
-    var profilesMap = getVJProfilesMap();
+    var detectedMC = getMCNameFromTeamData_(ss, teamName);
+    var dateColIndex = date ? getDateColumnIndex_(sheet, date) : 7;
+    var profilesMap = getVJProfilesMap_();
     var fullData = sheet.getRange(1, 1, lastRow, Math.max(lastCol, dateColIndex)).getValues();
-    var cols = detectTeamAndVJColumns(fullData);
+    var cols = detectTeamAndVJColumns_(fullData);
 
-    var mcTargetRow = findMCRowForTeam(fullData, cols, teamName);
+    var mcTargetRow = findMCRowForTeam_(fullData, cols, teamName);
     if (mcTargetRow > 0 && mcTargetRow <= lastRow) {
       var savedMCVal = fullData[mcTargetRow - 1][dateColIndex - 1];
-      if (savedMCVal && savedMCVal.toString().trim() !== '' && !isHeaderOrReserved(savedMCVal.toString().trim())) {
+      if (savedMCVal && savedMCVal.toString().trim() !== '' && !isHeaderOrReserved_(savedMCVal.toString().trim())) {
         detectedMC = savedMCVal.toString().trim();
       }
     }
 
-    var result = [];
-    for (var i = 0; i < lastRow; i++) {
-      var rowTeam = fullData[i][cols.teamCol] ? fullData[i][cols.teamCol].toString().trim() : '';
-      var vjName = fullData[i][cols.vjCol] ? fullData[i][cols.vjCol].toString().trim() : '';
-
-      if (isTotalRow(rowTeam) || isTotalRow(vjName)) continue;
-      if (mcTargetRow > 0 && (i + 1) === mcTargetRow) continue;
-
-      if ((!teamName || teamName === 'ALL' || rowTeam === teamName) && vjName !== '' && !isHeaderOrReserved(vjName)) {
-        var val = fullData[i][dateColIndex - 1];
-        var profile = profilesMap[vjName.toLowerCase()] || {};
-
-        result.push({
-          row: i + 1,
-          vjName: vjName,
-          teamName: rowTeam,
-          tiktokId: profile.tiktokId || '-',
-          profilePic: profile.profilePic || getDefaultAvatar(vjName),
-          value: val !== null && val !== undefined ? val.toString().trim() : ''
-        });
-      }
-    }
+    var result = listTeamVJRows_(fullData, cols, teamName, mcTargetRow).map(function (r) {
+      var val = fullData[r.row - 1][dateColIndex - 1];
+      var profile = profilesMap[r.vjName.toLowerCase()] || {};
+      return {
+        row: r.row,
+        vjName: r.vjName,
+        teamName: r.teamName,
+        tiktokId: profile.tiktokId || '-',
+        profilePic: profile.profilePic || getDefaultAvatar_(r.vjName),
+        value: val !== null && val !== undefined ? val.toString().trim() : ''
+      };
+    });
     return { success: true, sheetName: sheet.getName(), mcName: detectedMC, vjs: result };
   } catch (err) {
     return { success: false, error: err.toString() };
   }
 }
 
-function saveDailyData(payload) {
-  return withScriptLock(function () { return saveDailyDataUnlocked_(payload); });
+/**
+ * รายชื่อแถว VJ ของทีม (ไม่รวมแถวหัวตาราง แถว Total และแถว MC)
+ * ใช้ทั้งตอนแสดงรายชื่อและตอนบันทึก เพื่อให้บันทึกได้เฉพาะแถว VJ ของทีมที่เลือกเท่านั้น
+ */
+function listTeamVJRows_(fullData, cols, teamName, mcTargetRow) {
+  var rows = [];
+  for (var i = 0; i < fullData.length; i++) {
+    var rowTeam = fullData[i][cols.teamCol] ? fullData[i][cols.teamCol].toString().trim() : '';
+    var vjName = fullData[i][cols.vjCol] ? fullData[i][cols.vjCol].toString().trim() : '';
+
+    if (isTotalRow_(rowTeam) || isTotalRow_(vjName)) continue;
+    if (mcTargetRow > 0 && (i + 1) === mcTargetRow) continue;
+
+    if ((!teamName || teamName === 'ALL' || rowTeam === teamName) && vjName !== '' && !isHeaderOrReserved_(vjName)) {
+      rows.push({ row: i + 1, vjName: vjName, teamName: rowTeam });
+    }
+  }
+  return rows;
 }
 
-function saveDailyDataUnlocked_(payload) {
+function saveDailyData(sessionToken, payload) {
+  return withAuth_(sessionToken, function (user) {
+    return withScriptLock_(function () { return saveDailyDataUnlocked_(payload || {}, user); });
+  });
+}
+
+function saveDailyDataUnlocked_(payload, user) {
+  var targetSheetName = payload.targetSheetName || payload.sheetName;
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var targetSheetName = payload.targetSheetName || payload.sheetName;
-    var sheet = getTargetSheet(targetSheetName);
-    var date = payload.date;
+    var sheet = getTargetSheet_(targetSheetName);
+    var date = parseDayNumber_(payload.date);
     var vjs = payload.vjs || [];
-    var teamName = payload.teamName || '';
-    var mcName = payload.mcName || 'MC';
-    var dateColIndex = getDateColumnIndex(sheet, date);
+    var teamName = (payload.teamName || '').toString().trim();
+    var mcName = sanitizeCellText_(payload.mcName || 'MC', 100);
+    if (!teamName) return { success: false, message: 'กรุณาเลือกทีม' };
 
+    var dateColIndex = getDateColumnIndex_(sheet, date);
     if (sheet.getMaxColumns() < dateColIndex) {
       sheet.insertColumnsAfter(sheet.getMaxColumns(), dateColIndex - sheet.getMaxColumns());
     }
 
-    var totalDiamondInSubmission = 0;
+    var lastRow = sheet.getLastRow();
+    var lastCol = sheet.getLastColumn();
+    var fullData = sheet.getRange(1, 1, Math.max(lastRow, 1), Math.max(lastCol, dateColIndex)).getValues();
+    var cols = detectTeamAndVJColumns_(fullData);
+    var mcTargetRow = findMCRowForTeam_(fullData, cols, teamName);
+
+    // บันทึกได้เฉพาะแถว VJ ของทีมนี้ (กันการส่งเลขแถวอื่นมาเขียนทับ เช่น แถว Total หรือทีมอื่น)
+    var allowedRows = {};
+    listTeamVJRows_(fullData, cols, teamName, mcTargetRow).forEach(function (r) { allowedRows[r.row] = true; });
+
+    var updates = {};
+    var skipped = 0;
     for (var i = 0; i < vjs.length; i++) {
-      var item = vjs[i];
-      if (item.row && item.row > 0) {
-        var valToSave = item.value;
-        if (valToSave !== '' && !isNaN(valToSave) && valToSave !== null) {
-          var num = Number(valToSave);
-          valToSave = num;
-          totalDiamondInSubmission += num;
-        }
-        sheet.getRange(item.row, dateColIndex).setValue(valToSave);
-      }
+      var item = vjs[i] || {};
+      var rowNum = parseInt(item.row, 10);
+      if (!allowedRows[rowNum]) { skipped++; continue; }
+      var raw = item.value === null || item.value === undefined ? '' : item.value.toString().trim();
+      var numeric = raw.replace(/,/g, '');
+      updates[rowNum] = (numeric !== '' && /^-?\d+(\.\d+)?$/.test(numeric)) ? Number(numeric) : sanitizeCellText_(raw, 50);
     }
 
-    if (mcName && mcName.trim() !== '') {
-      var lastRow = sheet.getLastRow();
-      var lastCol = sheet.getLastColumn();
-      var fullData = sheet.getRange(1, 1, Math.max(lastRow, 1), Math.max(lastCol, dateColIndex)).getValues();
-      var cols = detectTeamAndVJColumns(fullData);
-      var mcTargetRow = findMCRowForTeam(fullData, cols, teamName);
-
-      if (mcTargetRow > 0) {
-        sheet.getRange(mcTargetRow, dateColIndex).setValue(mcName.trim());
+    // เขียนเป็นช่วงแถวติดกันทีละชุด แทนการ setValue ทีละเซลล์ (เร็วขึ้นมาก)
+    var rowNums = Object.keys(updates).map(Number).sort(function (a, b) { return a - b; });
+    var totalDiamondInSubmission = 0;
+    var k = 0;
+    while (k < rowNums.length) {
+      var start = rowNums[k];
+      var values = [];
+      while (k < rowNums.length && rowNums[k] === start + values.length) {
+        var v = updates[rowNums[k]];
+        if (typeof v === 'number' && v > 0) totalDiamondInSubmission += v;
+        values.push([v]);
+        k++;
       }
+      sheet.getRange(start, dateColIndex, values.length, 1).setValues(values);
     }
 
-    logSubmissionRecord(ss, sheet.getName(), date, teamName, mcName, totalDiamondInSubmission);
-    logSystemData('SAVE_DAILY_DIAMOND', mcName, sheet.getName(), 'บันทึกยอดทีม ' + teamName + ' (วันที่ ' + date + ') ยอดรวม ' + totalDiamondInSubmission.toLocaleString() + ' 💎', 'SUCCESS');
+    if (mcName && mcTargetRow > 0) {
+      sheet.getRange(mcTargetRow, dateColIndex).setValue(mcName);
+    }
+
+    logSubmissionRecord_(ss, sheet.getName(), date, teamName, mcName, totalDiamondInSubmission);
+    logSystemData_('SAVE_DAILY_DIAMOND', user.name, sheet.getName(), 'บันทึกยอดทีม ' + teamName + ' (วันที่ ' + date + ', MC: ' + mcName + ') ยอดรวม ' + totalDiamondInSubmission.toLocaleString() + ' 💎' + (skipped ? ' | ข้ามแถวที่ไม่ใช่ของทีม ' + skipped + ' แถว' : ''), 'SUCCESS');
 
     return { success: true, message: 'บันทึกยอดลงชีต "' + sheet.getName() + '" เรียบร้อยแล้ว!' };
   } catch (err) {
-    logSystemData('SAVE_DAILY_DIAMOND', payload.mcName || 'MC', targetSheetName || '-', 'เกิดข้อผิดพลาด: ' + err.toString(), 'FAILED');
+    logSystemData_('SAVE_DAILY_DIAMOND', user.name, targetSheetName || '-', 'เกิดข้อผิดพลาด: ' + err.toString(), 'FAILED');
     return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึก: ' + err.toString() };
   }
 }
 
-function logSubmissionRecord(ss, sheetName, dateNum, teamName, mcName, totalDiamonds) {
+function logSubmissionRecord_(ss, sheetName, dateNum, teamName, mcName, totalDiamonds) {
   try {
     var logSheet = ss.getSheetByName('Submission_Logs');
     if (!logSheet) {
@@ -527,41 +699,32 @@ function logSubmissionRecord(ss, sheetName, dateNum, teamName, mcName, totalDiam
   } catch (e) { }
 }
 
-function getSummaryData(targetSheetName) {
+function getSummaryData(sessionToken, targetSheetName) {
+  return withAuth_(sessionToken, function () { return getSummaryDataImpl_(targetSheetName); });
+}
+
+function getSummaryDataImpl_(targetSheetName) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = getTargetSheet(targetSheetName);
+    var sheet = getTargetSheet_(targetSheetName);
 
     if (!sheet) return { success: false, error: 'ไม่พบข้อมูลชีตประจำเดือนที่ระบุ' };
 
     var lastRow = sheet.getLastRow();
     var lastCol = sheet.getLastColumn();
 
-    var allSheets = ss.getSheets().map(function (s) { return s.getName().trim(); }).filter(function (name) {
-      return name.indexOf('Admin_Users') === -1 && name.indexOf('Team Data') === -1 && name.indexOf('MC_Schedule') === -1 && name.indexOf('KPI_Targets') === -1 && name.indexOf('vj mc all') === -1 && name.indexOf('Submission_Logs') === -1 && name.indexOf('System_Logs') === -1;
-    });
+    var allSheets = listDataSheetNames_(ss);
 
     if (lastRow < 2) {
       return { success: true, sheetName: sheet.getName(), allSheets: allSheets, grandTotal: 0, teamsSummary: [], dailyTotals: {}, weeklyTotals: {}, topVJs: [], allVJsDetailed: [] };
     }
 
     var data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-    var cols = detectTeamAndVJColumns(data);
-    var profilesMap = getVJProfilesMap();
-    var kpisMap = getKPIDataMap(sheet.getName());
+    var cols = detectTeamAndVJColumns_(data);
+    var profilesMap = getVJProfilesMap_();
+    var kpisMap = getKPIDataMap_(sheet.getName());
 
-    var dayCols = {};
-    for (var c = Math.min(cols.vjCol + 1, 5); c < Math.min(lastCol, 60); c++) {
-      for (var r = 0; r < Math.min(5, lastRow); r++) {
-        var val = data[r][c];
-        if (val !== null && val !== '') {
-          var parsedDay = parseInt(val.toString().trim(), 10);
-          if (!isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31) {
-            if (!dayCols[parsedDay]) dayCols[parsedDay] = c;
-          }
-        }
-      }
-    }
+    var dayCols = detectDayColumns_(data, cols);
 
     var teamsMap = {};
     var dailyTotals = {};
@@ -574,8 +737,8 @@ function getSummaryData(targetSheetName) {
       var teamName = data[i][cols.teamCol] ? data[i][cols.teamCol].toString().trim() : '';
       var vjName = data[i][cols.vjCol] ? data[i][cols.vjCol].toString().trim() : '';
 
-      if (!teamName || isHeaderOrReserved(teamName) || isTotalRow(teamName)) continue;
-      if (!vjName || isHeaderOrReserved(vjName) || isTotalRow(vjName)) continue;
+      if (!teamName || isHeaderOrReserved_(teamName) || isTotalRow_(teamName)) continue;
+      if (!vjName || isHeaderOrReserved_(vjName) || isTotalRow_(vjName)) continue;
 
       if (!teamsMap[teamName]) {
         teamsMap[teamName] = { teamName: teamName, totalDiamonds: 0, vjCount: 0, vjs: [] };
@@ -609,7 +772,7 @@ function getSummaryData(targetSheetName) {
         total: vjTotal,
         activeDays: activeDays,
         tiktokId: profile.tiktokId || '-',
-        profilePic: profile.profilePic || getDefaultAvatar(vjName),
+        profilePic: profile.profilePic || getDefaultAvatar_(vjName),
         targetDiamond: targetDiamond,
         kpiProgress: targetDiamond > 0 ? Math.min(Math.round((vjTotal / targetDiamond) * 100), 100) : 0
       };
@@ -638,35 +801,44 @@ function getSummaryData(targetSheetName) {
   }
 }
 
-function deleteKPITarget(row, sessionToken) {
-  try {
-    // ตรวจสิทธิ์จาก session ฝั่ง Server (เดิมถ้าไม่ส่ง role มา การตรวจจะถูกข้ามไป ทำให้ใครก็ลบได้)
-    var user = getSessionUser(sessionToken);
-    if (!user) {
-      return { success: false, message: 'Session หมดอายุ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่' };
-    }
-    if (user.role !== 'SUPER_ADMIN') {
-      logSystemData('DELETE_KPI', user.name, 'KPI_Targets', 'พยายามลบ KPI แถวที่ ' + row + ' โดยไม่มีสิทธิ์', 'FAILED');
-      return { success: false, message: 'สิทธิ์ไม่พอ! เฉพาะ SUPER_ADMIN เท่านั้นที่สามารถลบรายการได้' };
-    }
-    return withScriptLock(function () {
-      var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-      var sheet = ss.getSheetByName('KPI_Targets');
-      var rowNum = parseInt(row, 10);
-      if (sheet && rowNum > 1 && rowNum <= sheet.getLastRow()) {
-        var vjName = sheet.getRange(rowNum, 1).getValue();
-        sheet.deleteRow(rowNum);
-        logSystemData('DELETE_KPI', user.name, 'KPI_Targets', 'ลบรายการ KPI แถวที่ ' + rowNum + ' (VJ: ' + vjName + ')', 'SUCCESS');
-        return { success: true, message: 'ลบรายการ KPI เรียบร้อยแล้ว' };
+/**
+ * ลบ KPI (เฉพาะ SUPER_ADMIN) ต้องส่งชื่อ VJ และเดือนมาด้วย เพื่อยืนยันว่าเป็นแถวเดิมจริง
+ * (ถ้ามีคนลบแถวอื่นไปก่อน เลขแถวจะเลื่อน การตรวจนี้กันการลบผิดคน)
+ */
+function deleteKPITarget(sessionToken, row, expectedVjName, expectedMonth) {
+  return withAuth_(sessionToken, function (user) {
+    try {
+      if (user.role !== 'SUPER_ADMIN') {
+        logSystemData_('DELETE_KPI', user.name, 'KPI_Targets', 'พยายามลบ KPI แถวที่ ' + row + ' โดยไม่มีสิทธิ์', 'FAILED');
+        return { success: false, message: 'สิทธิ์ไม่พอ! เฉพาะ SUPER_ADMIN เท่านั้นที่สามารถลบรายการได้' };
       }
-      return { success: false, message: 'ไม่พบรายการที่ต้องการลบ' };
-    });
-  } catch (err) {
-    return { success: false, message: err.toString() };
-  }
+      return withScriptLock_(function () {
+        var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+        var sheet = ss.getSheetByName('KPI_Targets');
+        var rowNum = parseInt(row, 10);
+        if (!sheet || !(rowNum > 1) || rowNum > sheet.getLastRow()) {
+          return { success: false, message: 'ไม่พบรายการที่ต้องการลบ' };
+        }
+        var rowVals = sheet.getRange(rowNum, 1, 1, 5).getValues()[0];
+        var vjName = rowVals[0] ? rowVals[0].toString().trim() : '';
+        var month = rowVals[4] ? rowVals[4].toString().trim() : '';
+        var expVj = (expectedVjName || '').toString().trim();
+        var expMonth = (expectedMonth || '').toString().trim();
+        if (expMonth === '-') expMonth = '';
+        if (vjName.toLowerCase() !== expVj.toLowerCase() || month.toLowerCase() !== expMonth.toLowerCase()) {
+          return { success: false, message: 'ข้อมูลในตารางเปลี่ยนไปแล้ว กรุณากดรีเฟรชแล้วลองลบใหม่' };
+        }
+        sheet.deleteRow(rowNum);
+        logSystemData_('DELETE_KPI', user.name, 'KPI_Targets', 'ลบรายการ KPI แถวที่ ' + rowNum + ' (VJ: ' + vjName + ', เดือน: ' + (month || '-') + ')', 'SUCCESS');
+        return { success: true, message: 'ลบรายการ KPI เรียบร้อยแล้ว' };
+      });
+    } catch (err) {
+      return { success: false, message: err.toString() };
+    }
+  });
 }
 
-function getKPIDataMap(monthName) {
+function getKPIDataMap_(monthName) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName('KPI_Targets');
@@ -693,7 +865,11 @@ function getKPIDataMap(monthName) {
   }
 }
 
-function getKPIData(monthFilter, teamFilter) {
+function getKPIData(sessionToken, monthFilter, teamFilter) {
+  return withAuth_(sessionToken, function () { return getKPIDataImpl_(monthFilter, teamFilter); });
+}
+
+function getKPIDataImpl_(monthFilter, teamFilter) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName('KPI_Targets');
@@ -703,9 +879,9 @@ function getKPIData(monthFilter, teamFilter) {
     }
 
     var lastRow = sheet.getLastRow();
-    var profilesMap = getVJProfilesMap();
-    var activeSheetName = monthFilter || getTargetSheet().getName();
-    var summaryData = getSummaryData(activeSheetName);
+    var profilesMap = getVJProfilesMap_();
+    var activeSheetName = monthFilter || getTargetSheet_().getName();
+    var summaryData = getSummaryDataImpl_(activeSheetName);
 
     var actualMap = {};
     var vjTeamMap = {};
@@ -743,7 +919,7 @@ function getKPIData(monthFilter, teamFilter) {
               updatedAt: data[i][3] ? (data[i][3] instanceof Date ? Utilities.formatDate(data[i][3], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') : data[i][3].toString()) : '-',
               month: m || '-',
               tiktokId: profile.tiktokId || '-',
-              profilePic: profile.profilePic || getDefaultAvatar(vjName)
+              profilePic: profile.profilePic || getDefaultAvatar_(vjName)
             });
           }
         }
@@ -756,11 +932,13 @@ function getKPIData(monthFilter, teamFilter) {
   }
 }
 
-function saveKPITarget(payload) {
-  return withScriptLock(function () { return saveKPITargetUnlocked_(payload); });
+function saveKPITarget(sessionToken, payload) {
+  return withAuth_(sessionToken, function (user) {
+    return withScriptLock_(function () { return saveKPITargetUnlocked_(payload || {}, user); });
+  });
 }
 
-function saveKPITargetUnlocked_(payload) {
+function saveKPITargetUnlocked_(payload, user) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName('KPI_Targets');
@@ -769,10 +947,10 @@ function saveKPITargetUnlocked_(payload) {
       sheet.appendRow(['VJ_Name', 'Target_Diamond', 'UpdatedBy', 'UpdatedAt', 'month']);
     }
 
-    var vjName = payload.vjName ? payload.vjName.trim() : '';
-    var target = Number(payload.targetDiamond) || 0;
-    var updatedBy = payload.updatedBy || 'Admin';
-    var monthVal = payload.month || getTargetSheet().getName();
+    var vjName = sanitizeCellText_(payload.vjName, 100);
+    var target = Math.max(Number(payload.targetDiamond) || 0, 0);
+    var updatedBy = user.name;
+    var monthVal = payload.month ? getTargetSheet_(payload.month).getName() : getTargetSheet_().getName();
     var updatedAt = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
 
     if (!vjName) return { success: false, message: 'กรุณาระบุชื่อ VJ' };
@@ -793,11 +971,11 @@ function saveKPITargetUnlocked_(payload) {
 
     if (foundRow > 1) {
       sheet.getRange(foundRow, 1, 1, 5).setValues([[vjName, target, updatedBy, updatedAt, monthVal]]);
-      logSystemData('UPDATE_KPI', updatedBy, monthVal, 'อัปเดต KPI VJ: ' + vjName + ' เป็น ' + target.toLocaleString() + ' 💎', 'SUCCESS');
+      logSystemData_('UPDATE_KPI', updatedBy, monthVal, 'อัปเดต KPI VJ: ' + vjName + ' เป็น ' + target.toLocaleString() + ' 💎', 'SUCCESS');
       return { success: true, message: 'อัปเดตเป้าหมาย KPI เรียบร้อยแล้ว!' };
     } else {
       sheet.appendRow([vjName, target, updatedBy, updatedAt, monthVal]);
-      logSystemData('UPDATE_KPI', updatedBy, monthVal, 'เพิ่ม KPI VJ: ' + vjName + ' เป้าหมาย ' + target.toLocaleString() + ' 💎', 'SUCCESS');
+      logSystemData_('UPDATE_KPI', updatedBy, monthVal, 'เพิ่ม KPI VJ: ' + vjName + ' เป้าหมาย ' + target.toLocaleString() + ' 💎', 'SUCCESS');
       return { success: true, message: 'เพิ่มเป้าหมาย KPI ใหม่เรียบร้อยแล้ว!' };
     }
   } catch (err) {
@@ -805,11 +983,13 @@ function saveKPITargetUnlocked_(payload) {
   }
 }
 
-function saveBulkKPITargets(payloadArray) {
-  return withScriptLock(function () { return saveBulkKPITargetsUnlocked_(payloadArray); });
+function saveBulkKPITargets(sessionToken, payloadArray) {
+  return withAuth_(sessionToken, function (user) {
+    return withScriptLock_(function () { return saveBulkKPITargetsUnlocked_(payloadArray, user); });
+  });
 }
 
-function saveBulkKPITargetsUnlocked_(payloadArray) {
+function saveBulkKPITargetsUnlocked_(payloadArray, user) {
   try {
     if (!payloadArray || !payloadArray.length) return { success: false, message: 'ไม่มีข้อมูลสำหรับบันทึก' };
 
@@ -823,14 +1003,23 @@ function saveBulkKPITargetsUnlocked_(payloadArray) {
     var updatedAt = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
     var lastRow = sheet.getLastRow();
     var existingData = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, 5).getValues() : [];
-    var updater = payloadArray[0].updatedBy || 'Admin';
-    var targetMonth = payloadArray[0].month || getTargetSheet().getName();
+    if (payloadArray.length > 500) return { success: false, message: 'ข้อมูลมากเกินไป (สูงสุด 500 รายการ)' };
+    var updater = user.name;
+    var defaultMonth = getTargetSheet_().getName();
+    var monthCache = {};
+    var resolveMonth = function (m) {
+      if (!m) return defaultMonth;
+      if (!monthCache[m]) monthCache[m] = getTargetSheet_(m).getName();
+      return monthCache[m];
+    };
+    var targetMonth = resolveMonth(payloadArray[0] && payloadArray[0].month);
 
     payloadArray.forEach(function (item) {
-      var vjName = item.vjName ? item.vjName.trim() : '';
-      var target = Number(item.targetDiamond) || 0;
-      var updatedBy = item.updatedBy || 'Admin';
-      var monthVal = item.month || getTargetSheet().getName();
+      item = item || {};
+      var vjName = sanitizeCellText_(item.vjName, 100);
+      var target = Math.max(Number(item.targetDiamond) || 0, 0);
+      var updatedBy = updater;
+      var monthVal = resolveMonth(item.month);
 
       if (!vjName) return;
 
@@ -853,7 +1042,7 @@ function saveBulkKPITargetsUnlocked_(payloadArray) {
       }
     });
 
-    logSystemData('UPDATE_KPI', updater, targetMonth, 'กระจาย KPI ทีมรวม ' + payloadArray.length + ' คน', 'SUCCESS');
+    logSystemData_('UPDATE_KPI', updater, targetMonth, 'กระจาย KPI ทีมรวม ' + payloadArray.length + ' คน', 'SUCCESS');
 
     return { success: true, message: 'บันทึกเป้าหมาย KPI ประจำทีมเรียบร้อยแล้ว!' };
   } catch (err) {
@@ -861,10 +1050,14 @@ function saveBulkKPITargetsUnlocked_(payloadArray) {
   }
 }
 
-function getSubmissionStatusData(targetSheetName) {
+function getSubmissionStatusData(sessionToken, targetSheetName) {
+  return withAuth_(sessionToken, function () { return getSubmissionStatusDataImpl_(targetSheetName); });
+}
+
+function getSubmissionStatusDataImpl_(targetSheetName) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = getTargetSheet(targetSheetName);
+    var sheet = getTargetSheet_(targetSheetName);
     if (!sheet) return { success: false, error: 'ไม่พบชีตประจำเดือน' };
 
     var lastRow = sheet.getLastRow();
@@ -872,20 +1065,9 @@ function getSubmissionStatusData(targetSheetName) {
     if (lastRow < 2) return { success: true, teams: [], grid: {}, logs: [] };
 
     var data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-    var cols = detectTeamAndVJColumns(data);
+    var cols = detectTeamAndVJColumns_(data);
 
-    var dayCols = {};
-    for (var c = Math.min(cols.vjCol + 1, 5); c < Math.min(lastCol, 60); c++) {
-      for (var r = 0; r < Math.min(5, lastRow); r++) {
-        var val = data[r][c];
-        if (val !== null && val !== '') {
-          var parsedDay = parseInt(val.toString().trim(), 10);
-          if (!isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31) {
-            if (!dayCols[parsedDay]) dayCols[parsedDay] = c;
-          }
-        }
-      }
-    }
+    var dayCols = detectDayColumns_(data, cols);
 
     var teamsSet = {};
     var teamDayData = {};
@@ -894,8 +1076,8 @@ function getSubmissionStatusData(targetSheetName) {
       var teamName = data[i][cols.teamCol] ? data[i][cols.teamCol].toString().trim() : '';
       var vjName = data[i][cols.vjCol] ? data[i][cols.vjCol].toString().trim() : '';
 
-      if (!teamName || isHeaderOrReserved(teamName) || isTotalRow(teamName)) continue;
-      if (!vjName || isHeaderOrReserved(vjName) || isTotalRow(vjName)) continue;
+      if (!teamName || isHeaderOrReserved_(teamName) || isTotalRow_(teamName)) continue;
+      if (!vjName || isHeaderOrReserved_(vjName) || isTotalRow_(vjName)) continue;
 
       teamsSet[teamName] = true;
       if (!teamDayData[teamName]) teamDayData[teamName] = {};
@@ -940,9 +1122,13 @@ function getSubmissionStatusData(targetSheetName) {
   }
 }
 
-function createGoogleDocReport(targetSheetName, userName) {
+function createGoogleDocReport(sessionToken, targetSheetName) {
+  return withAuth_(sessionToken, function (user) { return createGoogleDocReportImpl_(targetSheetName, user.name); });
+}
+
+function createGoogleDocReportImpl_(targetSheetName, userName) {
   try {
-    var summaryData = getSummaryData(targetSheetName);
+    var summaryData = getSummaryDataImpl_(targetSheetName);
     if (!summaryData.success) return { success: false, error: summaryData.error };
 
     var docTitle = 'รายงานสรุปผลการปฏิบัติงาน ACE LIVE - ' + summaryData.sheetName;
@@ -995,7 +1181,7 @@ function createGoogleDocReport(targetSheetName, userName) {
     var file = DriveApp.getFileById(doc.getId());
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-    logSystemData('CREATE_DOC_REPORT', userName, summaryData.sheetName, 'สร้างรายงาน Google Docs 2 ภาษา: ' + docTitle, 'SUCCESS');
+    logSystemData_('CREATE_DOC_REPORT', userName, summaryData.sheetName, 'สร้างรายงาน Google Docs 2 ภาษา: ' + docTitle, 'SUCCESS');
 
     return {
       success: true,
@@ -1008,12 +1194,16 @@ function createGoogleDocReport(targetSheetName, userName) {
   }
 }
 
-function getMultiMonthSummaryData() {
+function getMultiMonthSummaryData(sessionToken) {
+  return withAuth_(sessionToken, function () { return getMultiMonthSummaryDataImpl_(); });
+}
+
+function getMultiMonthSummaryDataImpl_() {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheets = ss.getSheets();
 
-    var monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+    var monthNames = MONTH_NAMES;
     var validMonthSheets = [];
 
     for (var i = 0; i < sheets.length; i++) {
@@ -1045,7 +1235,7 @@ function getMultiMonthSummaryData() {
     });
 
     var sortedMonthNames = validMonthSheets.map(function (item) { return item.name; });
-    var profilesMap = getVJProfilesMap();
+    var profilesMap = getVJProfilesMap_();
 
     var monthTeamTotals = {};
     var monthVJTotals = {};
@@ -1064,28 +1254,17 @@ function getMultiMonthSummaryData() {
       if (lastRow < 2) return;
 
       var data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-      var cols = detectTeamAndVJColumns(data);
+      var cols = detectTeamAndVJColumns_(data);
 
-      var dayCols = [];
-      for (var c = Math.min(cols.vjCol + 1, 5); c < Math.min(lastCol, 60); c++) {
-        for (var r = 0; r < Math.min(5, lastRow); r++) {
-          var val = data[r][c];
-          if (val !== null && val !== '') {
-            var parsedDay = parseInt(val.toString().trim(), 10);
-            if (!isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31) {
-              dayCols.push(c);
-              break;
-            }
-          }
-        }
-      }
+      var dayColMap = detectDayColumns_(data, cols);
+      var dayCols = Object.keys(dayColMap).map(function (d) { return dayColMap[d]; });
 
       for (var r = 1; r < lastRow; r++) {
         var teamName = data[r][cols.teamCol] ? data[r][cols.teamCol].toString().trim() : '';
         var vjName = data[r][cols.vjCol] ? data[r][cols.vjCol].toString().trim() : '';
 
-        if (!teamName || isHeaderOrReserved(teamName) || isTotalRow(teamName)) continue;
-        if (!vjName || isHeaderOrReserved(vjName) || isTotalRow(vjName)) continue;
+        if (!teamName || isHeaderOrReserved_(teamName) || isTotalRow_(teamName)) continue;
+        if (!vjName || isHeaderOrReserved_(vjName) || isTotalRow_(vjName)) continue;
 
         allTeamsSet[teamName] = true;
 
@@ -1107,7 +1286,7 @@ function getMultiMonthSummaryData() {
           allVJsMap[vjKey] = {
             vjName: vjName,
             tiktokId: profile.tiktokId || '-',
-            profilePic: profile.profilePic || getDefaultAvatar(vjName),
+            profilePic: profile.profilePic || getDefaultAvatar_(vjName),
             teamsHistory: {},
             monthlyDiamonds: {}
           };
@@ -1276,25 +1455,28 @@ function getMultiMonthSummaryData() {
 /**
  * ดึงสถานะการส่งยอดประจำวัน โดยตัดรอบเวลาอัปเดตรอบวันใหม่ที่เวลา 08:00 น.
  */
-function getTodaySubmissionAlert() {
-  try {
-    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = getTargetSheet();
-    var lastRow = sheet.getLastRow();
-    var lastCol = sheet.getLastColumn();
+function getTodaySubmissionAlert(sessionToken) {
+  return withAuth_(sessionToken, function () { return getTodaySubmissionAlertImpl_(); });
+}
 
+function getTodaySubmissionAlertImpl_() {
+  try {
     // คำนวณวันที่ตามรอบเวลาตัดรอบ 08.00 น. (หากยังไม่ถึง 08.00 น. ให้นับเป็นวันก่อนหน้า)
+    // แล้วเลือกชีตจากวันที่นั้น (เช่น ตี 5 ของวันที่ 1 ต้องดูวันสุดท้ายในชีตเดือนก่อน)
     var now = new Date();
     if (now.getHours() < 8) {
       now.setDate(now.getDate() - 1);
     }
     var todayNum = now.getDate();
+    var sheet = getTargetSheet_('', now);
+    var lastRow = sheet.getLastRow();
+    var lastCol = sheet.getLastColumn();
 
     if (lastRow < 2) return { success: true, pendingTeams: [], submittedTeams: [], day: todayNum, sheetName: sheet.getName(), updateTime: "08:00" };
 
     var data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-    var cols = detectTeamAndVJColumns(data);
-    var dateColIndex = getDateColumnIndex(sheet, todayNum);
+    var cols = detectTeamAndVJColumns_(data);
+    var dateColIndex = getDateColumnIndex_(sheet, todayNum);
 
     var teamsSet = {};
     var teamSubmittedMap = {};
@@ -1303,8 +1485,8 @@ function getTodaySubmissionAlert() {
       var teamName = data[i][cols.teamCol] ? data[i][cols.teamCol].toString().trim() : '';
       var vjName = data[i][cols.vjCol] ? data[i][cols.vjCol].toString().trim() : '';
 
-      if (!teamName || isHeaderOrReserved(teamName) || isTotalRow(teamName)) continue;
-      if (!vjName || isHeaderOrReserved(vjName) || isTotalRow(vjName)) continue;
+      if (!teamName || isHeaderOrReserved_(teamName) || isTotalRow_(teamName)) continue;
+      if (!vjName || isHeaderOrReserved_(vjName) || isTotalRow_(vjName)) continue;
 
       teamsSet[teamName] = true;
       if (teamSubmittedMap[teamName] === undefined) teamSubmittedMap[teamName] = false;
