@@ -1335,20 +1335,39 @@ function requireRole_(sessionToken, minimumRole) {
     CacheService.getScriptCache().remove(key);
     throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
   }
-  // Re-read only name/role so role changes or deleted accounts revoke access immediately.
-  var accountSheet = openAppSpreadsheet_().getSheetByName('Admin_Users');
-  if (!accountSheet || accountSheet.getLastRow() < 2)
-    throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งานแล้ว');
-  var accountCell = accountSheet
-    .getRange(2, 1, accountSheet.getLastRow() - 1, 1)
-    .createTextFinder(String(user.username || ''))
-    .matchCase(false)
-    .matchEntireCell(true)
-    .findNext();
-  if (!accountCell) throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งานแล้ว');
-  var currentAccount = accountSheet.getRange(accountCell.getRow(), 3, 1, 2).getValues()[0];
-  user.role = normalizeRole_(currentAccount[1]);
-  user.name = String(currentAccount[0] || user.username).trim();
+  // Re-read name/role from Admin_Users so role changes or deleted accounts revoke access.
+  // The result is cached for 60 seconds per session: every server call used to open the
+  // spreadsheet and search Admin_Users, which added a few hundred ms to each request.
+  var roleCacheKey = key.replace('ace_session_', 'ace_role_');
+  var cachedRole = null;
+  try {
+    cachedRole = JSON.parse(CacheService.getScriptCache().get(roleCacheKey) || 'null');
+  } catch (e) {
+    cachedRole = null;
+  }
+  if (cachedRole && cachedRole.username === user.username) {
+    user.role = cachedRole.role;
+    user.name = cachedRole.name;
+  } else {
+    var accountSheet = openAppSpreadsheet_().getSheetByName('Admin_Users');
+    if (!accountSheet || accountSheet.getLastRow() < 2)
+      throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งานแล้ว');
+    var accountCell = accountSheet
+      .getRange(2, 1, accountSheet.getLastRow() - 1, 1)
+      .createTextFinder(String(user.username || ''))
+      .matchCase(false)
+      .matchEntireCell(true)
+      .findNext();
+    if (!accountCell) throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งานแล้ว');
+    var currentAccount = accountSheet.getRange(accountCell.getRow(), 3, 1, 2).getValues()[0];
+    user.role = normalizeRole_(currentAccount[1]);
+    user.name = String(currentAccount[0] || user.username).trim();
+    CacheService.getScriptCache().put(
+      roleCacheKey,
+      JSON.stringify({ username: user.username, role: user.role, name: user.name }),
+      60
+    );
+  }
   var required = minimumRole || 'ADMIN';
   if (!roleAllowedForRequirement_(user.role, required)) throw new Error('ไม่มีสิทธิ์ใช้งานส่วนนี้');
   if (appRequest_ && appRequest_.token === sessionToken) appRequest_.user = user;
@@ -1372,7 +1391,7 @@ function logoutSession(sessionToken) {
     Utilities.base64EncodeWebSafe(
       Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)
     ).substring(0, 40);
-  CacheService.getScriptCache().remove(key);
+  CacheService.getScriptCache().removeAll([key, key.replace('ace_session_', 'ace_role_')]);
   return { success: true };
 }
 
