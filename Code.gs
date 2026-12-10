@@ -2728,6 +2728,8 @@ function getVJProfilesMap_() {
       if (valB) map[valB.toLowerCase()] = profileObj;
       if (valH) map[valH.toLowerCase()] = profileObj;
     }
+    // Features.gs: photos uploaded on the profile page replace the TikTok avatar everywhere.
+    if (typeof featuresApplyProfileImages_ === 'function') featuresApplyProfileImages_(map);
     if (appRequest_) appRequest_.profiles = map;
     return map;
   } catch (err) {
@@ -2952,6 +2954,11 @@ function getTeamProfileImages(targetSheetName, sessionToken) {
         var logoKey = Object.keys(logos).filter(function (name) {
           return teamTikTokLookupKey_(name) === key;
         })[0];
+        var uploaded = typeof featuresTeamLogo_ === 'function' ? featuresTeamLogo_(team) : '';
+        if (uploaded) {
+          images[key] = uploaded;
+          return;
+        }
         var ids = getTeamTikTokIds_(accounts, team);
         var id = (ids[0] || '').replace(/^@/, '').trim();
         var url = logoKey
@@ -7572,6 +7579,11 @@ function bonusGetPersonImages(targetSheetName, offset, sessionToken) {
     for (var i = start; i < end; i++) {
       var person = people[i],
         url = String(person.profilePic || '');
+      if (/^data:image\/(png|jpeg|webp);base64,/.test(url)) {
+        // Photo uploaded on the profile page (Features.gs): already an inline image.
+        images[String(person.vjName || '').normalize('NFKC').trim().toLowerCase()] = url;
+        continue;
+      }
       if (!/^https:\/\//i.test(url)) continue;
       var key =
         'bonus_img_' +

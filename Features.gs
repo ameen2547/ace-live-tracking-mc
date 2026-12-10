@@ -1581,3 +1581,301 @@ function featAppIconUrl_() {
   CacheService.getScriptCache().put('feat_icon_url', url, 3600);
   return url;
 }
+
+/* ------------------------------------------------------------------ */
+/* 7. Profiles: photo + nickname + contact + note for VJ, USER, TEAM    */
+/* ------------------------------------------------------------------ */
+
+var FEAT_PROFILE_SHEET_ = 'Profiles';
+var FEAT_PROFILE_HEADERS_ = ['Type', 'Key', 'Display Name', 'Image', 'Nickname', 'Contact', 'Note', 'Updated By', 'Updated At'];
+var FEAT_PROFILE_TYPES_ = ['VJ', 'USER', 'TEAM'];
+var FEAT_IMAGE_MAX_ = 45000; // a sheet cell holds 50,000 characters
+
+function featProfileSheet_(create) {
+  var ss = openAppSpreadsheet_();
+  var sheet = ss.getSheetByName(FEAT_PROFILE_SHEET_);
+  if (!sheet && create) {
+    sheet = ss.insertSheet(FEAT_PROFILE_SHEET_);
+    sheet.getRange(1, 1, 1, FEAT_PROFILE_HEADERS_.length).setValues([FEAT_PROFILE_HEADERS_]);
+    sheet.getRange(1, 1, 1, FEAT_PROFILE_HEADERS_.length).setFontWeight('bold').setBackground('#0f172a').setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/** All stored profiles keyed "TYPE|key". Cached and invalidated on every save. */
+function featProfiles_() {
+  var load = function () {
+    var out = {};
+    var sheet = featProfileSheet_(false);
+    if (!sheet || sheet.getLastRow() < 2) return out;
+    sheet
+      .getRange(2, 1, sheet.getLastRow() - 1, FEAT_PROFILE_HEADERS_.length)
+      .getValues()
+      .forEach(function (r, i) {
+        var type = String(r[0] || '').trim().toUpperCase();
+        var key = featKey_(r[1]);
+        if (FEAT_PROFILE_TYPES_.indexOf(type) < 0 || !key) return;
+        var image = String(r[3] || '');
+        out[type + '|' + key] = {
+          row: i + 2,
+          type: type,
+          key: key,
+          displayName: String(r[2] || ''),
+          image: featValidImage_(image) ? image : '',
+          nickname: String(r[4] || ''),
+          contact: String(r[5] || ''),
+          note: String(r[6] || ''),
+          updatedBy: String(r[7] || ''),
+          updatedAt: r[8] instanceof Date ? featFormat_(r[8], 'yyyy-MM-dd HH:mm') : String(r[8] || '')
+        };
+      });
+    return out;
+  };
+  var memo = function () {
+    return typeof appCachedRead_ === 'function' ? appCachedRead_('profiles', featProfileRev_(), 1500, load) : load();
+  };
+  return typeof appMemo_ === 'function' ? appMemo_('feat_profiles', memo) : memo();
+}
+
+function featProfileRev_() {
+  return featProps_().getProperty('FEAT_PROFILE_REV') || '0';
+}
+
+function featValidImage_(value) {
+  var s = String(value || '');
+  return s.length <= FEAT_IMAGE_MAX_ && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+}
+
+function featProfileImage_(type, key) {
+  var p = featProfiles_()[type + '|' + featKey_(key)];
+  return p && p.image ? p.image : '';
+}
+
+/**
+ * Called from getVJProfilesMap_ (Code.gs): an uploaded VJ photo replaces the TikTok avatar,
+ * so every existing page (KPI, dashboard, bonus, revenue, OP) shows it without other changes.
+ */
+function featuresApplyProfileImages_(map) {
+  try {
+    var profiles = featProfiles_();
+    if (!Object.keys(profiles).length) return map;
+    Object.keys(map).forEach(function (k) {
+      var p = map[k];
+      if (!p || p.featApplied) return;
+      var image = '';
+      [p.nameB, p.nameH, p.tiktokId && String(p.tiktokId).replace(/^@/, '')].some(function (name) {
+        var hit = name && profiles['VJ|' + featKey_(name)];
+        if (hit && hit.image) image = hit.image;
+        return !!image;
+      });
+      if (image) p.profilePic = image;
+      p.featApplied = true;
+    });
+  } catch (e) {}
+  return map;
+}
+
+/** Called from getTeamProfileImages (Code.gs): an uploaded team logo wins over URL/TikTok. */
+function featuresTeamLogo_(team) {
+  try {
+    return featProfileImage_('TEAM', team);
+  } catch (e) {
+    return '';
+  }
+}
+
+/** Who may edit which profile. */
+function featCanEditProfile_(user, scope, type, key, team) {
+  if (featIsSuper_(user)) return true;
+  if (type === 'USER') return featKey_(key) === featKey_(user.username);
+  if (type === 'TEAM') return false;
+  if (type === 'VJ') {
+    if (scope.vj) return featCanSee_(scope, team || '', key);
+    if (user.role === 'ADMIN') return !!team && mcCanSeeTeam_(scope, team);
+  }
+  return false;
+}
+
+/** VJ roster used by the profile page: current month sheet + master list. */
+function featVjRoster_(scope) {
+  var roster = {},
+    out = [];
+  try {
+    var sheet = getTargetSheet_();
+    if (sheet)
+      featParseMonth_(sheet).vjs.forEach(function (v) {
+        var k = featKey_(v.vj);
+        if (!roster[k]) roster[k] = { name: v.vj, team: v.team, tiktokId: '' };
+      });
+  } catch (e) {}
+  try {
+    getVJMasterRows_().forEach(function (r) {
+      var name = String(r[0] || '').trim();
+      if (!name) return;
+      var k = featKey_(name);
+      if (!roster[k]) roster[k] = { name: name, team: String(r[1] || '').trim(), tiktokId: '' };
+      roster[k].tiktokId = String(r[6] || '').trim();
+      if (!roster[k].team) roster[k].team = String(r[1] || '').trim();
+    });
+  } catch (e) {}
+  Object.keys(roster).forEach(function (k) {
+    var v = roster[k];
+    if (!featCanSee_(scope, v.team, v.name)) return;
+    out.push(v);
+  });
+  out.sort(function (a, b) {
+    return (a.team + a.name).localeCompare(b.team + b.name);
+  });
+  return out;
+}
+
+function featPublicProfile_(p, withPrivate) {
+  if (!p) return null;
+  return {
+    image: p.image,
+    nickname: p.nickname,
+    displayName: p.displayName,
+    contact: withPrivate ? p.contact : '',
+    note: withPrivate ? p.note : '',
+    updatedBy: withPrivate ? p.updatedBy : '',
+    updatedAt: p.updatedAt
+  };
+}
+
+/**
+ * Everything the profile page and avatars need, scoped to the caller:
+ *  me (own USER profile), vjs (visible VJs with profiles), teams (logos), users (SUPER_ADMIN).
+ */
+function getProfileDirectory(sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION');
+    var scope = mcAccessScope_(user);
+    var profiles = featProfiles_();
+    var priv = featIsSuper_(user) || user.role === 'ADMIN';
+    var tiktokAvatar = function (id, name) {
+      return typeof fetchTikTokAvatar_ === 'function' ? fetchTikTokAvatar_(id || '-', name) : '';
+    };
+    var vjs = featVjRoster_(scope).map(function (v) {
+      var p = profiles['VJ|' + featKey_(v.name)];
+      return {
+        key: v.name,
+        team: v.team,
+        tiktokId: v.tiktokId,
+        fallback: tiktokAvatar(v.tiktokId, v.name),
+        profile: featPublicProfile_(p, priv || scope.vj),
+        canEdit: featCanEditProfile_(user, scope, 'VJ', v.name, v.team)
+      };
+    });
+    var teams = {};
+    vjs.forEach(function (v) {
+      if (v.team) teams[v.team] = true;
+    });
+    var teamList = Object.keys(teams)
+      .sort()
+      .map(function (t) {
+        return { key: t, profile: featPublicProfile_(profiles['TEAM|' + featKey_(t)], priv), canEdit: featIsSuper_(user) };
+      });
+    var users = [];
+    if (featIsSuper_(user)) {
+      featReadUsers_(featUsersSheet_()).forEach(function (u) {
+        users.push({ key: u.username, name: u.name, role: u.role, disabled: u.disabled, profile: featPublicProfile_(profiles['USER|' + featKey_(u.username)], true), canEdit: true });
+      });
+    }
+    var mine = profiles['USER|' + featKey_(user.username)];
+    return {
+      success: true,
+      role: user.role,
+      me: { key: user.username, name: user.name, role: user.role, profile: featPublicProfile_(mine, true) },
+      vjs: vjs,
+      teams: teamList,
+      users: users
+    };
+  });
+}
+
+/** Small map of images only, for avatars across the new pages: {VJ: {key: img}, USER: {...}, TEAM: {...}}. */
+function getProfileImages(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SESSION');
+    var out = { VJ: {}, USER: {}, TEAM: {} };
+    var profiles = featProfiles_();
+    Object.keys(profiles).forEach(function (k) {
+      var p = profiles[k];
+      if (p.image) out[p.type][p.key] = p.image;
+    });
+    return { success: true, images: out };
+  });
+}
+
+/**
+ * Create/update a profile. profile = {type, key, team?, image?, removeImage?, nickname, contact, note, displayName?}
+ * The browser resizes photos to a small JPEG before sending (see Index.html).
+ */
+function saveProfile(profile, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION');
+    var scope = mcAccessScope_(user);
+    profile = profile || {};
+    var type = String(profile.type || '').toUpperCase();
+    var key = String(profile.key || '').trim();
+    if (FEAT_PROFILE_TYPES_.indexOf(type) < 0 || !key || key.length > 150) throw new Error('ข้อมูลโปรไฟล์ไม่ถูกต้อง');
+    var team = String(profile.team || '').trim();
+    if (type === 'VJ') {
+      // Trust the roster, not the browser, for the VJ's team.
+      var found = featVjRoster_({ all: true, teams: {} }).filter(function (v) {
+        return featKey_(v.name) === featKey_(key);
+      })[0];
+      if (!found) throw new Error('ไม่พบ VJ นี้ในระบบ');
+      team = found.team;
+      key = found.name;
+    }
+    if (type === 'USER' && !featFindUser_(featReadUsers_(featUsersSheet_()), key)) throw new Error('ไม่พบบัญชีนี้');
+    if (!featCanEditProfile_(user, scope, type, key, team)) throw new Error('ไม่มีสิทธิ์แก้ไขโปรไฟล์นี้');
+    var image = profile.image == null ? null : String(profile.image);
+    if (image && !featValidImage_(image)) throw new Error('รูปต้องเป็น JPG/PNG/WebP ขนาดไม่เกิน 32 KB หลังย่อ');
+    var text = function (v, max) {
+      return sheetText_(String(v == null ? '' : v).trim().substring(0, max));
+    };
+    return featWithLock_(function () {
+      var sheet = featProfileSheet_(true);
+      var current = featProfiles_()[type + '|' + featKey_(key)];
+      // Re-read the row number directly: the cached map may be stale inside this lock.
+      var row = 0;
+      if (sheet.getLastRow() > 1) {
+        var keys = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+        for (var i = 0; i < keys.length; i++) {
+          if (String(keys[i][0]).toUpperCase() === type && featKey_(keys[i][1]) === featKey_(key)) {
+            row = i + 2;
+            break;
+          }
+        }
+      }
+      var keepImage = current ? current.image : '';
+      var finalImage = profile.removeImage ? '' : image || keepImage;
+      var values = [
+        type,
+        sheetText_(key),
+        text(profile.displayName || (current && current.displayName) || key, 100),
+        finalImage,
+        text(profile.nickname, 60),
+        text(profile.contact, 200),
+        text(profile.note, 500),
+        sheetText_(String(user.name || user.username)),
+        new Date()
+      ];
+      if (row) sheet.getRange(row, 1, 1, values.length).setValues([values]);
+      else sheet.getRange(sheet.getLastRow() + 1, 1, 1, values.length).setValues([values]);
+      featProps_().setProperty('FEAT_PROFILE_REV', String(Date.now()));
+      if (typeof appRequest_ !== 'undefined' && appRequest_ && appRequest_.memo) {
+        delete appRequest_.memo.feat_profiles;
+        appRequest_.profiles = null;
+      }
+      try {
+        if (typeof invalidateRevenueCache_ === 'function') invalidateRevenueCache_();
+      } catch (e) {}
+      featAudit_('PROFILE_SAVE', user, FEAT_PROFILE_SHEET_, type + ' ' + key + (image ? ' (อัปโหลดรูปใหม่)' : profile.removeImage ? ' (ลบรูป)' : ''));
+      return { success: true, message: 'บันทึกโปรไฟล์แล้ว', image: finalImage };
+    });
+  });
+}
