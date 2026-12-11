@@ -1981,6 +1981,7 @@ function featWriteTikTokId_(vjName, id) {
   }
   if (!target) throw new Error('ไม่พบ VJ นี้ในชีต vj mc all (เพิ่มรายชื่อในชีตก่อน)');
   master.getRange(target, 8).setValue(/^\d+$/.test(id) ? "'" + id : sheetText_(id)); // keep digits-only IDs as text
+  try { invalidateRevenueCache_(); } catch (e) {}
   return ' (TikTok ID: ' + (old || '-') + ' → ' + (id || '-') + ')';
 }
 
