@@ -3277,6 +3277,21 @@
     .feat-note.ok{background:#d1fae5;color:#064e3b}
     .feat-bar{height:8px;border-radius:999px;background:#ede9fe;overflow:hidden}
     .feat-bar>div{height:100%;border-radius:999px;background:var(--ace-purple,#7545bd)}
+    .goal-list{display:grid;gap:10px}
+    .goal-row{display:grid;grid-template-columns:minmax(110px,190px) 1fr auto;gap:10px;align-items:center}
+    .goal-name{font-weight:600;color:#3b1d5e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .goal-track{position:relative;height:14px;border-radius:999px;background:#ede9fe;overflow:visible}
+    .goal-track>.fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#7545bd,#a855f7)}
+    .goal-track>.fill.ok{background:linear-gradient(90deg,#7545bd,#10b981)}
+    .goal-track>.fill.bad{background:linear-gradient(90deg,#9333ea,#f43f5e)}
+    .goal-track>.pace{position:absolute;top:-3px;bottom:-3px;width:2px;background:#3b1d5e;opacity:.55}
+    .goal-num{font-size:12px;color:#5b4a6e;white-space:nowrap;text-align:right}
+    .goal-num b{color:#3b1d5e}
+    .goal-big .goal-track{height:20px}
+    .goal-legend{font-size:11px;color:#6b5a7e;margin-top:6px}
+    .tfa-qr{background:#fff;padding:10px;border-radius:12px;border:1px solid #e9d5ff;display:inline-block}
+    .tfa-secret{font-family:monospace;letter-spacing:.12em;word-break:break-all;background:#f5f3ff;border-radius:8px;padding:6px 10px;display:inline-block}
+    @media(max-width:640px){.goal-row{grid-template-columns:1fr auto}.goal-row .goal-track{grid-column:1/-1;order:3}}
     .feat-switch{display:flex;align-items:center;gap:8px;font-size:.82rem;color:#3b0764;cursor:pointer}
     .feat-switch input{width:16px;height:16px;accent-color:var(--ace-purple,#7545bd)}
     .feat-section-title{font-size:.9rem;font-weight:700;color:#3b0764;margin:0 0 10px}
@@ -3728,6 +3743,23 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                 class="w-full bg-slate-50 border border-slate-200 text-slate-900 text-sm rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 transition"
               />
             </div>
+            <div id="loginOtpWrap" class="hidden">
+              <label
+                for="loginOtp"
+                class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5"
+                ><i class="fa-solid fa-shield-halved text-purple-400 mr-1"></i> รหัสยืนยัน 6 หลัก (2FA)</label
+              >
+              <input
+                type="text"
+                id="loginOtp"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="7"
+                placeholder="ดูรหัสจากแอป Authenticator"
+                class="w-full bg-slate-50 border border-slate-200 text-slate-900 text-lg tracking-[0.4em] text-center rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500 transition"
+              />
+              <p class="mt-1.5 text-[11px] text-slate-500">บัญชีนี้เปิดยืนยันตัวตน 2 ชั้น รหัสเปลี่ยนทุก 30 วินาที</p>
+            </div>
             <div
               id="loginError"
               class="text-rose-400 text-xs text-center hidden bg-rose-500/10 border border-rose-500/20 rounded-lg p-2.5"
@@ -3754,6 +3786,9 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                 var password = document.getElementById('loginPassword');
                 var error = document.getElementById('loginError');
                 var button = document.getElementById('loginBtn');
+                var otpWrap = document.getElementById('loginOtpWrap');
+                var otpInput = document.getElementById('loginOtp');
+                var otp = window.aceLoginOtp || null;
                 var setError = function (message) {
                   if (error) {
                     error.textContent = message;
@@ -3761,10 +3796,22 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                   }
                   if (button) {
                     button.disabled = false;
-                    button.innerHTML =
-                      '<i class="fa-solid fa-right-to-bracket"></i><span>เข้าสู่ระบบ (Login)</span>';
+                    button.innerHTML = window.aceLoginOtp
+                      ? '<i class="fa-solid fa-shield-halved"></i><span>ยืนยันรหัส</span>'
+                      : '<i class="fa-solid fa-right-to-bracket"></i><span>เข้าสู่ระบบ (Login)</span>';
                   }
                 };
+                var endOtp = function () {
+                  window.aceLoginOtp = null;
+                  if (otpWrap) otpWrap.classList.add('hidden');
+                  if (otpInput) otpInput.value = '';
+                };
+                if (otp && username && username.value.trim().toLowerCase() !== otp.user) {
+                  endOtp();
+                  otp = null;
+                }
+                var otpValue = otp && otpInput ? otpInput.value.replace(/\s+/g, '') : '';
+                if (otp && !/^\d{6}$/.test(otpValue)) return setError('กรุณากรอกรหัส 6 หลักจากแอป Authenticator');
 
                 var userValue = username ? username.value.trim() : '';
                 var passValue = password ? password.value.trim() : '';
@@ -3790,8 +3837,18 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                     '<i class="fa-solid fa-spinner fa-spin"></i><span>กำลังตรวจสอบ...</span>';
                 }
 
-                google.script.run
+                var loginRunner = google.script.run
                   .withSuccessHandler(function (result) {
+                    if (result && result.otpRequired && result.otpTicket) {
+                      window.aceLoginOtp = { ticket: result.otpTicket, user: userValue.toLowerCase() };
+                      if (otpWrap) otpWrap.classList.remove('hidden');
+                      setError(result.message || 'กรอกรหัส 6 หลักจากแอป Authenticator');
+                      if (error) error.classList.add('hidden');
+                      if (otpInput) otpInput.focus();
+                      return;
+                    }
+                    if (result && result.restart) endOtp();
+                    if (result && result.success) endOtp();
                     if (!result || !result.success || !result.user || !result.sessionToken) {
                       return setError(
                         (result && result.message) || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
@@ -3819,8 +3876,9 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                       'เข้าสู่ระบบไม่ได้: ' +
                         ((failure && failure.message) || failure || 'เกิดข้อผิดพลาด'),
                     );
-                  })
-                  .loginUser(userValue, passValue);
+                  });
+                if (otp) loginRunner.verifyLoginOtp(otp.ticket, otpValue);
+                else loginRunner.loginUser(userValue, passValue);
               };
               form.addEventListener('submit', window.handleLogin);
             })();
@@ -4240,6 +4298,15 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           class="hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3"
         >
           <i class="fa-solid fa-pen-ruler text-base"></i><span>ประวัติการแก้ยอด</span>
+        </button>
+        <button
+          id="navBtnAuditLog"
+          type="button"
+          data-mobile-overflow="true"
+          onclick="switchNavPage('auditLog')"
+          class="hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3"
+        >
+          <i class="fa-solid fa-user-clock text-base"></i><span>ประวัติการแก้ไข (Audit log)</span>
         </button>
         <button
           id="navBtnUsers"
@@ -4885,6 +4952,20 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
               <i class="fa-brands fa-google-drive text-cyan-400"></i> DOC ใน Drive
             </button>
           </div>
+        </section>
+        <section id="featGoalPanel" class="feat-card hidden">
+          <div class="feat-head">
+            <div>
+              <h2 class="feat-title"><i class="fa-solid fa-flag-checkered"></i> เป้าหมายเดือนนี้</h2>
+              <p class="feat-sub" id="featGoalSub">ความคืบหน้ารายทีมเทียบเป้า</p>
+            </div>
+            <div class="feat-row" style="margin:0">
+              <button type="button" class="feat-btn" onclick="featLoadGoals()"><i class="fa-solid fa-rotate"></i></button>
+              <button type="button" id="featGoalEditBtn" class="feat-btn primary hidden" onclick="featGoalEditor()"><i class="fa-solid fa-pen"></i> ตั้งเป้าหมาย</button>
+            </div>
+          </div>
+          <div id="featGoalEditBox" class="hidden" style="margin-top:12px"></div>
+          <div id="featGoalBody" style="margin-top:12px"></div>
         </section>
         <div class="summary-metrics grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           <article class="summary-hero-card summary-tone-blue">
@@ -7568,6 +7649,29 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
         <section class="feat-card"><div id="featEhBody" class="feat-table-wrap"></div></section>
       </div>
 
+      <div id="pageAuditLog" class="hidden space-y-6">
+        <section class="feat-card">
+          <div class="feat-head">
+            <div>
+              <h2 class="feat-title"><i class="fa-solid fa-user-clock"></i> ประวัติการแก้ไข (Audit log)</h2>
+              <p class="feat-sub">ใครแก้ข้อมูลอะไร เมื่อไร รวมทุกแหล่ง: บันทึก/แก้ยอดในแอป แก้ในชีตโดยตรง ตั้งค่า บัญชีผู้ใช้ KPI เป้าหมาย และการเข้าสู่ระบบ</p>
+            </div>
+            <button type="button" class="feat-btn" onclick="featTableCsv('featAlBody','audit-log')"><i class="fa-solid fa-file-csv"></i> CSV</button>
+          </div>
+          <div class="feat-row" style="margin-top:12px;align-items:flex-end">
+            <div class="feat-field"><label class="feat-label" for="featAlFrom">ตั้งแต่</label><input id="featAlFrom" type="date" class="feat-input" /></div>
+            <div class="feat-field"><label class="feat-label" for="featAlTo">ถึง</label><input id="featAlTo" type="date" class="feat-input" /></div>
+            <div class="feat-field"><label class="feat-label" for="featAlUser">ผู้ใช้</label><input id="featAlUser" class="feat-input" list="featAlUsers" placeholder="ทุกคน" /><datalist id="featAlUsers"></datalist></div>
+            <div class="feat-field"><label class="feat-label" for="featAlKind">ประเภท</label>
+              <select id="featAlKind" class="feat-input"><option value="">ทั้งหมด</option><option value="data">บันทึก/แก้ยอดในแอป</option><option value="sheet">แก้ในชีตโดยตรง</option><option value="system">ตั้งค่า / บัญชี / KPI</option><option value="login">เข้าสู่ระบบ</option></select></div>
+            <div class="feat-field" style="flex:1;min-width:160px"><label class="feat-label" for="featAlQ">ค้นหา</label><input id="featAlQ" class="feat-input" placeholder="ทีม, VJ, การกระทำ..." onkeydown="if(event.key==='Enter')featLoadAuditLog()" /></div>
+            <button type="button" class="feat-btn primary" onclick="featLoadAuditLog()"><i class="fa-solid fa-magnifying-glass"></i> ค้นหา</button>
+          </div>
+          <p class="feat-sub" id="featAlNote" style="margin-top:8px"></p>
+        </section>
+        <section class="feat-card"><div id="featAlBody" class="feat-table-wrap"></div></section>
+      </div>
+
       <div id="pageUsers" class="hidden space-y-6">
         <section class="feat-card">
           <div class="feat-head">
@@ -7710,6 +7814,11 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
             <button type="button" id="featAccOthers" class="hidden feat-btn" onclick="featAccSignOut('OTHERS', this)"></button>
           </div>
           <div id="featAccSessions"></div>
+        </section>
+        <section class="feat-card hidden" id="featAcc2faCard" style="max-width:560px">
+          <h2 class="feat-title"><i class="fa-solid fa-shield-halved"></i> ยืนยันตัวตน 2 ชั้น (2FA)</h2>
+          <p class="feat-sub">เวลาเข้าสู่ระบบจะถามรหัส 6 หลักจากแอป Google Authenticator / Microsoft Authenticator ในมือถือ เพิ่มจากรหัสผ่าน</p>
+          <div id="featAcc2faBody" style="margin-top:12px"></div>
         </section>
         <section class="feat-card" id="featAccPwCard" style="max-width:560px">
           <h2 class="feat-title"><i class="fa-solid fa-key"></i> เปลี่ยนรหัสผ่าน</h2>
@@ -8847,6 +8956,7 @@ var FEAT_PAGES = {
   leaderboard: { btn: 'navBtnLeaderboard', page: 'pageLeaderboard', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadLeaderboard(featState.lbPeriod); } },
   mcSchedule: { btn: 'navBtnMcSchedule', page: 'pageMcSchedule', roles: ['SUPER_ADMIN', 'ADMIN', 'OP'], load: function () { featLoadMcSchedule(); } },
   forecast: { btn: 'navBtnForecast', page: 'pageForecast', roles: ['SUPER_ADMIN', 'ADMIN', 'OP'], load: function () { featLoadForecast(); } },
+  auditLog: { btn: 'navBtnAuditLog', page: 'pageAuditLog', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { featInitAuditLog(); } },
   editHistory: { btn: 'navBtnEditHistory', page: 'pageEditHistory', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { featFillMonths('featEhMonth', true); featLoadEditHistory(); } },
   users: { btn: 'navBtnUsers', page: 'pageUsers', roles: ['SUPER_ADMIN'], load: function () { featLoadUsers(); } },
   automation: { btn: 'navBtnAutomation', page: 'pageAutomation', roles: ['SUPER_ADMIN'], load: function () { featLoadAutomation(); } },
@@ -8964,6 +9074,7 @@ function featShowPage(key) {
       return !p.classList.contains('hidden') && !Object.keys(FEAT_PAGES).some(function (k) { return FEAT_PAGES[k].page === p.id; });
     });
     if (opened) featHideOwnPages();
+    if (page === 'summary') setTimeout(featLoadGoals, 0);
     return out;
   };
   var originalRole = applyRoleAccess;
@@ -9261,6 +9372,205 @@ function featLoadEditHistory() {
   }, function (m) { featError('featEhBody', m); });
 }
 
+/* ---------- goals (dashboard panel) ---------- */
+function featGoalMonth() {
+  var a = document.getElementById('summarySheetSelect'), b = document.getElementById('headerSheetSelect');
+  return (a && a.value) || (b && b.value) || '';
+}
+function featLoadGoals() {
+  var panel = document.getElementById('featGoalPanel');
+  var role = featRole();
+  if (!panel || (role !== 'SUPER_ADMIN' && role !== 'ADMIN')) { if (panel) panel.classList.add('hidden'); return; }
+  var summary = document.getElementById('pageSummary');
+  if (summary && summary.classList.contains('hidden')) return;
+  panel.classList.remove('hidden');
+  if (!featState.goalHooked) {
+    var sel = document.getElementById('summarySheetSelect');
+    if (sel) { sel.addEventListener('change', function () { setTimeout(featLoadGoals, 0); }); featState.goalHooked = true; }
+  }
+  var month = featGoalMonth(), req = (featState.goalReq = (featState.goalReq || 0) + 1);
+  if (!featState.goals || featState.goals.sheetName !== month) featLoading('featGoalBody', 'กำลังโหลดเป้าหมาย...');
+  featCall('getGoalProgress', [month], function (res) {
+    if (req !== featState.goalReq) return;
+    featState.goals = res;
+    featRenderGoals();
+  }, function (m) { if (req === featState.goalReq) featError('featGoalBody', m); });
+}
+function featGoalRow(name, g, pace, big) {
+  var pct = g.mtdPct == null ? 0 : g.mtdPct;
+  var cls = !g.target ? '' : pct >= 100 || g.status === 'achieved' ? 'ok' : pct >= pace ? 'ok' : g.status === 'behind' ? 'bad' : '';
+  var width = Math.max(0, Math.min(100, pct));
+  return '<div class="goal-row' + (big ? ' goal-big' : '') + '"><div class="goal-name" title="' + featEsc(name) + '">' + featEsc(name) + '</div>' +
+    '<div class="goal-track" title="เส้นคือจุดที่ควรถึงวันนี้ (' + pace + '%)"><div class="fill ' + cls + '" style="width:' + width + '%"></div>' +
+    (g.target ? '<div class="pace" style="left:' + Math.min(100, pace) + '%"></div>' : '') + '</div>' +
+    '<div class="goal-num">' + (g.target ? '<b>' + pct + '%</b> · ' + featN(g.mtd) + ' / ' + featN(g.target) + ' ' + featStatusBadge(g.status) : featN(g.mtd) + ' · <span class="feat-badge feat-b-muted">ยังไม่มีเป้า</span>') + '</div></div>';
+}
+function featRenderGoals() {
+  var r = featState.goals || {}, body = document.getElementById('featGoalBody');
+  if (!body) return;
+  var pace = r.expectedPct || 0;
+  document.getElementById('featGoalSub').textContent = (r.sheetName || '') + ' · ผ่านไป ' + (r.closedDays || 0) + '/' + (r.daysInMonth || 0) + ' วัน' +
+    (r.updatedBy ? ' · ตั้งเป้าล่าสุดโดย ' + r.updatedBy + ' ' + (r.updatedAt || '') : '');
+  document.getElementById('featGoalEditBtn').classList.toggle('hidden', !r.canEdit);
+  var teams = r.teams || [];
+  var html = '<div class="goal-list">' + featGoalRow(r.overall && r.overall.source === 'overall' ? 'เป้ารวมทั้งหมด' : 'รวมทุกทีม', r.overall || {}, pace, true) + '</div>';
+  if (r.overall && r.overall.target) {
+    html += '<p class="goal-legend">คาดการณ์สิ้นเดือน ' + featN(r.overall.projected) + ' (' + (r.overall.projectedPct || 0) + '%) · ต้องทำเฉลี่ยวันละ ' + featN(r.overall.requiredPerDay) + ' · เส้นตั้งคือจุดที่ควรถึงวันนี้</p>';
+  }
+  html += '<h3 class="feat-section-title" style="margin-top:16px">รายทีม</h3><div class="goal-list">' +
+    (teams.length ? teams.map(function (t) {
+      return featGoalRow(t.team + (t.source === 'kpi' ? ' ·KPI' : ''), t, pace);
+    }).join('') : '<div class="feat-empty">ไม่มีทีมในเดือนนี้</div>') + '</div>';
+  html += '<p class="goal-legend">·KPI = ยังไม่ได้ตั้งเป้าทีม ใช้ผลรวม KPI รายคนของทีมแทน' + (r.vjsWithoutKpi ? ' · VJ ที่ยังไม่มี KPI ' + r.vjsWithoutKpi + ' คน' : '') + '</p>';
+  if ((r.behind || []).length || (r.top || []).length) {
+    var vjRow = function (v) { return featGoalRow(v.vj + ' (' + v.team + ')', v, pace); };
+    html += '<div class="feat-row" style="align-items:flex-start;margin-top:14px;gap:18px">';
+    if ((r.top || []).length) html += '<div style="flex:1;min-width:260px"><h3 class="feat-section-title">🏆 VJ ใกล้ถึงเป้า/ถึงแล้ว</h3><div class="goal-list">' + r.top.map(vjRow).join('') + '</div></div>';
+    if ((r.behind || []).length) html += '<div style="flex:1;min-width:260px"><h3 class="feat-section-title">⚠️ VJ ที่ต้องเร่ง</h3><div class="goal-list">' + r.behind.map(vjRow).join('') + '</div></div>';
+    html += '</div>';
+  }
+  body.innerHTML = html;
+}
+function featGoalEditor() {
+  var r = featState.goals, box = document.getElementById('featGoalEditBox');
+  if (!r || !box) return;
+  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+  var rows = (r.teams || []).map(function (t, i) {
+    var own = t.source === 'team' ? t.target : '';
+    return '<div class="feat-field" style="min-width:180px;flex:1"><label class="feat-label" for="featGoalIn' + i + '">' + featEsc(t.team) + '</label>' +
+      '<input id="featGoalIn' + i + '" data-team="' + featEsc(t.team) + '" class="feat-input" inputmode="numeric" value="' + featEsc(own) + '" placeholder="' + (t.kpiSum ? 'KPI รวม ' + featN(t.kpiSum) : 'ยังไม่มีเป้า') + '" /></div>';
+  }).join('');
+  box.innerHTML = '<div class="feat-note">ใส่เป้าเพชรของแต่ละทีมเดือน ' + featEsc(r.sheetName) + ' · เว้นว่างหรือ 0 = ใช้ผลรวม KPI รายคน (ตั้ง KPI รายคนได้ที่หน้า KPI)</div>' +
+    (r.canEditOverall ? '<div class="feat-row" style="margin-top:10px"><div class="feat-field" style="max-width:260px"><label class="feat-label" for="featGoalOverall">เป้ารวมทั้งหมด (ว่าง = รวมจากทุกทีม)</label><input id="featGoalOverall" class="feat-input" inputmode="numeric" value="' + featEsc(r.overall && r.overall.source === 'overall' ? r.overall.target : '') + '" /></div></div>' : '') +
+    '<div class="feat-row" style="margin-top:10px">' + rows + '</div>' +
+    '<div class="feat-row" style="margin-top:10px"><button type="button" class="feat-btn primary" id="featGoalSave" onclick="featSaveGoals()"><i class="fa-solid fa-floppy-disk"></i> บันทึกเป้าหมาย</button>' +
+    '<button type="button" class="feat-btn" onclick="document.getElementById(\'featGoalEditBox\').classList.add(\'hidden\')">ยกเลิก</button></div>';
+  box.classList.remove('hidden');
+}
+function featSaveGoals() {
+  var teams = {}, bad = '';
+  document.querySelectorAll('#featGoalEditBox input[data-team]').forEach(function (el) {
+    var v = el.value.replace(/,/g, '').trim();
+    if (v && !/^\d+$/.test(v)) bad = el.dataset.team;
+    teams[el.dataset.team] = v ? Number(v) : 0;
+  });
+  if (bad) return showToast('เป้าของ ' + bad + ' ต้องเป็นตัวเลข', 'error');
+  var payload = { teams: teams }, overall = document.getElementById('featGoalOverall');
+  if (overall) {
+    var o = overall.value.replace(/,/g, '').trim();
+    if (o && !/^\d+$/.test(o)) return showToast('เป้ารวมต้องเป็นตัวเลข', 'error');
+    payload.overall = o ? Number(o) : 0;
+  }
+  featCall('saveTeamGoals', [featState.goals.sheetName, payload], function (res) {
+    showToast(res.message || 'บันทึกแล้ว', 'success');
+    document.getElementById('featGoalEditBox').classList.add('hidden');
+    featLoadGoals();
+  }, null, document.getElementById('featGoalSave'));
+}
+
+/* ---------- audit log ---------- */
+function featInitAuditLog() {
+  var from = document.getElementById('featAlFrom'), to = document.getElementById('featAlTo');
+  if (from && !from.value) {
+    var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var fmt = function (x) { return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+    to.value = fmt(d);
+    d.setDate(d.getDate() - 6);
+    from.value = fmt(d);
+  }
+  featLoadAuditLog();
+}
+function featLoadAuditLog() {
+  featLoading('featAlBody');
+  featCall('getAuditLog', [{
+    from: document.getElementById('featAlFrom').value,
+    to: document.getElementById('featAlTo').value,
+    user: document.getElementById('featAlUser').value.trim(),
+    kind: document.getElementById('featAlKind').value,
+    q: document.getElementById('featAlQ').value.trim(),
+    limit: 500
+  }], function (res) {
+    var rows = res.rows || [];
+    document.getElementById('featAlUsers').innerHTML = (res.users || []).map(function (u) { return '<option value="' + featEsc(u) + '"></option>'; }).join('');
+    document.getElementById('featAlNote').textContent = 'พบ ' + (res.total || 0) + ' รายการ' + (res.total > rows.length ? ' (แสดง ' + rows.length + ' รายการล่าสุด)' : '') +
+      (res.isSuper ? '' : ' · MC เห็นเฉพาะยอดของทีมตัวเองและการกระทำของตัวเอง');
+    var kindBadge = { data: '<span class="feat-badge feat-b-on_track">ยอดในแอป</span>', sheet: '<span class="feat-badge feat-b-at_risk">แก้ในชีต</span>', system: '<span class="feat-badge feat-b-muted">ระบบ</span>', login: '<span class="feat-badge feat-b-muted">เข้าระบบ</span>' };
+    document.getElementById('featAlBody').innerHTML = rows.length
+      ? '<table class="feat-table"><thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>ประเภท</th><th>การกระทำ</th><th>ข้อมูลที่แก้</th><th class="num">เดิม</th><th class="num">ใหม่</th><th>รายละเอียด</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          var failed = r.status && r.status !== 'SUCCESS';
+          return '<tr><td style="white-space:nowrap">' + featEsc(r.time) + '</td><td>' + featEsc(r.user) + '</td><td>' + (kindBadge[r.kind] || '') + '</td><td>' + featEsc(r.action) +
+            (failed ? ' <span class="feat-badge feat-b-behind">' + featEsc(r.status) + '</span>' : '') + '</td><td>' + featEsc(r.target) + '</td><td class="num">' + featEsc(r.oldValue) + '</td><td class="num"><b>' + featEsc(r.newValue) + '</b></td><td>' + featEsc(r.detail) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      : '<div class="feat-empty">ไม่พบรายการในช่วงนี้</div>';
+  }, function (m) { featError('featAlBody', m); });
+}
+
+/* ---------- two-step verification (account page) ---------- */
+function featLoad2fa(username) {
+  var card = document.getElementById('featAcc2faCard'), body = document.getElementById('featAcc2faBody');
+  if (!card || !body) return;
+  featCall('getTwoFactorStatus', [username || ''], function (res) {
+    featState.tfa = res;
+    card.classList.toggle('hidden', !res.available && !res.enabled);
+    if (!res.self) {
+      body.innerHTML = res.enabled
+        ? '<div class="feat-note ok">บัญชีนี้เปิด 2FA อยู่ ตั้งแต่ ' + featEsc(res.since) + '</div>' +
+          (res.canReset ? '<div class="feat-row" style="margin-top:10px"><button type="button" class="feat-btn danger" onclick="feat2faReset(this)"><i class="fa-solid fa-rotate-left"></i> รีเซ็ต 2FA (กรณีเจ้าของทำมือถือหาย)</button></div>' : '')
+        : '<div class="feat-note">บัญชีนี้ยังไม่ได้เปิด 2FA</div>';
+      return;
+    }
+    body.innerHTML = res.enabled
+      ? '<div class="feat-note ok"><i class="fa-solid fa-circle-check"></i> เปิดอยู่ ตั้งแต่ ' + featEsc(res.since) + '</div>' +
+        '<div class="feat-row" style="margin-top:10px;align-items:flex-end"><div class="feat-field" style="max-width:200px"><label class="feat-label" for="featTfaOff">รหัส 6 หลักเพื่อปิด</label><input id="featTfaOff" class="feat-input" inputmode="numeric" maxlength="7" autocomplete="one-time-code" /></div>' +
+        '<button type="button" class="feat-btn danger" onclick="feat2faDisable(this)">ปิด 2FA</button></div>'
+      : '<div class="feat-note warn">ยังไม่ได้เปิด แนะนำให้เปิดสำหรับบัญชีแอดมิน</div><div class="feat-row" style="margin-top:10px"><button type="button" class="feat-btn primary" onclick="feat2faStart(this)"><i class="fa-solid fa-shield-halved"></i> เปิดยืนยันตัวตน 2 ชั้น</button></div>';
+  }, function (m) { card.classList.add('hidden'); });
+}
+function featLoadQrLib() {
+  if (window.qrcode) return Promise.resolve();
+  if (featState.qrLoading) return featState.qrLoading;
+  featState.qrLoading = new Promise(function (ok, fail) {
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+    s.onload = function () { ok(); };
+    s.onerror = function () { featState.qrLoading = null; fail(new Error('โหลดตัวสร้าง QR ไม่ได้')); };
+    document.head.appendChild(s);
+  });
+  return featState.qrLoading;
+}
+function feat2faStart(btn) {
+  featCall('beginTwoFactorSetup', [], function (res) {
+    var body = document.getElementById('featAcc2faBody');
+    body.innerHTML = '<ol class="feat-sub" style="padding-left:18px;list-style:decimal"><li>ติดตั้งแอป Google Authenticator หรือ Microsoft Authenticator ในมือถือ</li><li>กด + แล้วสแกน QR นี้ (หรือพิมพ์รหัสลับด้านล่าง)</li><li>กรอกรหัส 6 หลักที่แอปแสดง แล้วกดยืนยัน</li></ol>' +
+      '<div class="feat-row" style="margin-top:12px;align-items:center;gap:16px"><div class="tfa-qr" id="featTfaQr"><i class="fa-solid fa-spinner animate-spin"></i></div>' +
+      '<div><div class="feat-label">รหัสลับ (ถ้าสแกนไม่ได้)</div><div class="tfa-secret">' + featEsc(res.secret.replace(/(.{4})/g, '$1 ').trim()) + '</div></div></div>' +
+      '<div class="feat-row" style="margin-top:12px;align-items:flex-end"><div class="feat-field" style="max-width:200px"><label class="feat-label" for="featTfaCode">รหัส 6 หลัก</label><input id="featTfaCode" class="feat-input" inputmode="numeric" maxlength="7" autocomplete="one-time-code" /></div>' +
+      '<button type="button" class="feat-btn primary" onclick="feat2faConfirm(this)">ยืนยันและเปิดใช้</button><button type="button" class="feat-btn" onclick="featLoad2fa(\'\')">ยกเลิก</button></div>';
+    featLoadQrLib().then(function () {
+      var qr = window.qrcode(0, 'M');
+      qr.addData(res.uri);
+      qr.make();
+      document.getElementById('featTfaQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: false });
+    }).catch(function (e) { document.getElementById('featTfaQr').textContent = e.message + ' ใช้รหัสลับแทน'; });
+  }, null, btn);
+}
+function feat2faConfirm(btn) {
+  var code = document.getElementById('featTfaCode').value.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(code)) return showToast('กรอกรหัส 6 หลัก', 'error');
+  featCall('confirmTwoFactorSetup', [code], function (res) { showToast(res.message, 'success'); featLoad2fa(''); }, null, btn);
+}
+function feat2faDisable(btn) {
+  var code = document.getElementById('featTfaOff').value.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(code)) return showToast('กรอกรหัส 6 หลักจากแอปเพื่อยืนยัน', 'error');
+  featCall('disableTwoFactor', ['', code], function (res) { showToast(res.message, 'success'); featLoad2fa(''); }, null, btn);
+}
+function feat2faReset(btn) {
+  var t = featState.tfa || {};
+  if (btn.dataset.confirm !== '1') { btn.dataset.confirm = '1'; btn.innerHTML = 'กดอีกครั้งเพื่อรีเซ็ต 2FA ของ ' + featEsc(t.username); return; }
+  featCall('disableTwoFactor', [t.username, ''], function (res) { showToast(res.message, 'success'); featLoad2fa(t.username); }, null, btn);
+}
+
 /* ---------- users ---------- */
 function featLoadUsers() {
   featLoading('featUserBody');
@@ -9471,6 +9781,7 @@ function featLoadAccount(username) {
   if (!box) return;
   if (username === undefined) username = featState.accUser || '';
   featState.accUser = username;
+  featLoad2fa(username);
   box.innerHTML = '<div class="feat-empty"><i class="fa-solid fa-spinner animate-spin"></i> กำลังโหลดอุปกรณ์...</div>';
   featAccountHello();
   featCall('getAccountOverview', [username], function (res) {
