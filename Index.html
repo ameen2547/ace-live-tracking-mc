@@ -3355,6 +3355,10 @@
     .fp-link.danger{color:#be123c}
     .fp-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 20px 0}
     .fp-form .fp-wide{grid-column:1/-1}
+    .fp-tt{display:flex;align-items:center;border:1px solid #e2d8f1;border-radius:10px;background:#fff;overflow:hidden}
+    .fp-tt>span{padding:0 4px 0 12px;color:#7545bd;font-weight:700}
+    .fp-tt>input{border:0!important;box-shadow:none!important;padding-left:2px;flex:1}
+    .fp-tt>input[readonly]{color:#8a7aa0;background:#f8f5fd}
     .fp-modal-meta{font-size:.7rem;color:#a594bd;padding:10px 20px 0}
     .fp-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:16px 20px 20px}
     @media (max-width:640px){
@@ -7519,7 +7523,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           <div class="feat-head">
             <div>
               <h2 class="feat-title"><i class="fa-solid fa-id-badge"></i> โปรไฟล์</h2>
-              <p class="feat-sub">ข้อมูลของ VJ และผู้ใช้ (ชื่อเล่น ช่องทางติดต่อ หมายเหตุ) · รูปโปรไฟล์ดึงจาก TikTok ID เท่านั้น</p>
+              <p class="feat-sub">TikTok ID ช่องทางติดต่อ และหมายเหตุของ VJ และผู้ใช้ · รูปโปรไฟล์ดึงจาก TikTok ID เท่านั้น</p>
             </div>
             <button type="button" class="feat-btn" onclick="featLoadProfiles()"><i class="fa-solid fa-rotate"></i> รีเฟรช</button>
           </div>
@@ -7532,7 +7536,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
               <button type="button" id="featProfTabTEAM" onclick="featProfileTab('TEAM')">ทีม</button>
               <button type="button" id="featProfTabUSER" onclick="featProfileTab('USER')">ผู้ใช้</button>
             </div>
-            <input id="featProfSearch" class="feat-input" placeholder="ค้นหาชื่อ ทีม หรือชื่อเล่น" oninput="featRenderProfiles()" style="flex:1;max-width:340px" />
+            <input id="featProfSearch" class="feat-input" placeholder="ค้นหาชื่อ ทีม หรือ TikTok ID" oninput="featRenderProfiles()" style="flex:1;max-width:340px" />
           </div>
           <div id="featProfList"></div>
         </section>
@@ -9151,7 +9155,7 @@ function featRenderMyProfile() {
       '<div class="fp-hero-ava"><span>' + featInitials(me.name || me.key) + '</span>' + (img ? '<img src="' + img + '" alt="" onerror="this.remove()" style="position:absolute;inset:0">' : '') +
         (featPhotos() ? '<button type="button" class="fp-cam" title="เปลี่ยนรูป" aria-label="เปลี่ยนรูปโปรไฟล์" onclick="featEditProfile(\'USER\',' + featJs(me.key) + ')"><i class="fa-solid fa-camera"></i></button>' : '') + '</div>' +
       '<div class="fp-hero-info">' +
-        '<div class="fp-hero-name">' + featEsc(me.name || me.key) + (p.nickname ? ' <span class="fp-hero-nick">(' + featEsc(p.nickname) + ')</span>' : '') + '</div>' +
+        '<div class="fp-hero-name">' + featEsc(me.name || me.key) + '</div>' +
         '<div class="fp-chips"><span class="fp-chip strong">' + featEsc(roleLabel) + '</span><span class="fp-chip"><i class="fa-solid fa-user"></i> ' + featEsc(me.key) + '</span>' + (me.tiktokId ? '<span class="fp-chip"><i class="fa-brands fa-tiktok"></i> @' + featEsc(String(me.tiktokId).replace(/^@/, '')) + '</span>' : '') +
           (p.contact ? '<span class="fp-chip"><i class="fa-solid fa-phone"></i> ' + featEsc(p.contact) + '</span>' : '') + '</div>' +
         (p.note ? '<p class="fp-hero-note">' + featEsc(p.note) + '</p>' : '') +
@@ -9191,14 +9195,13 @@ function featProfCard(it) {
   var open = it.canEdit ? ' role="button" tabindex="0" onclick="featEditProfile(' + featJs(it.type) + ',' + featJs(it.key) + ')" onkeydown="if(event.key===\'Enter\')this.click()"' : '';
   var meta = [];
   if (it.type === 'VJ' && it.team) meta.push('<span class="fp-pill">' + featAvatar('TEAM', it.team, 'xs') + featEsc(it.team) + '</span>');
-  if (it.tiktokId) meta.push('<span class="fp-pill ghost">@' + featEsc(String(it.tiktokId).replace(/^@/, '')) + '</span>');
   if (it.type === 'USER') meta.push('<span class="fp-pill">' + featEsc(it.role || '-') + '</span>' + (it.disabled ? '<span class="fp-pill warn">ปิดใช้งาน</span>' : ''));
   return '<article class="fp-card' + (it.canEdit ? ' editable' : '') + '"' + open + '>' +
     '<div class="fp-cover"></div>' +
     (it.canEdit ? '<span class="fp-edit" aria-hidden="true"><i class="fa-solid fa-pen"></i></span>' : '') +
     '<div class="fp-ava' + (own || !photos ? '' : ' empty') + '">' + ava + (photos && !own && it.canEdit ? '<span class="fp-ava-add"><i class="fa-solid fa-camera"></i></span>' : '') + '</div>' +
     '<div class="fp-name">' + featEsc(it.title) + '</div>' +
-    (p.nickname ? '<div class="fp-nick">“' + featEsc(p.nickname) + '”</div>' : '<div class="fp-nick muted">' + (it.type === 'TEAM' ? 'โลโก้ทีม' : 'ยังไม่มีชื่อเล่น') + '</div>') +
+    (it.type === 'VJ' ? (hasTt ? '<div class="fp-nick"><i class="fa-brands fa-tiktok"></i> @' + featEsc(String(it.tiktokId).replace(/^@/, '')) + '</div>' : '<div class="fp-nick muted">ยังไม่มี TikTok ID</div>') : it.type === 'TEAM' ? '<div class="fp-nick muted">โลโก้ทีม</div>' : '<div class="fp-nick muted">' + featEsc(it.key) + '</div>') +
     (meta.length ? '<div class="fp-meta">' + meta.join('') + '</div>' : '') +
     (p.contact ? '<div class="fp-contact"><i class="fa-solid fa-phone"></i> ' + featEsc(p.contact) + '</div>' : '') +
     '<div class="fp-foot">' + (photos ? (own ? '<span class="fp-dot ok"></span>มีรูปแล้ว' : '<span class="fp-dot"></span>ยังไม่มีรูป') : it.type !== 'VJ' ? '<span class="fp-dot"></span>ไม่มี TikTok' : hasTt ? '<span class="fp-dot ok"></span>รูปจาก TikTok' : '<span class="fp-dot"></span>ยังไม่มี TikTok ID') + (p.updatedAt ? ' · ' + featEsc(String(p.updatedAt).slice(0, 10)) : '') + '</div>' +
@@ -9291,6 +9294,7 @@ function featEditProfile(type, key) {
   var photos = featPhotos();
   var avatarHtml = function (src) { return src ? '<img src="' + safeImageUrl(src) + '" alt="" onerror="this.remove()">' : '<span>' + featInitials(it.title) + '</span>'; };
   var isMe = type === 'USER' && featState.dir.me.key === key;
+  var canTt = type === 'VJ' && featState.dir.role === 'SUPER_ADMIN';
   var ttAvatar = type === 'VJ' ? it.fallback : (isMe ? featState.dir.me.avatar : '');
   var tt = String(it.tiktokId || (isMe ? featState.dir.me.tiktokId : '') || '').replace(/^@/, '');
   wrap.innerHTML = '<div>' +
@@ -9303,10 +9307,13 @@ function featEditProfile(type, key) {
         ' <button type="button" class="fp-link danger" data-remove' + (p.image ? '' : ' style="display:none"') + '><i class="fa-solid fa-trash"></i> ลบรูป</button></div>'
       : '<div class="fp-modal-ava"><span class="fp-ava-lg" style="position:relative"><span>' + featInitials(it.title) + '</span>' + (ttAvatar ? '<img src="' + safeImageUrl(ttAvatar) + '" alt="" onerror="this.remove()" style="position:absolute;inset:0">' : '') + '</span></div>' +
         '<div class="fp-modal-name">' + featEsc(it.title) + '</div>' +
-        '<div class="fp-modal-hint">' + (tt ? 'รูปดึงจาก TikTok <b>@' + featEsc(tt) + '</b>' : type === 'VJ' ? 'ยังไม่มี TikTok ID' : 'บัญชีผู้ใช้แสดงเป็นตัวอักษรย่อ') + (type === 'VJ' ? ' · แก้ TikTok ID ได้ที่หน้า "จัดการ VJ และทีม"' : '') + '</div>') +
+        '<div class="fp-modal-hint" data-tt-hint>' + (tt ? 'รูปดึงจาก TikTok <b>@' + featEsc(tt) + '</b>' : type === 'VJ' ? 'ยังไม่มี TikTok ID' : 'บัญชีผู้ใช้แสดงเป็นตัวอักษรย่อ') + '</div>') +
     (type === 'TEAM' ? '' :
-      '<div class="fp-form"><div class="feat-field"><label class="feat-label">ชื่อเล่น</label><input class="feat-input" data-f="nickname" maxlength="60" placeholder="เช่น น้องมิว" value="' + featEsc(p.nickname || '') + '"></div>' +
-      '<div class="feat-field"><label class="feat-label">ช่องทางติดต่อ (เบอร์ / LINE)</label><input class="feat-input" data-f="contact" maxlength="200" placeholder="เช่น 08x-xxx-xxxx / LINE: @id" value="' + featEsc(p.contact || '') + '"></div>' +
+      '<div class="fp-form">' + (type === 'VJ'
+        ? '<div class="feat-field fp-wide"><label class="feat-label">TikTok ID</label><div class="fp-tt"><span>@</span><input class="feat-input" data-tt maxlength="30" autocomplete="off" spellcheck="false" placeholder="เช่น _amalmond" value="' + featEsc(tt) + '"' + (canTt ? '' : ' readonly') + '></div>' +
+          '<p class="feat-sub" style="margin-top:4px">' + (canTt ? 'ระบบใช้ ID นี้ดึงรูปโปรไฟล์ และใช้จับคู่รายได้ของ VJ · บันทึกลงชีต vj mc all คอลัมน์ H' : 'เฉพาะ SUPER_ADMIN เท่านั้นที่แก้ TikTok ID ได้') + '</p></div>'
+        : '') +
+      '<div class="feat-field fp-wide"><label class="feat-label">ช่องทางติดต่อ (เบอร์ / LINE)</label><input class="feat-input" data-f="contact" maxlength="200" placeholder="เช่น 08x-xxx-xxxx / LINE: @id" value="' + featEsc(p.contact || '') + '"></div>' +
       '<div class="feat-field fp-wide"><label class="feat-label">หมายเหตุ</label><textarea class="feat-input" data-f="note" rows="2" maxlength="500">' + featEsc(p.note || '') + '</textarea></div></div>') +
     (p.updatedBy || p.updatedAt ? '<div class="fp-modal-meta">แก้ไขล่าสุด ' + featEsc(p.updatedAt || '') + (p.updatedBy ? ' โดย ' + featEsc(p.updatedBy) : '') + '</div>' : '') +
     '<div class="fp-modal-actions"><button type="button" class="feat-btn" data-cancel>ยกเลิก</button><button type="button" class="feat-btn primary" data-save><i class="fa-solid fa-check"></i> บันทึก</button></div></div>';
@@ -9337,10 +9344,24 @@ function featEditProfile(type, key) {
     preview.innerHTML = avatarHtml('');
     removeBtn.style.display = 'none';
   };
+  // Live preview of the TikTok picture while typing the ID.
+  var ttInput = wrap.querySelector('[data-tt]'), ttTimer = null;
+  if (ttInput && canTt) ttInput.addEventListener('input', function () {
+    if (/^\s*@/.test(ttInput.value)) ttInput.value = ttInput.value.replace(/^\s*@+/, '');
+    clearTimeout(ttTimer);
+    ttTimer = setTimeout(function () {
+      var id = ttInput.value.trim().replace(/^@+/, '');
+      var box = wrap.querySelector('.fp-ava-lg'), hint = wrap.querySelector('[data-tt-hint]');
+      if (!box) return;
+      var ok = /^[A-Za-z0-9_.]{2,24}$/.test(id);
+      box.innerHTML = '<span>' + featInitials(it.title) + '</span>' + (ok ? '<img src="' + safeImageUrl('https://unavatar.io/tiktok/' + encodeURIComponent(id)) + '" alt="" onerror="this.remove()" style="position:absolute;inset:0">' : '');
+      if (hint) hint.innerHTML = !id ? 'ยังไม่มี TikTok ID' : ok ? 'ตัวอย่างรูปจาก TikTok <b>@' + featEsc(id) + '</b> · กดบันทึกเพื่อใช้ ID นี้' : '<span style="color:#be123c">ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2–24 ตัว</span>';
+    }, 500);
+  });
   var saveBtn = wrap.querySelector('[data-save]');
   saveBtn.onclick = function () {
     var f = function (name) { var el = wrap.querySelector('[data-f="' + name + '"]'); return el ? el.value : (p[name] || ''); };
-    featCall('saveProfile', [{ type: type, key: key, team: it.team || '', image: state.image, thumb: state.thumb, removeImage: state.remove, nickname: f('nickname'), contact: f('contact'), note: f('note') }], function (res) {
+    featCall('saveProfile', [{ type: type, key: key, team: it.team || '', image: state.image, thumb: state.thumb, removeImage: state.remove, nickname: p.nickname || '', contact: f('contact'), note: f('note'), tiktokId: canTt && ttInput ? ttInput.value : undefined }], function (res) {
       showToast(res.message || 'บันทึกแล้ว', 'success');
       var k = String(key).normalize('NFKC').trim().toLowerCase();
       if (res.image) featState.images[type][k] = res.image; else delete featState.images[type][k];
@@ -9350,7 +9371,7 @@ function featEditProfile(type, key) {
       featLoadProfiles();
     }, null, saveBtn);
   };
-  (wrap.querySelector('[data-f="nickname"]') || saveBtn).focus();
+  (ttInput && canTt ? ttInput : wrap.querySelector('[data-f="contact"]') || saveBtn).focus();
 }
 /* ---------- CSV export of any feature table ---------- */
 function featCsvCell(text) {

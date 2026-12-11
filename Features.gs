@@ -1916,6 +1916,37 @@ function featVjRoster_(scope) {
   return out;
 }
 
+/** TikTok username without "@": letters, digits, "_" and ".", up to 24 characters. '' clears it. */
+function featCleanTikTokId_(value) {
+  var id = String(value == null ? '' : value).normalize('NFKC').trim().replace(/^@+/, '');
+  if (/^(?:-|—|–|n\/?a|none|null|undefined)?$/i.test(id)) return '';
+  if (!/^[A-Za-z0-9_.]{2,24}$/.test(id)) throw new Error('TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2–24 ตัว (ไม่ต้องใส่ @)');
+  return id;
+}
+
+/** Writes column H of "vj mc all" for this VJ. Caller holds the script lock. Returns an audit note. */
+function featWriteTikTokId_(vjName, id) {
+  var master = openAppSpreadsheet_().getSheetByName('vj mc all');
+  if (!master || master.getLastRow() < 2) throw new Error('ไม่พบชีต vj mc all');
+  var rows = master.getRange(2, 2, master.getLastRow() - 1, 7).getDisplayValues(); // B..H
+  var target = 0,
+    old = '';
+  for (var i = 0; i < rows.length; i++) {
+    var name = String(rows[i][0] || '').trim(),
+      tt = featKey_(String(rows[i][6] || '').replace(/^@/, ''));
+    if (name && featKey_(name) === featKey_(vjName)) {
+      if (target) throw new Error('ชื่อ VJ นี้ซ้ำหลายแถวในชีต vj mc all กรุณาแก้ในชีตโดยตรง');
+      target = i + 2;
+      old = String(rows[i][6] || '');
+    } else if (id && tt && tt === featKey_(id)) {
+      throw new Error('TikTok ID @' + id + ' เป็นของ ' + (name || 'VJ คนอื่น') + ' อยู่แล้ว');
+    }
+  }
+  if (!target) throw new Error('ไม่พบ VJ นี้ในชีต vj mc all (เพิ่มรายชื่อในชีตก่อน)');
+  master.getRange(target, 8).setValue(/^\d+$/.test(id) ? "'" + id : sheetText_(id)); // keep digits-only IDs as text
+  return ' (TikTok ID: ' + (old || '-') + ' → ' + (id || '-') + ')';
+}
+
 function featPublicProfile_(p, withPrivate) {
   if (!p) return null;
   return {
@@ -2034,6 +2065,15 @@ function saveProfile(profile, sessionToken) {
     }
     var image = profile.image == null ? null : String(profile.image);
     if (image && !featValidImage_(image)) throw new Error('รูปต้องเป็น JPG/PNG/WebP ขนาดไม่เกิน 32 KB หลังย่อ');
+    // TikTok ID (vj mc all, column H). It is also the identity used for VJ revenue access
+    // (revenueOwnVJ_), so only SUPER_ADMIN may change it and it must not belong to another VJ.
+    var newTiktok = null;
+    if (type === 'VJ' && profile.tiktokId != null) {
+      newTiktok = featCleanTikTokId_(profile.tiktokId);
+      var currentTiktok = featCleanTikTokId_(found.tiktokId);
+      if (newTiktok === currentTiktok) newTiktok = null;
+      else if (!featIsSuper_(user)) throw new Error('เฉพาะ SUPER_ADMIN เท่านั้นที่แก้ TikTok ID ได้');
+    }
     var thumb = image && profile.thumb && featValidImage_(profile.thumb, FEAT_THUMB_MAX_) ? String(profile.thumb) : image;
     var text = function (v, max) {
       return sheetText_(String(v == null ? '' : v).trim().substring(0, max));
@@ -2071,6 +2111,8 @@ function saveProfile(profile, sessionToken) {
         new Date(),
         finalThumb
       ];
+      var tiktokNote = '';
+      if (newTiktok !== null) tiktokNote = featWriteTikTokId_(key, newTiktok);
       if (row) sheet.getRange(row, 1, 1, values.length).setValues([values]);
       else sheet.getRange(sheet.getLastRow() + 1, 1, 1, values.length).setValues([values]);
       // Monotonic revision: names the profile cache entry and the browsers' image cache.
@@ -2082,7 +2124,7 @@ function saveProfile(profile, sessionToken) {
       try {
         if (typeof invalidateRevenueCache_ === 'function') invalidateRevenueCache_();
       } catch (e) {}
-      featAudit_('PROFILE_SAVE', user, FEAT_PROFILE_SHEET_, type + ' ' + key + (image ? ' (อัปโหลดรูปใหม่)' : profile.removeImage ? ' (ลบรูป)' : ''));
+      featAudit_('PROFILE_SAVE', user, FEAT_PROFILE_SHEET_, type + ' ' + key + (image ? ' (อัปโหลดรูปใหม่)' : profile.removeImage ? ' (ลบรูป)' : '') + tiktokNote);
       return { success: true, message: 'บันทึกโปรไฟล์แล้ว', image: finalThumb, rev: featProfileRev_() };
     });
   });
