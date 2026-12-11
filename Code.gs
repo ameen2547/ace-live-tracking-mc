@@ -3405,7 +3405,19 @@ function upsertAceBExportMetadata_(ss, payload, sessionUser, sheetName) {
 
 function saveDailyData(payload, sessionToken) {
   return withAppRequest_(sessionToken, function () {
-    return saveDailyDataImpl_(payload, sessionToken);
+    // Features.gs: the same save sent twice within a few seconds (double tap, flaky network
+    // retry) is answered without writing the sheet or notifying chat again.
+    var guard = typeof featSaveGuardBegin_ === 'function' ? featSaveGuardBegin_(payload, sessionToken) : null;
+    if (guard && guard.response) return guard.response;
+    var result;
+    try {
+      result = saveDailyDataImpl_(payload, sessionToken);
+    } finally {
+      if (guard) featSaveGuardEnd_(guard, result);
+    }
+    if (result && result.success && typeof featBumpMonthRev_ === 'function')
+      featBumpMonthRev_(payload && (payload.targetSheetName || payload.sheetName));
+    return result;
   });
 }
 function saveDailyDataImpl_(payload, sessionToken) {
@@ -3726,8 +3738,13 @@ function getAceBMonthlyExportDataImpl_(targetSheetName, teamName, sessionToken) 
     if (!source || !selectedTeam || selectedTeam.length > 150)
       return { success: false, message: 'กรุณาเลือกเดือนและทีมที่ถูกต้อง' };
 
-    return appCachedRead_(
+    // Features.gs: cache per month revision (bumped only when that month is saved or edited),
+    // so "download all months" re-reads only the month that changed.
+    return (typeof featMonthCachedRead_ === 'function' ? featMonthCachedRead_ : function (ns, month, key, ttl, loader) {
+      return appCachedRead_(ns, key, 15, loader);
+    })(
       'aceb_export',
+      source.getName(),
       JSON.stringify([
         actor.username,
         actor.role,
@@ -3735,7 +3752,7 @@ function getAceBMonthlyExportDataImpl_(targetSheetName, teamName, sessionToken) 
         source.getName(),
         selectedTeam.toLowerCase()
       ]),
-      15,
+      3600,
       function () {
         var lastRow = source.getLastRow();
         var lastCol = source.getLastColumn();

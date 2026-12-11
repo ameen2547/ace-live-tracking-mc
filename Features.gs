@@ -2112,7 +2112,10 @@ function saveProfile(profile, sessionToken) {
         finalThumb
       ];
       var tiktokNote = '';
-      if (newTiktok !== null) tiktokNote = featWriteTikTokId_(key, newTiktok);
+      if (newTiktok !== null) {
+        tiktokNote = featWriteTikTokId_(key, newTiktok);
+        featProps_().setProperty('FEAT_CACHE_SALT', Date.now() + '.' + Utilities.getUuid().substring(0, 8)); // exports show TikTok IDs
+      }
       if (row) sheet.getRange(row, 1, 1, values.length).setValues([values]);
       else sheet.getRange(sheet.getLastRow() + 1, 1, 1, values.length).setValues([values]);
       // Monotonic revision: names the profile cache entry and the browsers' image cache.
@@ -2246,6 +2249,7 @@ function clearAppCaches(sessionToken) {
     var me = requireRole_(sessionToken, 'SUPER_ADMIN');
     if (typeof invalidateRevenueCache_ === 'function') invalidateRevenueCache_();
     featProps_().setProperty('FEAT_PROFILE_REV', String(Math.max(Date.now(), (Number(featProfileRev_()) || 0) + 1)));
+    featProps_().setProperty('FEAT_CACHE_SALT', Date.now() + '.' + Utilities.getUuid().substring(0, 8));
     featAudit_('CACHE_CLEAR', me, 'Cache', 'ล้างแคชข้อมูลทั้งหมด');
     return { success: true, message: 'ล้างแคชแล้ว หน้าเว็บจะอ่านข้อมูลล่าสุดจากชีต' };
   });
@@ -2255,7 +2259,227 @@ function clearAppCaches(sessionToken) {
 function featuresOnSheetEdit_(event) {
   try {
     var sheet = event && event.range && event.range.getSheet ? event.range.getSheet() : null;
+    if (sheet) featBumpMonthRev_(sheet.getName());
     if (sheet && sheet.getName() === FEAT_PROFILE_SHEET_)
       featProps_().setProperty('FEAT_PROFILE_REV', String(Math.max(Date.now(), (Number(featProfileRev_()) || 0) + 1)));
   } catch (e) {}
+}
+
+/* ------------------------------------------------------------------ */
+/* 9. Duplicate save guard (called by saveDailyData in Code.gs)         */
+/* ------------------------------------------------------------------ */
+
+var FEAT_SAVE_GUARD_SECONDS_ = 20;
+
+function featSaveGuardBegin_(payload, sessionToken) {
+  try {
+    var text = String(sessionToken || '') + '|' + JSON.stringify(payload || {});
+    var key =
+      'feat_save_' +
+      Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text)).substring(0, 40);
+    var cache = CacheService.getScriptCache();
+    var state = cache.get(key);
+    if (state === 'PENDING')
+      return { key: key, response: { success: false, duplicate: true, message: 'กำลังบันทึกคำขอเดิมอยู่ ไม่ต้องกดซ้ำ กรุณารอสักครู่' } };
+    if (state && state.indexOf('DONE|') === 0)
+      return { key: key, response: { success: true, duplicate: true, message: 'บันทึกยอดชุดนี้ไปแล้วเมื่อ ' + state.substring(5) + ' (ข้ามการกดซ้ำ)' } };
+    cache.put(key, 'PENDING', 120);
+    return { key: key };
+  } catch (e) {
+    return null; // never block a save because of the guard
+  }
+}
+
+function featSaveGuardEnd_(guard, result) {
+  try {
+    var cache = CacheService.getScriptCache();
+    if (result && result.success) cache.put(guard.key, 'DONE|' + featFormat_(new Date(), 'HH:mm:ss'), FEAT_SAVE_GUARD_SECONDS_);
+    else cache.remove(guard.key);
+  } catch (e) {}
+}
+
+/* ------------------------------------------------------------------ */
+/* 10. Per-month cache (monthly exports)                                */
+/* ------------------------------------------------------------------ */
+
+function featMonthRevKey_(month) {
+  return 'FEAT_MREV_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(month || '').trim().toLowerCase())).substring(0, 16);
+}
+
+/** Called after a successful daily save and on direct sheet edits. */
+function featBumpMonthRev_(month) {
+  try {
+    if (month) featProps_().setProperty(featMonthRevKey_(month), Date.now() + '.' + Utilities.getUuid().substring(0, 8));
+  } catch (e) {}
+}
+
+/**
+ * Like appCachedRead_, but keyed by this month's own revision instead of the global data version,
+ * so saving December does not throw away the cached November export.
+ */
+function featMonthCachedRead_(namespace, month, key, seconds, loader) {
+  var cacheKey = null;
+  try {
+    var props = featProps_();
+    var rev = (props.getProperty(featMonthRevKey_(month)) || '0') + '|' + (props.getProperty('FEAT_CACHE_SALT') || '0');
+    cacheKey =
+      'fm_' + namespace + '_' +
+      Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, rev + '|' + key)).substring(0, 40);
+    var hit = revenueCacheRead_(cacheKey);
+    if (hit != null) return hit;
+  } catch (e) {
+    cacheKey = null;
+  }
+  var fresh = loader();
+  if (cacheKey && fresh && fresh.success !== false) revenueCacheWrite_(cacheKey, fresh, seconds || 3600);
+  return fresh;
+}
+
+/* ------------------------------------------------------------------ */
+/* 11. Account page: signed-in devices                                 */
+/* ------------------------------------------------------------------ */
+/* Sessions live in CacheService (Code.gs). Each browser reports itself with accountHello();
+   we keep a small per-account list in Script Properties: an opaque id, the session's cache key
+   (server side only, never sent to the browser), the device label, sign-in time and last activity.
+   A session is listed only while its cache entry still exists and it was not revoked, so logout,
+   expiry, password changes and "sign out" all drop it from the list. Apps Script cannot see the
+   visitor's IP address, so "location" is the device's own time zone. */
+var FEAT_SESS_MAX_ = 15;
+
+function featSessProp_(username) {
+  return 'FEAT_SESS_' + featKey_(username).replace(/[^a-z0-9_.@-]/g, '_').substring(0, 80);
+}
+
+function featSessRead_(username) {
+  try {
+    var list = JSON.parse(featProps_().getProperty(featSessProp_(username)) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function featSessWrite_(username, list) {
+  var prop = featSessProp_(username);
+  if (!list.length) featProps_().deleteProperty(prop);
+  else featProps_().setProperty(prop, JSON.stringify(list.slice(0, FEAT_SESS_MAX_)));
+}
+
+function featSessId_(cacheKey) {
+  return Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, 'sess|' + cacheKey)
+  ).substring(0, 16);
+}
+
+function featSessClean_(value, max) {
+  return String(value == null ? '' : value).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().substring(0, max);
+}
+
+/** Keep only sessions that are still alive (cached, not expired, not revoked). */
+function featSessAlive_(username, list) {
+  if (!list.length) return [];
+  var keys = list.map(function (s) { return s.k; });
+  var cached = CacheService.getScriptCache().getAll(keys);
+  var now = Date.now();
+  return list.filter(function (s) {
+    var raw = cached[s.k];
+    if (!raw) return false;
+    try {
+      var u = JSON.parse(raw);
+      if (String(u.username || '').toLowerCase() !== String(username).toLowerCase()) return false;
+      if (u.sessionExpiresAt && now >= Number(u.sessionExpiresAt)) return false;
+      if (typeof featSessionRevoked_ === 'function' && featSessionRevoked_(u)) return false;
+      s.exp = Number(u.sessionExpiresAt) || 0;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  });
+}
+
+function featSessView_(list, currentId) {
+  return list
+    .map(function (s) {
+      return { id: s.id, device: s.d || 'อุปกรณ์ไม่ทราบชื่อ', zone: s.z || '', signedIn: s.a || 0, lastActive: s.l || s.a || 0, expires: s.exp || 0, current: s.id === currentId };
+    })
+    .sort(function (a, b) { return (b.current - a.current) || (b.lastActive - a.lastActive); });
+}
+
+/** Called by the browser after sign-in and every few minutes while the app is open. */
+function accountHello(info, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SESSION');
+    var key = featSessionKey_(sessionToken), id = featSessId_(key), now = Date.now();
+    info = info || {};
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(3000)) return { success: true, skipped: true };
+    try {
+      var list = featSessRead_(me.username), found = null;
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) found = list[i];
+      if (found && now - Number(found.l || 0) < 120000) return { success: true, id: id };
+      if (!found) {
+        found = { id: id, k: key, a: now };
+        list.unshift(found);
+        list = featSessAlive_(me.username, list);
+      }
+      found.d = featSessClean_(info.device, 80) || found.d || '';
+      found.z = featSessClean_(info.zone, 40) || found.z || '';
+      found.l = now;
+      featSessWrite_(me.username, list);
+      return { success: true, id: id };
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
+/** Account info + signed-in devices. SUPER_ADMIN may pass another username. */
+function getAccountOverview(username, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SESSION');
+    var target = String(username || '').trim() || me.username;
+    var self = target.toLowerCase() === String(me.username).toLowerCase();
+    if (!self && !featIsSuper_(me)) throw new Error('ดูอุปกรณ์ของบัญชีอื่นได้เฉพาะ SUPER_ADMIN');
+    var users = featReadUsers_(featUsersSheet_());
+    var account = featFindUser_(users, target);
+    if (!account) throw new Error('ไม่พบบัญชีนี้');
+    var list = featSessAlive_(account.username, featSessRead_(account.username));
+    var currentId = self ? featSessId_(featSessionKey_(sessionToken)) : '';
+    var out = {
+      success: true,
+      account: { username: account.username, name: account.name || account.username, role: account.role, disabled: !!account.disabled },
+      self: self,
+      sessions: featSessView_(list, currentId)
+    };
+    if (featIsSuper_(me)) {
+      out.users = users.map(function (u) { return { username: u.username, name: u.name || u.username, role: u.role }; });
+    }
+    return out;
+  });
+}
+
+/** Sign out one device (id) or every other device (id = 'OTHERS'). */
+function accountSignOut(username, id, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SESSION');
+    var target = String(username || '').trim() || me.username;
+    var self = target.toLowerCase() === String(me.username).toLowerCase();
+    if (!self && !featIsSuper_(me)) throw new Error('ออกจากระบบอุปกรณ์ของบัญชีอื่นได้เฉพาะ SUPER_ADMIN');
+    var currentId = self ? featSessId_(featSessionKey_(sessionToken)) : '';
+    return featWithLock_(function () {
+      var list = featSessAlive_(target, featSessRead_(target));
+      var drop = list.filter(function (s) { return id === 'OTHERS' ? s.id !== currentId : s.id === String(id || ''); });
+      if (!drop.length) throw new Error('ไม่พบอุปกรณ์นี้ หรือออกจากระบบไปแล้ว');
+      var keys = [];
+      drop.forEach(function (s) { keys.push(s.k, s.k.replace('ace_session_', 'ace_role_')); });
+      CacheService.getScriptCache().removeAll(keys);
+      // "Sign out everywhere else" also covers sessions that never reported in (old tabs).
+      if (id === 'OTHERS') featRevokeSessions_(target, self ? sessionToken : null);
+      var ids = drop.map(function (s) { return s.id; });
+      featSessWrite_(target, list.filter(function (s) { return ids.indexOf(s.id) < 0; }));
+      featAudit_('ACCOUNT_SIGN_OUT', me, 'Admin_Users',
+        (self ? 'ออกจากระบบอุปกรณ์ของตัวเอง ' : 'ออกจากระบบอุปกรณ์ของ ' + target + ' ') + drop.length + ' เครื่อง');
+      return { success: true, count: drop.length, message: 'ออกจากระบบ ' + drop.length + ' อุปกรณ์แล้ว' };
+    });
+  });
 }

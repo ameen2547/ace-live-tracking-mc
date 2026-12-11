@@ -3359,6 +3359,82 @@
     .fp-tt>span{padding:0 4px 0 12px;color:#7545bd;font-weight:700}
     .fp-tt>input{border:0!important;box-shadow:none!important;padding-left:2px;flex:1}
     .fp-tt>input[readonly]{color:#8a7aa0;background:#f8f5fd}
+    section.feat-saving input,section.feat-saving select,section.feat-saving textarea,section.feat-saving button:not(#saveBtn){pointer-events:none;opacity:.55;transition:opacity .15s}
+    #saveBtn.feat-saved{background:linear-gradient(90deg,#059669,#047857)!important;box-shadow:none!important}
+    #saveBtn:disabled{cursor:progress}
+    .acc-info{display:flex;align-items:center;gap:16px;margin-top:14px;flex-wrap:wrap}
+    .acc-name{font-size:1.15rem;font-weight:700}
+    .acc-sub{font-size:.8rem;opacity:.75;margin-top:3px}
+    .acc-dev{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+    .acc-dev i{width:16px;text-align:center;opacity:.7}
+    .acc-badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:.68rem;font-weight:700;background:rgba(124,58,237,.18);color:#a78bfa}
+    .acc-table tr.acc-current td{background:rgba(124,58,237,.07)}
+    .acc-badge{white-space:nowrap}
+    @media (max-width:640px){
+      .acc-table thead,.acc-table td:nth-child(2){display:none}
+      .acc-table,.acc-table tbody{display:block;width:100%}
+      .acc-table tr{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:10px 12px;border-bottom:1px solid rgba(124,58,237,.12)}
+      .acc-table td{display:block;padding:0!important;border:0!important;font-size:.78rem}
+      .acc-table td:nth-child(1){font-size:.88rem}
+      .acc-table tr.acc-current{background:rgba(124,58,237,.07)}
+      .acc-table tr.acc-current td{background:transparent}
+      .acc-table td:nth-child(3)::before{content:"เข้าสู่ระบบ ";opacity:.6}
+      .acc-table td:nth-child(4)::before{content:"ใช้งานล่าสุด ";opacity:.6}
+      .acc-table td:nth-child(5){grid-column:2;grid-row:1/span 3;align-self:center}
+    }
+    /* Team report pages (A4 210x295mm), Official Management Report look */
+    .rp-preview{overflow:hidden;background:#e9e3f3;border-radius:16px;padding:12px 4px}
+    .rp-scale{position:relative}
+    .rp-root{transform-origin:top left;width:794px}
+    .rp-page{position:relative;width:794px;height:1115px;background:#fff;margin:0;box-shadow:0 6px 20px -10px rgba(59,7,100,.35);font-family:'IBM Plex Sans Thai','Kanit',sans-serif;color:#0f172a;font-size:10px;overflow:hidden}
+    .rp-page.official-sheet{width:210mm;height:295mm;padding:0;margin:0;box-sizing:border-box}
+    .rp-root .rp-page+.rp-page{margin-top:16px}
+    .rp-body{position:absolute;left:28px;right:28px;top:26px;height:963px;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+    .rp-foot{position:absolute;left:28px;right:28px;bottom:22px;height:62px;border-radius:10px;background:#faf7ff;border-bottom:3px solid #7545bd;display:flex;align-items:center;justify-content:space-between;padding:0 14px}
+    .rp-foot-l{display:flex;align-items:center;gap:10px}
+    .rp-foot-l img,.rp-head img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#0f172a}
+    .rp-brand{font-weight:800;font-size:15px;color:#4c1d95;letter-spacing:.02em}
+    .rp-sub{font-size:9px;color:#6b5a7e;max-width:430px}
+    .rp-foot-r{text-align:right;font-size:8.5px;color:#64748b;line-height:1.5;border-left:1px solid #e2d8f1;padding-left:12px}
+    .rp-no{position:absolute;right:30px;bottom:6px;font-size:8px;color:#a594bd}
+    .rp-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:12px;background:linear-gradient(120deg,#9258cf 0%,#7545bd 45%,#563b82 100%);color:#fff}
+    .rp-kicker{font-size:8.5px;letter-spacing:.08em;opacity:.85;text-transform:uppercase}
+    .rp-title{font-size:18px;font-weight:800;margin-top:2px}
+    .rp-sub2{font-size:10px;opacity:.9}
+    .rp-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .rp-card{border:1px solid #e2e8f0;border-top:4px solid #10b981;border-radius:10px;padding:8px 10px;text-align:center}
+    .rp-card .k{font-size:8.5px;font-weight:700;color:#64748b}
+    .rp-card .v{font-size:15px;font-weight:800;margin-top:3px;color:#047857}
+    .rp-card.p{border-top-color:#7545bd}.rp-card.p .v{color:#6d28d9}
+    .rp-card.o{border-top-color:#f59e0b}.rp-card.o .v{color:#d97706}
+    .rp-card.b{border-top-color:#3b82f6}.rp-card.b .v{color:#2563eb}
+    .rp-h{font-size:11px;font-weight:800;color:#0f172a;margin:2px 0 6px;padding-bottom:5px;border-bottom:2px solid #7545bd}
+    .rp-top{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .rp-top-i{display:flex;align-items:center;gap:8px;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px}
+    .rp-badge{background:#9b5de5;color:#fff;font-weight:800;font-size:9px;border-radius:5px;padding:2px 6px}
+    .rp-top-n{flex:1;min-width:0;display:flex;flex-direction:column}
+    .rp-top-n b{font-size:10.5px}.rp-top-n small{font-size:8px;color:#64748b}
+    .rp-amt{font-weight:800;color:#d97706;font-size:11px;white-space:nowrap}
+    .rp-t{width:100%;border-collapse:collapse;font-size:9.5px}
+    .rp-t th{background:#0f172a;color:#fff;font-weight:700;padding:6px 8px;text-align:left;border-right:1px solid #334155}
+    .rp-t td{padding:5px 8px;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0}
+    .rp-t tr:nth-child(even) td{background:#f8fafc}
+    .rp-t .r{text-align:right}.rp-t .c{text-align:center}
+    .rp-rank{color:#7c3aed;font-weight:800}
+    .rp-tt{color:#7545bd}
+    .rp-green{color:#059669;font-weight:800}
+    .rp-pct{color:#d97706;font-weight:800}
+    .rp-muted{color:#94a3b8}
+    .rp-st{display:inline-block;border-radius:999px;padding:1px 8px;font-weight:700;font-size:8.5px;background:#f1f5f9;color:#64748b}
+    .rp-st.live{background:#d1fae5;color:#047857}.rp-st.off{background:#fef3c7;color:#92400e}.rp-st.zero{background:#fee2e2;color:#b91c1c}
+    .rp-bar{height:7px;border-radius:999px;background:#ede4fa;overflow:hidden}.rp-bar i{display:block;height:100%;background:linear-gradient(90deg,#9258cf,#623b91)}
+    .rp-sum td{font-weight:800;background:#f3effb!important}
+    .rp-sigs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px;text-align:center}
+    .rp-sig{border:1px solid #cbd5e1;border-radius:10px;padding:10px 6px;font-size:8.5px;color:#475569}
+    .rp-sig b{display:block;color:#0f172a;font-size:9.5px;margin-bottom:26px}
+    .rp-sig.ack{border-color:#a855f7;background:#faf5ff}.rp-sig.ack b{color:#6b21a8}
+    .rp-sig-line{border-bottom:1px dashed #94a3b8;width:85%;margin:0 auto 5px}
+    .rp-sig small{display:block;color:#94a3b8;font-size:7.5px;margin-top:3px}
     .fp-modal-meta{font-size:.7rem;color:#a594bd;padding:10px 20px 0}
     .fp-modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:16px 20px 20px}
     @media (max-width:640px){
@@ -4079,6 +4155,15 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           <i class="fa-solid fa-bullseye text-base"></i><span>คาดการณ์สิ้นเดือน</span>
         </button>
         <button
+          id="navBtnTeamReport"
+          type="button"
+          data-mobile-overflow="true"
+          onclick="switchNavPage('teamReport')"
+          class="hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3"
+        >
+          <i class="fa-solid fa-file-invoice text-base"></i><span>รายงานทีม PDF / Excel</span>
+        </button>
+        <button
           type="button"
           class="nav-group-title"
           data-sidebar-group-toggle="tracking"
@@ -4235,7 +4320,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           onclick="switchNavPage('changePassword')"
           class="hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3"
         >
-          <i class="fa-solid fa-key text-base"></i><span>เปลี่ยนรหัสผ่าน</span>
+          <i class="fa-solid fa-user-shield text-base"></i><span>จัดการบัญชี</span>
         </button>
         <button
           id="mobileMenuToggle"
@@ -7435,6 +7520,31 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
         </section>
       </div>
 
+      <div id="pageTeamReport" class="hidden space-y-6">
+        <section class="feat-card">
+          <div class="feat-head">
+            <div>
+              <h2 class="feat-title"><i class="fa-solid fa-file-invoice"></i> รายงานทีม</h2>
+              <p class="feat-sub">เลือกทีม รายวันหรือรายเดือน ดูตัวอย่างด้านล่าง แล้วดาวน์โหลดเป็น PDF (A4) หรือ Excel · <span id="featRpInfo"></span></p>
+            </div>
+            <div class="feat-row">
+              <button type="button" class="feat-btn primary" id="featRpPdfBtn" onclick="featRpPdf()"><i class="fa-solid fa-file-pdf"></i> ดาวน์โหลด PDF</button>
+              <button type="button" class="feat-btn" id="featRpXlsBtn" onclick="featRpExcel()"><i class="fa-solid fa-file-excel"></i> ดาวน์โหลด Excel</button>
+            </div>
+          </div>
+          <div class="feat-row" style="margin-top:12px;align-items:flex-end">
+            <div class="feat-seg" role="group" aria-label="ช่วงรายงาน">
+              <button type="button" id="featRpDaily" onclick="featRpPeriod('daily')">รายวัน</button>
+              <button type="button" id="featRpMonthly" class="on" onclick="featRpPeriod('monthly')">รายเดือน</button>
+            </div>
+            <div class="feat-field"><label class="feat-label" for="featRpMonth">เดือน</label><select id="featRpMonth" class="feat-input" onchange="featRpLoad()"></select></div>
+            <div class="feat-field"><label class="feat-label" for="featRpTeam">ทีม</label><select id="featRpTeam" class="feat-input" onchange="featState.rpTeam=this.value;featRpRender()"></select></div>
+            <div class="feat-field hidden" id="featRpDayWrap"><label class="feat-label" for="featRpDay">วันที่</label><select id="featRpDay" class="feat-input" onchange="featRpRender()"></select></div>
+          </div>
+        </section>
+        <div id="featRpPreview" class="rp-preview"></div>
+      </div>
+
       <div id="pageHealth" class="hidden space-y-6">
         <section class="feat-card">
           <div class="feat-head">
@@ -7507,7 +7617,30 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
       </div>
 
       <div id="pageChangePassword" class="hidden space-y-6">
-        <section class="feat-card" style="max-width:520px">
+        <section class="feat-card">
+          <div class="feat-head">
+            <div>
+              <h2 class="feat-title"><i class="fa-solid fa-user-shield"></i> จัดการบัญชี</h2>
+              <p class="feat-sub">ข้อมูลบัญชี อุปกรณ์ที่ล็อกอินอยู่ และรหัสผ่าน</p>
+            </div>
+            <div class="feat-row" style="margin:0">
+              <label id="featAccUserWrap" class="feat-field" style="margin:0;display:none"><span class="feat-label">ดูบัญชี (SUPER_ADMIN)</span><select id="featAccUser" class="feat-input" onchange="featLoadAccount(this.value)"></select></label>
+              <button type="button" class="feat-btn" onclick="featLoadAccount()"><i class="fa-solid fa-rotate"></i> รีเฟรช</button>
+            </div>
+          </div>
+          <div id="featAccInfo" class="acc-info"></div>
+        </section>
+        <section class="feat-card">
+          <div class="feat-head" style="margin-bottom:12px">
+            <div>
+              <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-laptop-mobile"></i> อุปกรณ์ที่ล็อกอินอยู่</h3>
+              <p class="feat-sub">ถ้าเห็นอุปกรณ์ที่ไม่รู้จัก ให้กดออกจากระบบแล้วเปลี่ยนรหัสผ่าน</p>
+            </div>
+            <button type="button" id="featAccOthers" class="hidden feat-btn" onclick="featAccSignOut('OTHERS', this)"></button>
+          </div>
+          <div id="featAccSessions"></div>
+        </section>
+        <section class="feat-card" id="featAccPwCard" style="max-width:560px">
           <h2 class="feat-title"><i class="fa-solid fa-key"></i> เปลี่ยนรหัสผ่าน</h2>
           <p class="feat-sub">รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร</p>
           <form id="featPwForm" class="space-y-3" style="margin-top:14px" onsubmit="featChangePassword(event)">
@@ -8612,9 +8745,10 @@ var FEAT_PAGES = {
   editHistory: { btn: 'navBtnEditHistory', page: 'pageEditHistory', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { featFillMonths('featEhMonth', true); featLoadEditHistory(); } },
   users: { btn: 'navBtnUsers', page: 'pageUsers', roles: ['SUPER_ADMIN'], load: function () { featLoadUsers(); } },
   automation: { btn: 'navBtnAutomation', page: 'pageAutomation', roles: ['SUPER_ADMIN'], load: function () { featLoadAutomation(); } },
-  changePassword: { btn: 'navBtnChangePassword', page: 'pageChangePassword', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () {} },
+  changePassword: { btn: 'navBtnChangePassword', page: 'pageChangePassword', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadAccount(); } },
   profiles: { btn: 'navBtnProfiles', page: 'pageProfiles', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadProfiles(); } },
-  health: { btn: 'navBtnHealth', page: 'pageHealth', roles: ['SUPER_ADMIN'], load: function () { featLoadHealth(); } }
+  health: { btn: 'navBtnHealth', page: 'pageHealth', roles: ['SUPER_ADMIN'], load: function () { featLoadHealth(); } },
+  teamReport: { btn: 'navBtnTeamReport', page: 'pageTeamReport', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { featRpInit(); } }
 };
 function featRole() { return String((loggedUserInfo && loggedUserInfo.role) || '').toUpperCase(); }
 function featEsc(v) { return escapeHtml(v == null ? '' : String(v)); }
@@ -8675,6 +8809,12 @@ function featApplyRole(role) {
   role = String(role || featRole()).toUpperCase();
   var token = loggedUserInfo && loggedUserInfo.sessionToken;
   if (token && featState.imagesFor !== token) { featState.imagesFor = token; featLoadProfileImages(); }
+  if (token && featState.helloFor !== token) { featState.helloFor = token; setTimeout(featAccountHello, 1500); }
+  // Warm up the Excel library in the background so the first download doesn't wait for it.
+  if (token && !featState.xlsxWarm && (role === 'SUPER_ADMIN' || role === 'ADMIN') && typeof ensureExportAsset === 'function') {
+    featState.xlsxWarm = true;
+    setTimeout(function () { ensureExportAsset('XLSX').catch(function () { featState.xlsxWarm = false; }); }, 4000);
+  }
   Object.keys(FEAT_PAGES).forEach(function (key) {
     var cfg = FEAT_PAGES[key], btn = document.getElementById(cfg.btn);
     if (!btn) return;
@@ -8726,22 +8866,71 @@ function featShowPage(key) {
     featApplyRole(role);
     return out;
   };
-  // Pre-save check for unusual amounts on the daily entry form.
+  // Daily save: lock the button the moment it is pressed (also during the anomaly pre-check,
+  // which used to leave a window for double saves), show progress at once, and after a
+  // successful save keep the button in a "saved" state for a moment so a second tap can't resend.
   var originalSave = saveData;
-  var confirmed = false;
+  var confirmed = false, busy = false, pendingSave = false, saveOk = false;
+  var saveBtnEl = function () { return document.getElementById('saveBtn'); };
+  var idleHtml = null;
+  var setBtn = function (html, disabled) {
+    var b = saveBtnEl();
+    if (!b) return;
+    if (idleHtml === null) idleHtml = b.innerHTML;
+    b.disabled = !!disabled;
+    if (html) b.innerHTML = html;
+    var sec = b.closest('section');
+    if (sec) sec.classList.toggle('feat-saving', !!disabled && !saveOk);
+  };
+  var runOriginal = function (self, args) {
+    pendingSave = true; saveOk = false;
+    originalSave.apply(self, args);
+    var b = saveBtnEl();
+    // The original returns early (validation modal) without disabling the button: nothing pending.
+    if (!b || !b.disabled) { pendingSave = false; setBtn(null, false); }
+    else { var sec = b.closest('section'); if (sec) sec.classList.add('feat-saving'); }
+  };
+  if (typeof openCopyReportModal === 'function') {
+    var originalReport = openCopyReportModal;
+    openCopyReportModal = function () { if (pendingSave) saveOk = true; return originalReport.apply(this, arguments); };
+  }
+  (function watchSaveButton() {
+    var b = saveBtnEl();
+    if (!b || typeof MutationObserver === 'undefined') return;
+    new MutationObserver(function () {
+      if (!pendingSave || b.disabled) return;
+      pendingSave = false;
+      var sec = b.closest('section');
+      if (sec) sec.classList.remove('feat-saving');
+      if (!saveOk) return;
+      var t = new Date();
+      var hhmm = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+      var restore = b.innerHTML;
+      b.disabled = true;
+      b.classList.add('feat-saved');
+      b.innerHTML = '<i class="fa-solid fa-circle-check text-lg"></i> <span>บันทึกแล้ว ' + hhmm + ' น.</span>';
+      setTimeout(function () { b.classList.remove('feat-saved'); b.innerHTML = restore; b.disabled = false; saveOk = false; }, 2500);
+    }).observe(b, { attributes: true, attributeFilter: ['disabled'] });
+  })();
   saveData = function () {
-    if (confirmed) { confirmed = false; return originalSave.apply(this, arguments); }
+    if (busy || pendingSave) return; // ignore rapid repeat taps
+    var b = saveBtnEl();
+    if (b && b.disabled) return;
+    if (confirmed) { confirmed = false; return runOriginal(this, arguments); }
     var args = arguments, self = this;
     var date = (document.getElementById('dateSelect') || {}).value;
     var sheet = (document.getElementById('headerSheetSelect') || {}).value;
     var vjs = (typeof currentVJs !== 'undefined' && currentVJs || []).map(function (v) { return { row: v.row, value: v.value }; });
-    if (!date || !vjs.length) return originalSave.apply(self, args);
-    var proceed = function () { originalSave.apply(self, args); };
+    if (!date || !vjs.length) return runOriginal(self, args);
+    busy = true;
+    setBtn('<i class="fa-solid fa-spinner animate-spin"></i> <span>กำลังตรวจสอบและบันทึก...</span>', true);
+    var proceed = function () { busy = false; setBtn(idleHtml, false); runOriginal(self, args); };
     var timer = setTimeout(function () { timer = null; proceed(); }, 4000);
     featCall('checkDailyAnomalies', [{ targetSheetName: sheet, date: date, vjs: vjs }], function (res) {
       if (!timer) return;
       clearTimeout(timer);
       if (!res.anomalies || !res.anomalies.length) return proceed();
+      busy = false; setBtn(idleHtml, false);
       featAnomalyModal(res.anomalies, function () { confirmed = true; saveData.apply(self, args); });
     }, function () { if (timer) { clearTimeout(timer); proceed(); } });
   };
@@ -9083,6 +9272,106 @@ function featChangePassword(event) {
     showToast(res.message || 'เปลี่ยนรหัสผ่านแล้ว', 'success');
   }, null, document.getElementById('featPwBtn'));
 }
+/* ---------- account: signed-in devices ---------- */
+function featDeviceLabel() {
+  var ua = navigator.userAgent || '', b = 'เบราว์เซอร์', os = '';
+  if (/Line\//i.test(ua)) b = 'LINE';
+  else if (/FBAN|FBAV/i.test(ua)) b = 'Facebook';
+  else if (/Edg\//.test(ua)) b = 'Edge';
+  else if (/SamsungBrowser/i.test(ua)) b = 'Samsung Internet';
+  else if (/OPR\/|Opera/.test(ua)) b = 'Opera';
+  else if (/Firefox\/|FxiOS/.test(ua)) b = 'Firefox';
+  else if (/Chrome\/|CriOS/.test(ua)) b = 'Chrome';
+  else if (/Safari\//.test(ua)) b = 'Safari';
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) os = 'iPad';
+  else if (/iPhone|iPod/.test(ua)) os = 'iPhone';
+  else if (/Android/.test(ua)) os = /Mobile/.test(ua) ? 'Android' : 'Android แท็บเล็ต';
+  else if (/Windows/.test(ua)) os = 'Windows';
+  else if (/Mac OS X|Macintosh/.test(ua)) os = 'macOS';
+  else if (/CrOS/.test(ua)) os = 'ChromeOS';
+  else if (/Linux/.test(ua)) os = 'Linux';
+  return b + (os ? ' (' + os + ')' : '');
+}
+function featAccountHello() {
+  if (!(loggedUserInfo && loggedUserInfo.sessionToken)) return;
+  var zone = '';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  try {
+    serverRun({ status: false }).withSuccessHandler(function () {}).withFailureHandler(function () {}).accountHello({ device: featDeviceLabel(), zone: zone });
+  } catch (e) {}
+  if (!featState.helloTimer) {
+    featState.helloTimer = setInterval(function () { if (document.visibilityState === 'visible') featAccountHello(); }, 5 * 60 * 1000);
+  }
+}
+function featWhen(ms) {
+  if (!ms) return 'ไม่ทราบ';
+  var d = new Date(ms), diff = Date.now() - ms;
+  if (diff >= 0 && diff < 90 * 1000) return 'เมื่อสักครู่';
+  if (diff >= 0 && diff < 60 * 60 * 1000) return Math.round(diff / 60000) + ' นาทีที่แล้ว';
+  return d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' น.';
+}
+function featDeviceIcon(name) {
+  return /iPhone|Android(?! แท็บเล็ต)|LINE|Facebook/.test(name) ? 'fa-mobile-screen' : /iPad|แท็บเล็ต/.test(name) ? 'fa-tablet-screen-button' : 'fa-desktop';
+}
+function featLoadAccount(username) {
+  var box = document.getElementById('featAccSessions');
+  if (!box) return;
+  if (username === undefined) username = featState.accUser || '';
+  featState.accUser = username;
+  box.innerHTML = '<div class="feat-empty"><i class="fa-solid fa-spinner animate-spin"></i> กำลังโหลดอุปกรณ์...</div>';
+  featAccountHello();
+  featCall('getAccountOverview', [username], function (res) {
+    featState.acc = res;
+    var a = res.account || {};
+    document.getElementById('featAccInfo').innerHTML =
+      featAvatar('USER', a.username, 'lg') +
+      '<div class="acc-meta"><div class="acc-name">' + featEsc(a.name) + '</div>' +
+      '<div class="acc-sub">@' + featEsc(a.username) + ' · <span class="feat-badge feat-b-on">' + featEsc(a.role || '-') + '</span>' + (a.disabled ? ' <span class="feat-badge feat-b-behind">ปิดใช้งาน</span>' : '') + '</div>' +
+      '<div class="acc-sub">' + (res.sessions || []).length + ' อุปกรณ์ที่ล็อกอินอยู่ · เซสชันหมดอายุเองใน 6 ชั่วโมง</div></div>';
+    var pick = document.getElementById('featAccUser');
+    if (res.users && pick) {
+      document.getElementById('featAccUserWrap').style.display = '';
+      var mine = String(loggedUserInfo.username || '').toLowerCase();
+      pick.innerHTML = res.users.map(function (u) {
+        var v = u.username.toLowerCase() === mine ? '' : u.username;
+        return '<option value="' + featEsc(v) + '"' + (v === username ? ' selected' : '') + '>' + featEsc(u.name) + ' (@' + featEsc(u.username) + ')' + (v ? '' : ' · บัญชีของฉัน') + '</option>';
+      }).join('');
+    }
+    document.getElementById('featAccPwCard').classList.toggle('hidden', !res.self);
+    var others = (res.sessions || []).filter(function (s) { return !s.current; }).length;
+    var allBtn = document.getElementById('featAccOthers');
+    allBtn.classList.toggle('hidden', !others);
+    allBtn.innerHTML = '<i class="fa-solid fa-right-from-bracket"></i> ' + (res.self ? 'ออกจากระบบเครื่องอื่นทั้งหมด' : 'ออกจากระบบทุกเครื่องของบัญชีนี้') + ' (' + others + ')';
+    var list = res.sessions || [];
+    box.innerHTML = list.length
+      ? '<div class="feat-table-wrap"><table class="feat-table acc-table"><thead><tr><th>อุปกรณ์</th><th>ตำแหน่ง (เขตเวลาเครื่อง)</th><th>เข้าสู่ระบบ</th><th>ใช้งานล่าสุด</th><th></th></tr></thead><tbody>' +
+        list.map(function (s) {
+          return '<tr' + (s.current ? ' class="acc-current"' : '') + '><td><span class="acc-dev"><i class="fa-solid ' + featDeviceIcon(s.device) + '"></i>' + featEsc(s.device) + (s.current ? ' <span class="acc-badge">เครื่องนี้</span>' : '') + '</span></td>' +
+            '<td>' + featEsc(s.zone || 'ไม่ทราบ') + '</td><td>' + featEsc(featWhen(s.signedIn)) + '</td><td>' + featEsc(featWhen(s.lastActive)) + '</td>' +
+            '<td style="text-align:right">' + (s.current ? '' : '<button type="button" class="feat-btn small" onclick="featAccSignOut(\'' + featEsc(s.id) + '\', this)">ออกจากระบบ</button>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>'
+      : '<div class="feat-empty">ยังไม่มีอุปกรณ์ที่ล็อกอินอยู่ (อุปกรณ์จะแสดงหลังจากเปิดแอปเวอร์ชันนี้)</div>';
+  }, function (m) { featError('featAccSessions', m); });
+}
+function featAccSignOut(id, btn) {
+  var res = featState.acc || {};
+  var msg = id === 'OTHERS'
+    ? (res.self ? 'ออกจากระบบทุกเครื่องยกเว้นเครื่องนี้?' : 'ออกจากระบบทุกเครื่องของบัญชีนี้?')
+    : 'ออกจากระบบอุปกรณ์นี้?';
+  if (btn && btn.dataset.confirm !== '1') {
+    btn.dataset.confirm = '1';
+    var old = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-circle-question"></i> ' + featEsc(msg) + ' กดอีกครั้งเพื่อยืนยัน';
+    btn.classList.add('danger');
+    setTimeout(function () { if (btn.dataset.confirm === '1') { btn.dataset.confirm = ''; btn.innerHTML = old; btn.classList.remove('danger'); } }, 4000);
+    return;
+  }
+  if (btn) btn.dataset.confirm = '';
+  featCall('accountSignOut', [featState.accUser || '', id], function (r) {
+    showToast(r.message || 'ออกจากระบบแล้ว', 'success');
+    featLoadAccount(featState.accUser || '');
+  }, null, btn);
+}
 /* ---------- profiles ---------- */
 function featInitials(name) {
   var parts = String(name || '?').trim().split(/\s+/);
@@ -9373,6 +9662,288 @@ function featEditProfile(type, key) {
   };
   (ttInput && canTt ? ttInput : wrap.querySelector('[data-f="contact"]') || saveBtn).focus();
 }
+/* ---------- team report (daily / monthly · PDF + Excel, Official Management Report layout) ---------- */
+var FEAT_RP_W = 794, FEAT_RP_H = 1115;
+function featRpInit() {
+  var src = document.getElementById('headerSheetSelect');
+  var m = document.getElementById('featRpMonth');
+  if (src && m && !m.options.length) {
+    Array.prototype.forEach.call(src.options, function (o) { if (o.value) m.add(new Option(o.textContent || o.value, o.value)); });
+    m.value = src.value;
+  }
+  var d = document.getElementById('featRpDay');
+  if (d && !d.options.length) {
+    for (var i = 1; i <= 31; i++) d.add(new Option('วันที่ ' + i, String(i)));
+    var ds = document.getElementById('dateSelect');
+    d.value = (ds && ds.value) || String(Math.max(1, new Date().getDate() - (new Date().getHours() < 8 ? 1 : 0)));
+  }
+  featRpPeriod(featState.rpPeriod || 'monthly', true);
+  featRpLoad();
+}
+function featRpPeriod(p, silent) {
+  featState.rpPeriod = p === 'daily' ? 'daily' : 'monthly';
+  document.getElementById('featRpDaily').classList.toggle('on', featState.rpPeriod === 'daily');
+  document.getElementById('featRpMonthly').classList.toggle('on', featState.rpPeriod === 'monthly');
+  document.getElementById('featRpDayWrap').classList.toggle('hidden', featState.rpPeriod !== 'daily');
+  if (!silent) featRpRender();
+}
+function featRpLoad() {
+  var month = document.getElementById('featRpMonth').value;
+  featState.rpCache = featState.rpCache || {};
+  var done = function (res) {
+    featState.rpCache[month] = res;
+    var teams = (res.teamsSummary || []).map(function (t) { return t.teamName; }).filter(Boolean);
+    var sel = document.getElementById('featRpTeam'), prev = sel.value || featState.rpTeam || '';
+    var mine = (typeof document.getElementById('teamSelect') !== 'undefined' && document.getElementById('teamSelect')) ? document.getElementById('teamSelect').value : '';
+    sel.innerHTML = teams.map(function (t) { return '<option value="' + featEsc(t) + '">' + featEsc(t) + '</option>'; }).join('');
+    sel.value = teams.indexOf(prev) >= 0 ? prev : teams.indexOf(mine) >= 0 ? mine : (teams[0] || '');
+    featRpRender();
+  };
+  if (featState.rpCache[month]) return done(featState.rpCache[month]);
+  document.getElementById('featRpPreview').innerHTML = '<div class="feat-empty"><i class="fa-solid fa-spinner animate-spin"></i> กำลังโหลดข้อมูล ' + featEsc(month) + '...</div>';
+  featCall('getSummaryData', [month], done, function (m) { featError('featRpPreview', m); });
+}
+function featRpStatus(entry) {
+  if (!entry) return { label: 'ไม่มีข้อมูล', key: 'none', diamonds: 0 };
+  var raw = String(entry.value == null ? '' : entry.value).trim().toUpperCase();
+  var dm = Number(entry.diamonds) || 0;
+  if (raw === 'OFF' || entry.status === 'OFF') return { label: 'OFF', key: 'off', diamonds: 0 };
+  if (raw === 'HOLIDAY' || entry.status === 'HOLIDAY') return { label: 'HOLIDAY', key: 'off', diamonds: 0 };
+  if (dm > 0) return { label: 'LIVE', key: 'live', diamonds: dm };
+  if (raw === '0') return { label: '0', key: 'zero', diamonds: 0 };
+  return { label: 'ไม่มีข้อมูล', key: 'none', diamonds: 0 };
+}
+/** Everything both outputs need, computed once from getSummaryData. */
+function featRpContext() {
+  var month = document.getElementById('featRpMonth').value;
+  var data = (featState.rpCache || {})[month];
+  var team = document.getElementById('featRpTeam').value;
+  if (!data || !team) return null;
+  var period = featState.rpPeriod, day = Number(document.getElementById('featRpDay').value || 1);
+  var vjs = (data.allVJsDetailed || []).filter(function (v) { return v.teamName === team; }).map(function (v) {
+    var entry = (v.dailyBreakdown || []).filter(function (e) { return Number(e.day) === day; })[0];
+    var st = featRpStatus(entry);
+    var upto = (v.dailyBreakdown || []).reduce(function (n, e) { return Number(e.day) <= day ? n + (Number(e.diamonds) || 0) : n; }, 0);
+    return {
+      name: v.vjName, tiktok: String(v.tiktokId || '').replace(/^@/, ''), team: v.teamName,
+      total: Number(v.total) || 0, days: Number(v.activeDays) || 0, target: Number(v.targetDiamond) || 0,
+      kpi: Number(v.kpiProgress) || 0, resigned: !!v.resigned, today: st, upto: upto,
+      daily: v.dailyBreakdown || []
+    };
+  });
+  var teams = (data.teamsSummary || []).slice().sort(function (a, b) { return (b.totalDiamonds || 0) - (a.totalDiamonds || 0); });
+  var rank = 0;
+  teams.forEach(function (t, i) { if (t.teamName === team) rank = i + 1; });
+  var byDay = {};
+  vjs.forEach(function (v) { v.daily.forEach(function (e) { var d = Number(e.day); if (!d) return; byDay[d] = byDay[d] || { day: d, total: 0, live: 0 }; var n = Number(e.diamonds) || 0; byDay[d].total += n; if (n > 0) byDay[d].live++; }); });
+  var days = Object.keys(byDay).map(Number).sort(function (a, b) { return a - b; }).map(function (d) { return byDay[d]; }).filter(function (d) { return d.total > 0 || d.live > 0; });
+  var total = vjs.reduce(function (n, v) { return n + v.total; }, 0);
+  var target = vjs.reduce(function (n, v) { return n + v.target; }, 0);
+  var me = loggedUserInfo || {};
+  return {
+    month: month, team: team, period: period, day: day, vjs: vjs, rank: rank, teamCount: teams.length,
+    total: total, target: target, days: days,
+    dayTotal: vjs.reduce(function (n, v) { return n + v.today.diamonds; }, 0),
+    printed: new Date(), by: me.name || me.username || '-'
+  };
+}
+function featRpDate(d) { return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' น.'; }
+function featRpTitle(c) {
+  return c.period === 'daily'
+    ? 'รายงานผลการปฏิบัติงานรายวัน ทีม ' + c.team + ' · วันที่ ' + c.day + ' ' + c.month
+    : 'รายงานสรุปผลการปฏิบัติงาน และยอด Diamond ทีม ' + c.team + ' ประจำเดือน ' + c.month;
+}
+function featRpFileName(c, ext) {
+  return ('ACE LIVE Report - ' + c.team + ' - ' + (c.period === 'daily' ? 'Day ' + c.day + ' ' : '') + c.month).replace(/[\\/:*?"<>|]+/g, ' ') + '.' + ext;
+}
+var FEAT_DM = ' 💎';
+function featRpN(n) { return Math.round(Number(n) || 0).toLocaleString(); }
+/** Builds A4 pages into `root`, splitting tables across pages by measuring real heights. */
+function featRpBuild(root, c) {
+  root.innerHTML = '';
+  var logo = typeof reportCompanyLogo === 'function' ? safeImageUrl(reportCompanyLogo()) : '';
+  var footer = '<div class="rp-foot"><div class="rp-foot-l">' + (logo ? '<img src="' + logo + '" crossorigin="anonymous" alt="" onerror="this.remove()">' : '') +
+    '<div><div class="rp-brand">ACE LIVE TRACKING</div><div class="rp-sub">' + featEsc(featRpTitle(c)) + '</div></div></div>' +
+    '<div class="rp-foot-r">ชีตข้อมูล: <b>' + featEsc(c.month) + '</b><br>วันที่พิมพ์: <b>' + featRpDate(c.printed) + '</b><br>ผู้ออกรายงาน: <b>' + featEsc(c.by) + '</b></div></div>';
+  var page, body;
+  var newPage = function () {
+    page = document.createElement('div');
+    page.className = 'official-sheet rp-page';
+    page.innerHTML = '<div class="rp-body"></div>' + footer + '<div class="rp-no"></div>';
+    root.appendChild(page);
+    body = page.querySelector('.rp-body');
+  };
+  var fits = function () { return body.scrollHeight <= body.clientHeight + 1; };
+  var block = function (html) {
+    var el = document.createElement('div');
+    el.innerHTML = html;
+    var node = el.firstChild;
+    body.appendChild(node);
+    if (!fits() && body.children.length > 1) { body.removeChild(node); newPage(); body.appendChild(node); }
+    return node;
+  };
+  var table = function (title, head, rows) {
+    var start = function (cont) {
+      if (title) block('<h3 class="rp-h">' + featEsc(title) + (cont ? ' (ต่อ)' : '') + '</h3>');
+      return block('<table class="rp-t"><thead>' + head + '</thead><tbody></tbody></table>').querySelector('tbody');
+    };
+    var tb = start(false);
+    rows.forEach(function (r) {
+      var tmp = document.createElement('tbody');
+      tmp.innerHTML = r;
+      var tr = tmp.firstChild;
+      tb.appendChild(tr);
+      if (!fits()) { tb.removeChild(tr); newPage(); tb = start(true); tb.appendChild(tr); }
+    });
+  };
+  newPage();
+  var cards;
+  var dm = function (n, cls) { return '<span class="' + (cls || '') + '">' + featRpN(n) + FEAT_DM + '</span>'; };
+  var sorted = c.vjs.slice().sort(function (a, b) { return b.total - a.total; });
+  if (c.period === 'daily') {
+    var todaySorted = c.vjs.slice().sort(function (a, b) { return b.today.diamonds - a.today.diamonds; });
+    var live = c.vjs.filter(function (v) { return v.today.key === 'live'; }).length;
+    var best = todaySorted[0] && todaySorted[0].today.diamonds > 0 ? todaySorted[0].name : '-';
+    cards = [['💎 ยอด DIAMOND วันนี้', featRpN(c.dayTotal) + FEAT_DM, 'g'], ['🎥 VJ ที่ LIVE', live + ' / ' + c.vjs.length + ' คน', 'p'], ['👑 VJ ยอดสูงสุดของวัน', featEsc(best), 'o'], ['📅 ยอดสะสมถึงวันที่ ' + c.day, featRpN(c.vjs.reduce(function (n, v) { return n + v.upto; }, 0)) + FEAT_DM, 'b']];
+  } else {
+    var avg = c.days.length ? c.total / c.days.length : 0;
+    cards = [['💎 ยอด DIAMOND รวมของทีม', featRpN(c.total) + FEAT_DM, 'g'], ['🏆 อันดับทีม', c.rank ? '#' + c.rank + ' จาก ' + c.teamCount + ' ทีม' : '-', 'p'], ['👑 VJ MVP ประจำเดือน', featEsc(sorted[0] && sorted[0].total > 0 ? sorted[0].name : '-'), 'o'], ['📅 ยอดเฉลี่ย / วัน', featRpN(avg) + FEAT_DM, 'b']];
+  }
+  block('<div class="rp-head"><div><div class="rp-kicker">ACE LIVE TRACKING · Official Team Report</div><div class="rp-title">' + featEsc(c.period === 'daily' ? 'รายงานรายวัน ทีม ' + c.team : 'รายงานประจำเดือน ทีม ' + c.team) + '</div>' +
+    '<div class="rp-sub2">' + featEsc(c.period === 'daily' ? 'วันที่ ' + c.day + ' · ' + c.month : c.month) + '</div></div>' + (logo ? '<img src="' + logo + '" crossorigin="anonymous" alt="" onerror="this.remove()">' : '') + '</div>');
+  block('<div class="rp-cards">' + cards.map(function (k) { return '<div class="rp-card ' + k[2] + '"><div class="k">' + k[0] + '</div><div class="v">' + k[1] + '</div></div>'; }).join('') + '</div>');
+  if (c.period === 'daily') {
+    var top = c.vjs.filter(function (v) { return v.today.diamonds > 0; }).sort(function (a, b) { return b.today.diamonds - a.today.diamonds; }).slice(0, 6);
+    if (top.length) block('<div><h3 class="rp-h">1. อันดับ VJ ประจำวัน (TOP VJ OF THE DAY)</h3><div class="rp-top">' + top.map(function (v, i) {
+      return '<div class="rp-top-i"><span class="rp-badge">#' + (i + 1) + '</span><div class="rp-top-n"><b>' + featEsc(v.name) + '</b><small>TikTok: ' + featEsc(v.tiktok || '-') + '</small></div>' + dm(v.today.diamonds, 'rp-amt') + '</div>';
+    }).join('') + '</div></div>');
+    var rows = c.vjs.slice().sort(function (a, b) { return b.today.diamonds - a.today.diamonds || b.upto - a.upto; }).map(function (v, i) {
+      var pct = v.target ? Math.round((v.upto / v.target) * 100) : 0;
+      return '<tr><td class="rp-rank">#' + (i + 1) + '</td><td><b>' + featEsc(v.name) + '</b></td><td class="rp-tt">' + featEsc(v.tiktok || '-') + '</td><td class="c"><span class="rp-st ' + v.today.key + '">' + featEsc(v.today.label) + '</span></td><td class="r">' + dm(v.today.diamonds, 'rp-green') + '</td><td class="r">' + dm(v.upto) + '</td><td class="r">' + featRpN(v.target) + FEAT_DM + '</td><td class="c rp-pct">' + pct + '%</td></tr>';
+    });
+    table((top.length ? '2' : '1') + '. รายละเอียด VJ ประจำวันที่ ' + c.day + ' (DAILY VJ DETAIL)', '<tr><th>#</th><th>ชื่อ VJ</th><th>TikTok ID</th><th class="c">สถานะ</th><th class="r">ยอดวันนี้</th><th class="r">สะสมเดือน</th><th class="r">เป้า KPI</th><th class="c">% สำเร็จ</th></tr>', rows);
+  } else {
+    var top10 = sorted.filter(function (v) { return v.total > 0; }).slice(0, 10);
+    if (top10.length) block('<div><h3 class="rp-h">1. อันดับ TOP VJ ของทีม (TEAM VJ LEADERBOARD)</h3><div class="rp-top">' + top10.map(function (v, i) {
+      return '<div class="rp-top-i"><span class="rp-badge">#' + (i + 1) + '</span><div class="rp-top-n"><b>' + featEsc(v.name) + '</b><small>TikTok: ' + featEsc(v.tiktok || '-') + ' · LIVE ' + v.days + ' วัน</small></div>' + dm(v.total, 'rp-amt') + '</div>';
+    }).join('') + '</div></div>');
+    table('2. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)', '<tr><th>#</th><th>ชื่อ VJ</th><th>TikTok ID</th><th class="c">วัน LIVE</th><th class="r">เป้า KPI</th><th class="r">ยอด Diamond</th><th class="c">% สำเร็จ</th></tr>',
+      sorted.map(function (v, i) {
+        return '<tr><td class="rp-rank">#' + (i + 1) + '</td><td><b>' + featEsc(v.name) + '</b>' + (v.resigned ? ' <small class="rp-muted">(ลาออก)</small>' : '') + '</td><td class="rp-tt">' + featEsc(v.tiktok || '-') + '</td><td class="c">' + v.days + ' วัน</td><td class="r">' + featRpN(v.target) + FEAT_DM + '</td><td class="r">' + dm(v.total, 'rp-green') + '</td><td class="c rp-pct">' + Math.round(v.kpi) + '%</td></tr>';
+      }));
+    var maxDay = Math.max.apply(null, [1].concat(c.days.map(function (d) { return d.total; })));
+    table('3. ยอดรายวันของทีม (DAILY TEAM TOTALS)', '<tr><th>วันที่</th><th class="c">VJ ที่ LIVE</th><th class="r">ยอด Diamond</th><th>สัดส่วน</th></tr>',
+      c.days.map(function (d) {
+        return '<tr><td><b>' + d.day + '</b></td><td class="c">' + d.live + ' คน</td><td class="r">' + dm(d.total, 'rp-green') + '</td><td><div class="rp-bar"><i style="width:' + Math.round((d.total / maxDay) * 100) + '%"></i></div></td></tr>';
+      }).concat(['<tr class="rp-sum"><td>รวม</td><td class="c">' + c.days.length + ' วัน</td><td class="r">' + dm(c.total, 'rp-green') + '</td><td>' + (c.target ? 'เป้าทีม ' + featRpN(c.target) + FEAT_DM + ' · ' + Math.round((c.total / c.target) * 100) + '%' : '') + '</td></tr>']));
+  }
+  var sig = function (t, cls) { return '<div class="rp-sig ' + (cls || '') + '"><b>' + t + '</b><div class="rp-sig-line"></div><div>(...................................................)</div><small>วันที่ ......./......./.......</small></div>'; };
+  block('<div class="rp-sigs">' + sig('ผู้รายงานข้อมูล (Prepared By)') + sig('ผู้ตรวจสอบ (Verified By)') + sig('ผู้รับทราบ (Acknowledged By)', 'ack') + sig('ผู้อนุมัติ (Approved By)') + '</div>');
+  var pages = root.querySelectorAll('.rp-page');
+  Array.prototype.forEach.call(pages, function (p, i) { p.querySelector('.rp-no').textContent = 'หน้า ' + (i + 1) + ' / ' + pages.length; });
+  return pages.length;
+}
+function featRpRender() {
+  var c = featRpContext();
+  var box = document.getElementById('featRpPreview');
+  if (!c) { box.innerHTML = '<div class="feat-empty">ไม่พบทีมในเดือนนี้</div>'; return; }
+  if (!c.vjs.length) { box.innerHTML = '<div class="feat-empty">ทีมนี้ไม่มี VJ ในเดือนที่เลือก</div>'; return; }
+  box.innerHTML = '<div class="rp-scale"><div class="rp-root"></div></div>';
+  var root = box.querySelector('.rp-root');
+  var n = featRpBuild(root, c);
+  var scale = Math.min(1, (box.clientWidth - 8) / FEAT_RP_W);
+  root.style.transform = 'scale(' + scale + ')';
+  box.querySelector('.rp-scale').style.height = Math.ceil(n * (FEAT_RP_H + 16) * scale) + 'px';
+  document.getElementById('featRpInfo').textContent = n + ' หน้า A4 · ' + c.vjs.length + ' VJ';
+}
+async function featRpPdf() {
+  var c = featRpContext();
+  if (!c || !c.vjs.length) return showToast('ยังไม่มีข้อมูลรายงาน', 'warning');
+  var btn = document.getElementById('featRpPdfBtn');
+  btn.disabled = true;
+  var holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + FEAT_RP_W + 'px';
+  document.body.appendChild(holder);
+  try {
+    showToast('กำลังสร้าง PDF...', 'info');
+    await ensureExportAsset('html2pdf');
+    var n = featRpBuild(holder, c);
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    var pdf = await renderOfficialPDFPages_(window, holder, n, function () {}, function () { return true; });
+    pdf.save(featRpFileName(c, 'pdf'));
+    showToast('ดาวน์โหลด PDF แล้ว (' + n + ' หน้า)', 'success');
+  } catch (e) {
+    showToast('สร้าง PDF ไม่สำเร็จ: ' + (e && e.message || e), 'error');
+  } finally {
+    holder.remove();
+    btn.disabled = false;
+  }
+}
+async function featRpExcel() {
+  var c = featRpContext();
+  if (!c || !c.vjs.length) return showToast('ยังไม่มีข้อมูลรายงาน', 'warning');
+  var btn = document.getElementById('featRpXlsBtn');
+  btn.disabled = true;
+  try {
+    await ensureExportAsset('XLSX');
+    var X = window.XLSX, wb = X.utils.book_new();
+    var head = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '0F172A' } }, alignment: { horizontal: 'center', vertical: 'center' } };
+    var title = { font: { bold: true, sz: 14, color: { rgb: '4C1D95' } } };
+    var sub = { font: { color: { rgb: '64748B' } } };
+    var num = { numFmt: '#,##0' };
+    var pctStyle = { numFmt: '0%', font: { bold: true, color: { rgb: 'D97706' } } };
+    var sheet = function (name, intro, header, rows, widths, numCols, pctCols) {
+      var aoa = intro.concat([[]], [header], rows);
+      var ws = X.utils.aoa_to_sheet(aoa);
+      var hr = intro.length + 1;
+      header.forEach(function (_, ci) { var a = X.utils.encode_cell({ r: hr, c: ci }); if (ws[a]) ws[a].s = head; });
+      if (ws.A1) ws.A1.s = title;
+      for (var r = 1; r < intro.length; r++) { var a2 = X.utils.encode_cell({ r: r, c: 0 }); if (ws[a2]) ws[a2].s = sub; }
+      rows.forEach(function (row, ri) {
+        (numCols || []).forEach(function (ci) { var a3 = X.utils.encode_cell({ r: hr + 1 + ri, c: ci }); if (ws[a3] && typeof ws[a3].v === 'number') ws[a3].s = num; });
+        (pctCols || []).forEach(function (ci) { var a4 = X.utils.encode_cell({ r: hr + 1 + ri, c: ci }); if (ws[a4] && typeof ws[a4].v === 'number') ws[a4].s = pctStyle; });
+      });
+      ws['!cols'] = widths.map(function (w) { return { wch: w }; });
+      ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: header.length - 1 } }];
+      ws['!freeze'] = { xSplit: 0, ySplit: hr + 1 };
+      X.utils.book_append_sheet(wb, ws, name);
+    };
+    var intro = [[featRpTitle(c)], ['ชีตข้อมูล: ' + c.month + ' · วันที่พิมพ์: ' + featRpDate(c.printed) + ' · ผู้ออกรายงาน: ' + c.by]];
+    if (c.period === 'daily') {
+      var live = c.vjs.filter(function (v) { return v.today.key === 'live'; }).length;
+      sheet('สรุป', intro, ['หัวข้อ', 'ค่า'], [['ยอด Diamond วันนี้', c.dayTotal], ['VJ ที่ LIVE', live + ' / ' + c.vjs.length], ['ยอดสะสมถึงวันที่ ' + c.day, c.vjs.reduce(function (n, v) { return n + v.upto; }, 0)]], [30, 22], [1]);
+      sheet('ราย VJ', intro, ['#', 'ชื่อ VJ', 'TikTok ID', 'สถานะ', 'ยอดวันนี้', 'สะสมเดือน', 'เป้า KPI', '% สำเร็จ'],
+        c.vjs.slice().sort(function (a, b) { return b.today.diamonds - a.today.diamonds || b.upto - a.upto; }).map(function (v, i) { return [i + 1, v.name, v.tiktok, v.today.label, v.today.diamonds, v.upto, v.target, v.target ? Math.round((v.upto / v.target) * 100) / 100 : 0]; }),
+        [5, 18, 20, 12, 14, 14, 14, 10], [4, 5, 6], [7]);
+    } else {
+      var sorted = c.vjs.slice().sort(function (a, b) { return b.total - a.total; });
+      sheet('สรุป', intro, ['หัวข้อ', 'ค่า'], [['ยอด Diamond รวมของทีม', c.total], ['อันดับทีม', c.rank ? '#' + c.rank + ' จาก ' + c.teamCount : '-'], ['VJ MVP', sorted[0] ? sorted[0].name : '-'], ['ยอดเฉลี่ย / วัน', c.days.length ? Math.round(c.total / c.days.length) : 0], ['เป้าทีม', c.target]], [30, 22], [1]);
+      sheet('ราย VJ', intro, ['#', 'ชื่อ VJ', 'TikTok ID', 'วัน LIVE', 'เป้า KPI', 'ยอด Diamond', '% สำเร็จ'],
+        sorted.map(function (v, i) { return [i + 1, v.name, v.tiktok, v.days, v.target, v.total, Math.round(v.kpi) / 100]; }), [5, 18, 20, 10, 14, 14, 10], [4, 5], [6]);
+      var maxD = 31, hdr = ['ชื่อ VJ'];
+      for (var d = 1; d <= maxD; d++) hdr.push(String(d));
+      hdr.push('รวม');
+      sheet('รายวัน', intro, hdr, sorted.map(function (v) {
+        var row = [v.name];
+        for (var d2 = 1; d2 <= maxD; d2++) {
+          var e = v.daily.filter(function (x) { return Number(x.day) === d2; })[0];
+          var st = featRpStatus(e);
+          row.push(st.key === 'live' ? st.diamonds : st.key === 'none' ? '' : st.label);
+        }
+        row.push(v.total);
+        return row;
+      }).concat([['รวมทีม'].concat((function () { var a = []; for (var d3 = 1; d3 <= maxD; d3++) { var t = c.days.filter(function (x) { return x.day === d3; })[0]; a.push(t ? t.total : ''); } return a; })(), [c.total])]),
+        [18].concat(new Array(maxD).fill(8), [12]), (function () { var a = []; for (var i2 = 1; i2 <= maxD + 1; i2++) a.push(i2); return a; })());
+    }
+    X.writeFile(wb, featRpFileName(c, 'xlsx'));
+    showToast('ดาวน์โหลด Excel แล้ว', 'success');
+  } catch (e) {
+    showToast('สร้าง Excel ไม่สำเร็จ: ' + (e && e.message || e), 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 /* ---------- CSV export of any feature table ---------- */
 function featCsvCell(text) {
   var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
