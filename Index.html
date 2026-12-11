@@ -3392,7 +3392,8 @@
     .rp-body{position:absolute;left:28px;right:28px;top:26px;height:963px;overflow:hidden;display:flex;flex-direction:column;gap:12px}
     .rp-foot{position:absolute;left:28px;right:28px;bottom:22px;height:62px;border-radius:10px;background:#faf7ff;border-bottom:3px solid #7545bd;display:flex;align-items:center;justify-content:space-between;padding:0 14px}
     .rp-foot-l{display:flex;align-items:center;gap:10px}
-    .rp-foot-l img,.rp-head img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:#0f172a}
+    .rp-foot-l img{width:46px;height:46px;border-radius:9px;object-fit:cover;background:#000}
+    .rp-head img{width:78px;height:78px;border-radius:12px;object-fit:cover;background:#000;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
     .rp-brand{font-weight:800;font-size:15px;color:#4c1d95;letter-spacing:.02em}
     .rp-sub{font-size:9px;color:#6b5a7e;max-width:430px}
     .rp-foot-r{text-align:right;font-size:8.5px;color:#64748b;line-height:1.5;border-left:1px solid #e2d8f1;padding-left:12px}
@@ -9763,7 +9764,7 @@ function featRpBuild(root, c) {
   root.innerHTML = '';
   var logo = typeof reportCompanyLogo === 'function' ? safeImageUrl(reportCompanyLogo()) : '';
   var footer = '<div class="rp-foot"><div class="rp-foot-l">' + (logo ? '<img src="' + logo + '" crossorigin="anonymous" alt="" onerror="this.remove()">' : '') +
-    '<div><div class="rp-brand">ACE LIVE TRACKING</div><div class="rp-sub">' + featEsc(featRpTitle(c)) + '</div></div></div>' +
+    '<div><div class="rp-brand">ACE LIVE TRACKING</div><div class="rp-sub">ACE Content Entertainment · ' + featEsc(featRpTitle(c)) + '</div></div></div>' +
     '<div class="rp-foot-r">ชีตข้อมูล: <b>' + featEsc(c.month) + '</b><br>วันที่พิมพ์: <b>' + featRpDate(c.printed) + '</b><br>ผู้ออกรายงาน: <b>' + featEsc(c.by) + '</b></div></div>';
   var page, body;
   var newPage = function () {
@@ -9809,7 +9810,7 @@ function featRpBuild(root, c) {
     var avg = c.days.length ? c.total / c.days.length : 0;
     cards = [['💎 ยอด DIAMOND รวมของทีม', featRpN(c.total) + FEAT_DM, 'g'], ['🏆 อันดับทีม', c.rank ? '#' + c.rank + ' จาก ' + c.teamCount + ' ทีม' : '-', 'p'], ['👑 VJ MVP ประจำเดือน', featEsc(sorted[0] && sorted[0].total > 0 ? sorted[0].name : '-'), 'o'], ['📅 ยอดเฉลี่ย / วัน', featRpN(avg) + FEAT_DM, 'b']];
   }
-  block('<div class="rp-head"><div><div class="rp-kicker">ACE LIVE TRACKING · Official Team Report</div><div class="rp-title">' + featEsc(c.period === 'daily' ? 'รายงานรายวัน ทีม ' + c.team : 'รายงานประจำเดือน ทีม ' + c.team) + '</div>' +
+  block('<div class="rp-head"><div><div class="rp-kicker">ACE Content Entertainment · ACE LIVE Tracking · Official Team Report</div><div class="rp-title">' + featEsc(c.period === 'daily' ? 'รายงานรายวัน ทีม ' + c.team : 'รายงานประจำเดือน ทีม ' + c.team) + '</div>' +
     '<div class="rp-sub2">' + featEsc(c.period === 'daily' ? 'วันที่ ' + c.day + ' · ' + c.month : c.month) + '</div></div>' + (logo ? '<img src="' + logo + '" crossorigin="anonymous" alt="" onerror="this.remove()">' : '') + '</div>');
   block('<div class="rp-cards">' + cards.map(function (k) { return '<div class="rp-card ' + k[2] + '"><div class="k">' + k[0] + '</div><div class="v">' + k[1] + '</div></div>'; }).join('') + '</div>');
   if (c.period === 'daily') {
@@ -9879,20 +9880,17 @@ async function featRpPdf() {
     btn.disabled = false;
   }
 }
-async function featRpExcel() {
-  var c = featRpContext();
-  if (!c || !c.vjs.length) return showToast('ยังไม่มีข้อมูลรายงาน', 'warning');
-  var btn = document.getElementById('featRpXlsBtn');
-  btn.disabled = true;
-  try {
-    await ensureExportAsset('XLSX');
-    var X = window.XLSX, wb = X.utils.book_new();
+/* Fallback Excel (no logo) with xlsx-js-style. */
+async function featRpExcelPlain(specs, fileName) {
+  await ensureExportAsset('XLSX');
+  var X = window.XLSX, wb = X.utils.book_new();
     var head = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '0F172A' } }, alignment: { horizontal: 'center', vertical: 'center' } };
     var title = { font: { bold: true, sz: 14, color: { rgb: '4C1D95' } } };
     var sub = { font: { color: { rgb: '64748B' } } };
     var num = { numFmt: '#,##0' };
     var pctStyle = { numFmt: '0%', font: { bold: true, color: { rgb: 'D97706' } } };
-    var sheet = function (name, intro, header, rows, widths, numCols, pctCols) {
+  specs.forEach(function (sp) {
+    var name = sp.name, intro = sp.intro, header = sp.header, rows = sp.rows, widths = sp.widths, numCols = sp.numCols, pctCols = sp.pctCols;
       var aoa = intro.concat([[]], [header], rows);
       var ws = X.utils.aoa_to_sheet(aoa);
       var hr = intro.length + 1;
@@ -9907,6 +9905,106 @@ async function featRpExcel() {
       ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: header.length - 1 } }];
       ws['!freeze'] = { xSplit: 0, ySplit: hr + 1 };
       X.utils.book_append_sheet(wb, ws, name);
+  });
+  X.writeFile(wb, fileName);
+}
+var FEAT_EXCELJS_URL = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+function featLoadScript(url, test) {
+  if (test()) return Promise.resolve();
+  if (!featState.scripts) featState.scripts = {};
+  if (!featState.scripts[url]) {
+    featState.scripts[url] = new Promise(function (resolve, reject) {
+      var el = document.createElement('script');
+      el.src = url; el.async = true; el.crossOrigin = 'anonymous';
+      el.onload = function () { test() ? resolve() : reject(new Error('โหลดไลบรารีไม่สำเร็จ')); };
+      el.onerror = function () { featState.scripts[url] = null; reject(new Error('โหลดไลบรารีไม่สำเร็จ')); };
+      document.head.appendChild(el);
+    });
+  }
+  return featState.scripts[url];
+}
+function featRpLogoBytes() {
+  if (featState.logoBytes) return Promise.resolve(featState.logoBytes);
+  var url = typeof reportCompanyLogo === 'function' ? safeImageUrl(reportCompanyLogo()) : '';
+  if (!url) return Promise.reject(new Error('no logo'));
+  return fetch(url, { mode: 'cors' }).then(function (r) { if (!r.ok) throw new Error('logo ' + r.status); return r.arrayBuffer(); })
+    .then(function (buf) { featState.logoBytes = buf; return buf; });
+}
+/* Excel with the company logo (ExcelJS). Returns false if the library or the logo can't load. */
+async function featRpExcelJs(specs, fileName) {
+  var logo;
+  try {
+    var got = await Promise.all([featLoadScript(FEAT_EXCELJS_URL, function () { return !!window.ExcelJS; }), featRpLogoBytes()]);
+    logo = got[1];
+  } catch (e) { return false; }
+  var wb = new window.ExcelJS.Workbook();
+  wb.creator = 'ACE LIVE Tracking';
+  var imgId = wb.addImage({ buffer: logo, extension: 'png' });
+  var dark = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  var band = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F0FF' } };
+  var thin = { style: 'thin', color: { argb: 'FFE2D8F1' } };
+  specs.forEach(function (sp) {
+    var ws = wb.addWorksheet(sp.name);
+    var cols = Math.max(sp.header.length, 6);
+    ws.columns = sp.widths.map(function (w) { return { width: w }; });
+    // Banner: logo on the left, title block next to it.
+    var px = 0, tc = 0;
+    while (tc < cols - 1 && px < 92) { px += ((sp.widths[tc] || 10) * 7 + 5); tc++; }
+    for (var r = 1; r <= 4; r++) {
+      ws.getRow(r).height = 21;
+      for (var cc = 1; cc <= cols; cc++) ws.getCell(r, cc).fill = band;
+    }
+    ws.addImage(imgId, { tl: { col: 0.15, row: 0.15 }, ext: { width: 104, height: 104 }, editAs: 'oneCell' });
+    var tcol = tc + 1;
+    ws.getCell(1, tcol).value = 'ACE CONTENT ENTERTAINMENT';
+    ws.getCell(1, tcol).font = { bold: true, size: 9, color: { argb: 'FF7545BD' } };
+    ws.getCell(2, tcol).value = sp.intro[0][0];
+    ws.getCell(2, tcol).font = { bold: true, size: 15, color: { argb: 'FF4C1D95' } };
+    for (var i = 1; i < sp.intro.length; i++) {
+      ws.getCell(2 + i, tcol).value = sp.intro[i][0];
+      ws.getCell(2 + i, tcol).font = { size: 9, color: { argb: 'FF64748B' } };
+    }
+    var hr = 6;
+    ws.getRow(5).height = 8;
+    var h = ws.getRow(hr);
+    sp.header.forEach(function (t, ci) {
+      var cell = h.getCell(ci + 1);
+      cell.value = t; cell.fill = dark;
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+    h.height = 20;
+    sp.rows.forEach(function (row, ri) {
+      var xr = ws.getRow(hr + 1 + ri);
+      row.forEach(function (v, ci) {
+        var cell = xr.getCell(ci + 1);
+        cell.value = v === undefined ? null : v;
+        cell.border = { bottom: thin };
+        if (typeof v === 'number' && sp.numCols.indexOf(ci) >= 0) cell.numFmt = '#,##0';
+        if (typeof v === 'number' && sp.pctCols.indexOf(ci) >= 0) { cell.numFmt = '0%'; cell.font = { bold: true, color: { argb: 'FFD97706' } }; }
+      });
+      if (ri % 2) row.forEach(function (_, ci) { xr.getCell(ci + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF7FF' } }; });
+    });
+    ws.views = [{ state: 'frozen', ySplit: hr }];
+    ws.pageSetup = { paperSize: 9, orientation: sp.header.length > 10 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  });
+  var buf = await wb.xlsx.writeBuffer();
+  var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = fileName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  return true;
+}
+async function featRpExcel() {
+  var c = featRpContext();
+  if (!c || !c.vjs.length) return showToast('ยังไม่มีข้อมูลรายงาน', 'warning');
+  var btn = document.getElementById('featRpXlsBtn');
+  btn.disabled = true;
+  try {
+    var specs = [];
+    var sheet = function (name, intro, header, rows, widths, numCols, pctCols) {
+      specs.push({ name: name, intro: intro, header: header, rows: rows, widths: widths, numCols: numCols || [], pctCols: pctCols || [] });
     };
     var intro = [[featRpTitle(c)], ['ชีตข้อมูล: ' + c.month + ' · วันที่พิมพ์: ' + featRpDate(c.printed) + ' · ผู้ออกรายงาน: ' + c.by]];
     if (c.period === 'daily') {
@@ -9935,7 +10033,9 @@ async function featRpExcel() {
       }).concat([['รวมทีม'].concat((function () { var a = []; for (var d3 = 1; d3 <= maxD; d3++) { var t = c.days.filter(function (x) { return x.day === d3; })[0]; a.push(t ? t.total : ''); } return a; })(), [c.total])]),
         [18].concat(new Array(maxD).fill(8), [12]), (function () { var a = []; for (var i2 = 1; i2 <= maxD + 1; i2++) a.push(i2); return a; })());
     }
-    X.writeFile(wb, featRpFileName(c, 'xlsx'));
+    var withLogo = false;
+    try { withLogo = await featRpExcelJs(specs, featRpFileName(c, 'xlsx')); } catch (e1) { withLogo = false; }
+    if (!withLogo) await featRpExcelPlain(specs, featRpFileName(c, 'xlsx'));
     showToast('ดาวน์โหลด Excel แล้ว', 'success');
   } catch (e) {
     showToast('สร้าง Excel ไม่สำเร็จ: ' + (e && e.message || e), 'error');
