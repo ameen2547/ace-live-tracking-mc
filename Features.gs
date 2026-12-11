@@ -1715,8 +1715,11 @@ function featuresDecorateOutput_(output) {
   return output;
 }
 
+/* ACE logo: tab icon and installed-app icon unless App_Config app_icon_url sets another. */
+var FEAT_DEFAULT_ICON_ = 'https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
+
 function featAppIconUrl_() {
-  var cached = CacheService.getScriptCache().get('feat_icon_url');
+  var cached = CacheService.getScriptCache().get('feat_icon_url2');
   if (cached !== null) return cached;
   var url = '';
   try {
@@ -1730,8 +1733,8 @@ function featAppIconUrl_() {
         });
     }
   } catch (e) {}
-  if (!/^https:\/\/[^\s"'<>]+\.(png|ico)(\?[^\s"'<>]*)?$/i.test(url)) url = '';
-  CacheService.getScriptCache().put('feat_icon_url', url, 3600);
+  if (!/^https:\/\/[^\s"'<>]+\.(png|ico)(\?[^\s"'<>]*)?$/i.test(url)) url = FEAT_DEFAULT_ICON_;
+  CacheService.getScriptCache().put('feat_icon_url2', url, 3600);
   return url;
 }
 
