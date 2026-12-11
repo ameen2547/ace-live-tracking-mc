@@ -3398,6 +3398,11 @@
     }
     .rp-head-r{display:flex;align-items:center;gap:14px}
     .rp-meta{text-align:right;font-size:8.5px;line-height:1.6;opacity:.92;border-right:1px solid rgba(255,255,255,.35);padding-right:12px}
+    .feat-copylink{display:flex;margin:0 0 10px auto;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid rgba(124,58,237,.35);background:#fff;color:#6d28d9;font-size:.75rem;font-weight:600;cursor:pointer}
+    .feat-copylink:hover{background:#f5f0ff}
+    .feat-linkbox{position:fixed;inset:auto 12px 90px 12px;z-index:9999;display:flex;justify-content:center}
+    .feat-linkbox-in{background:#fff;border:1px solid #ddd0f3;border-radius:14px;box-shadow:0 10px 30px -10px rgba(59,7,100,.4);padding:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:560px;width:100%}
+    .feat-linkbox-in input{flex:1 1 220px;min-width:0;border:1px solid #ddd0f3;border-radius:8px;padding:6px 8px;font-size:.78rem}
     /* Team report pages (A4 210x295mm), Official Management Report look */
     .rp-preview{overflow:hidden;background:#e9e3f3;border-radius:16px;padding:12px 4px}
     .rp-scale{position:relative}
@@ -10126,6 +10131,72 @@ function featClearCaches() {
     featLoadHealth();
   }, null, document.getElementById('featHealthClear'));
 }
+
+/* ---------- copy page link (deep link ?page=...) ---------- */
+var FEAT_LINK_PAGES = { form: 'บันทึกยอด', summary: 'Dashboard', reports: 'รายงานยอด', downloads: 'ดาวน์โหลด', kpi: 'KPI', revenue: 'รายได้', mcSchedule: 'ตาราง MC', op: 'OP', bonus: 'โบนัส', logs: 'Log', teamManagement: 'จัดการทีม' };
+featState.curPage = '';
+(function () {
+  var sw = switchNavPage;
+  switchNavPage = function (page) { featState.curPage = page; return sw.apply(this, arguments); };
+  var ar = applyRoleAccess;
+  applyRoleAccess = function () {
+    var out = ar.apply(this, arguments);
+    if (!featState.deepChecked && loggedUserInfo && loggedUserInfo.sessionToken) {
+      featState.deepChecked = true;
+      try {
+        google.script.url.getLocation(function (loc) {
+          var p = loc && loc.parameter && loc.parameter.page;
+          if (!p || !/^[A-Za-z]{2,30}$/.test(p)) return;
+          // The app opens its default page after login; open the linked page after that, and once more if it got replaced.
+          var go = function () { if (featState.curPage !== p) { try { switchNavPage(p); } catch (e) {} } };
+          setTimeout(go, 1500); setTimeout(go, 4000);
+        });
+      } catch (e) {}
+    }
+    return out;
+  };
+})();
+function featCopyText(text) {
+  var done = function () { showToast('คัดลอกลิงก์แล้ว: ' + text, 'success'); };
+  var fallback = function () {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    if (ok) return done();
+    featShowLinkBox(text);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+}
+function featShowLinkBox(text) {
+  var old = document.getElementById('featLinkBox'); if (old) old.remove();
+  var box = document.createElement('div');
+  box.id = 'featLinkBox'; box.className = 'feat-linkbox';
+  box.innerHTML = '<div class="feat-linkbox-in"><b>คัดลอกลิงก์นี้</b><input readonly value="' + featEsc(text) + '"><button type="button" class="feat-btn small" onclick="this.closest(\'.feat-linkbox\').remove()">ปิด</button></div>';
+  document.body.appendChild(box);
+  var inp = box.querySelector('input'); inp.focus(); inp.select();
+}
+function featCopyPageLink() {
+  var page = featState.curPage || 'summary';
+  var go = function (base) {
+    if (!base) return showToast('ยังหาลิงก์ของแอปไม่ได้ (ต้องเปิดผ่านลิงก์ Deploy)', 'error');
+    featCopyText(base.split('?')[0] + '?page=' + encodeURIComponent(page));
+  };
+  if (featState.appUrl) return go(featState.appUrl);
+  featCall('getAppLinkBase', [], function (r) { featState.appUrl = r.url; go(r.url); });
+}
+(function () {
+  var b = document.createElement('button');
+  b.type = 'button'; b.id = 'featCopyLinkBtn'; b.className = 'feat-copylink';
+  b.title = 'คัดลอกลิงก์หน้านี้'; b.setAttribute('aria-label', 'คัดลอกลิงก์หน้านี้');
+  b.innerHTML = '<i class="fa-solid fa-link"></i><span>คัดลอกลิงก์หน้า</span>';
+  b.onclick = featCopyPageLink;
+  var main = document.getElementById('mainAppContent');
+  if (main) main.insertBefore(b, main.firstChild);
+})();
 /* ===== /feature pack ===== */
 
     </script>

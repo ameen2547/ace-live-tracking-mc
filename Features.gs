@@ -2483,3 +2483,15 @@ function accountSignOut(username, id, sessionToken) {
     });
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* 12. Copy page link: the web app's own URL (deep links add ?page=)  */
+/* ------------------------------------------------------------------ */
+function getAppLinkBase(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SESSION');
+    var url = '';
+    try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+    return { success: true, url: url };
+  });
+}
