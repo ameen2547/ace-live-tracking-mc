@@ -83,3 +83,27 @@ clasp push
 
 ## 📄 License & Attribution
 Developed for MC & VJ Management | ACE LIVE Tracking System
+
+---
+
+## 🆕 Feature pack v8.12 (`Features.gs`)
+
+ไฟล์ `Features.gs` ต้องอัปโหลดคู่กับ `Code.gs` (Apps Script editor: กด `+` > Script ตั้งชื่อ `Features`)
+
+| ฟีเจอร์ | ฟังก์ชันฝั่งเซิร์ฟเวอร์ | สิทธิ์ |
+|---|---|---|
+| จัดการผู้ใช้ (เพิ่ม/แก้ Role/ปิดบัญชี/รีเซ็ตรหัส/ลบ) | `listManagedUsers`, `saveManagedUser`, `setManagedUserDisabled`, `resetManagedUserPassword`, `deleteManagedUser` | SUPER_ADMIN |
+| เปลี่ยนรหัสผ่านตัวเอง | `changeMyPassword(current, next)` | ทุกคน |
+| สำรองสเปรดชีตทุกคืน (เก็บในโฟลเดอร์ Drive "ACE LIVE Backups") | `runBackupNow`, `listBackups` | SUPER_ADMIN |
+| ประวัติการแก้ยอด (ชีต `Edit_History`) | `getEditHistory(filters)` | MC เห็นทีมตัวเอง |
+| เตือนยอดผิดปกติก่อนบันทึก | `checkDailyAnomalies(payload)` และ `saveDailyData` คืนค่า `anomalies` | MC |
+| เตือนทีมที่ยังไม่ส่งยอดก่อน 08:00, สรุปรายวัน/รายสัปดาห์ (LINE/อีเมล) | `getAutomationSettings`, `saveAutomationSettings`, `runAutomationNow(kind)` | SUPER_ADMIN |
+| คาดการณ์ยอดสิ้นเดือนเทียบ KPI | `getMonthForecast(month)` | ตามสิทธิ์ทีม |
+| Leaderboard + streak | `getLeaderboard('week'|'month')` | VJ เห็นเฉพาะอันดับตัวเอง |
+| ผลงานของฉัน | `getMyPerformance(month)` | ทุกคน |
+
+**ติดตั้งครั้งแรก (เจ้าของสคริปต์ทำครั้งเดียว):** เปิด Apps Script editor เลือกฟังก์ชัน `authorizeFeatures` แล้วกด Run เพื่ออนุญาตสิทธิ์ Drive / Gmail และติดตั้งตัวตั้งเวลา (รันทุกชั่วโมง) จากนั้นเปิด/ปิดแต่ละงานได้จากหน้าตั้งค่า
+
+**การปิดบัญชี** ทำโดยเติม `DISABLED:` หน้า Role ในชีต Admin_Users ผู้ใช้จะเข้าระบบไม่ได้และถูกตัดออกภายใน 1 นาที
+
+**ไอคอนหน้าจอมือถือ:** ใส่ `app_icon_url` (ลิงก์ https ไฟล์ .png) ในชีต App_Config

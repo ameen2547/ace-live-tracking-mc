@@ -169,9 +169,11 @@ var SPREADSHEET_ID = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 function doGet() {
   // Index is a static HTML file with no Apps Script template tags.
   // Serve it directly to avoid template evaluation rewriting the large client script.
-  return HtmlService.createHtmlOutputFromFile('Index')
+  var output = HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('ACE LIVE Tracking - ระบบบันทึกและจัดการยอด Diamond & KPI')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+  // Features.gs: home-screen meta tags and optional app icon (App_Config app_icon_url).
+  return typeof featuresDecorateOutput_ === 'function' ? featuresDecorateOutput_(output) : output;
 }
 
 /**
@@ -1349,6 +1351,11 @@ function requireRole_(sessionToken, minimumRole) {
     user.role = cachedRole.role;
     user.name = cachedRole.name;
   } else {
+    // Features.gs: a password change/reset revokes older sessions of that account.
+    if (typeof featSessionRevoked_ === 'function' && featSessionRevoked_(user)) {
+      CacheService.getScriptCache().remove(key);
+      throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+    }
     var accountSheet = openAppSpreadsheet_().getSheetByName('Admin_Users');
     if (!accountSheet || accountSheet.getLastRow() < 2)
       throw new Error('บัญชีนี้ไม่มีสิทธิ์ใช้งานแล้ว');
@@ -2726,6 +2733,8 @@ function getVJProfilesMap_() {
       if (valB) map[valB.toLowerCase()] = profileObj;
       if (valH) map[valH.toLowerCase()] = profileObj;
     }
+    // Features.gs: photos uploaded on the profile page replace the TikTok avatar everywhere.
+    if (typeof featuresApplyProfileImages_ === 'function') featuresApplyProfileImages_(map);
     if (appRequest_) appRequest_.profiles = map;
     return map;
   } catch (err) {
@@ -2950,6 +2959,11 @@ function getTeamProfileImages(targetSheetName, sessionToken) {
         var logoKey = Object.keys(logos).filter(function (name) {
           return teamTikTokLookupKey_(name) === key;
         })[0];
+        var uploaded = typeof featuresTeamLogo_ === 'function' ? featuresTeamLogo_(team) : '';
+        if (uploaded) {
+          images[key] = uploaded;
+          return;
+        }
         var ids = getTeamTikTokIds_(accounts, team);
         var id = (ids[0] || '').replace(/^@/, '').trim();
         var url = logoKey
@@ -3391,7 +3405,19 @@ function upsertAceBExportMetadata_(ss, payload, sessionUser, sheetName) {
 
 function saveDailyData(payload, sessionToken) {
   return withAppRequest_(sessionToken, function () {
-    return saveDailyDataImpl_(payload, sessionToken);
+    // Features.gs: the same save sent twice within a few seconds (double tap, flaky network
+    // retry) is answered without writing the sheet or notifying chat again.
+    var guard = typeof featSaveGuardBegin_ === 'function' ? featSaveGuardBegin_(payload, sessionToken) : null;
+    if (guard && guard.response) return guard.response;
+    var result;
+    try {
+      result = saveDailyDataImpl_(payload, sessionToken);
+    } finally {
+      if (guard) featSaveGuardEnd_(guard, result);
+    }
+    if (result && result.success && typeof featBumpMonthRev_ === 'function')
+      featBumpMonthRev_(payload && (payload.targetSheetName || payload.sheetName));
+    return result;
   });
 }
 function saveDailyDataImpl_(payload, sessionToken) {
@@ -3520,7 +3546,13 @@ function saveDailyDataImpl_(payload, sessionToken) {
     var mcTargetRow = findMCRowForTeam_(currentData, currentCols, teamName);
     if (mcName && mcName.trim() && mcTargetRow > 0)
       patches.push({ row: mcTargetRow, col: dateColIndex, value: mcName.trim() });
+    // Features.gs: record old -> new values and flag unusual amounts (never blocks the save).
+    var featAudit =
+      typeof featuresPrepareDailyAudit_ === 'function'
+        ? featuresPrepareDailyAudit_(sheet, currentData, currentCols, dateColIndex, patches, teamName, date)
+        : null;
     appPatchCells_(sheet, patches, currentData);
+    if (featAudit) featuresCommitDailyAudit_(ss, featAudit, sessionUser);
 
     upsertAceBExportMetadata_(ss, payload, sessionUser, sheet.getName());
 
@@ -3574,7 +3606,8 @@ function saveDailyDataImpl_(payload, sessionToken) {
       message: 'บันทึกยอดลงชีต "' + sheet.getName() + '" เรียบร้อยแล้ว!',
       chatNotification: chatResult,
       submissionId: Utilities.getUuid(),
-      revenuePending: true
+      revenuePending: true,
+      anomalies: featAudit ? featAudit.anomalies : []
     };
   } catch (err) {
     // Log failures only for signed-in users, under their account name (not text sent by the page).
@@ -3705,8 +3738,13 @@ function getAceBMonthlyExportDataImpl_(targetSheetName, teamName, sessionToken) 
     if (!source || !selectedTeam || selectedTeam.length > 150)
       return { success: false, message: 'กรุณาเลือกเดือนและทีมที่ถูกต้อง' };
 
-    return appCachedRead_(
+    // Features.gs: cache per month revision (bumped only when that month is saved or edited),
+    // so "download all months" re-reads only the month that changed.
+    return (typeof featMonthCachedRead_ === 'function' ? featMonthCachedRead_ : function (ns, month, key, ttl, loader) {
+      return appCachedRead_(ns, key, 15, loader);
+    })(
       'aceb_export',
+      source.getName(),
       JSON.stringify([
         actor.username,
         actor.role,
@@ -3714,7 +3752,7 @@ function getAceBMonthlyExportDataImpl_(targetSheetName, teamName, sessionToken) 
         source.getName(),
         selectedTeam.toLowerCase()
       ]),
-      15,
+      3600,
       function () {
         var lastRow = source.getLastRow();
         var lastCol = source.getLastColumn();
@@ -7563,6 +7601,12 @@ function bonusGetPersonImages(targetSheetName, offset, sessionToken) {
     for (var i = start; i < end; i++) {
       var person = people[i],
         url = String(person.profilePic || '');
+      if (typeof featResolveImageRef_ === 'function') url = featResolveImageRef_(url);
+      if (/^data:image\/(png|jpeg|webp);base64,/.test(url)) {
+        // Photo uploaded on the profile page (Features.gs): already an inline image.
+        images[String(person.vjName || '').normalize('NFKC').trim().toLowerCase()] = url;
+        continue;
+      }
       if (!/^https:\/\//i.test(url)) continue;
       var key =
         'bonus_img_' +
@@ -9378,6 +9422,7 @@ function getRevenueDetails(month, kind, key, sessionToken) {
 }
 function invalidateRevenueFromEdit_(event) {
   invalidateRevenueCache_();
+  if (typeof featuresOnSheetEdit_ === 'function') featuresOnSheetEdit_(event);
 }
 
 /** Run once from the Apps Script editor as project owner after updating the files.
