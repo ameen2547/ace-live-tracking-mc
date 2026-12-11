@@ -1,0 +1,27 @@
+{
+  "name": "ace-live-tracking",
+  "productName": "ACE LIVE Tracking",
+  "version": "1.1.0",
+  "description": "ACE LIVE Tracking desktop app",
+  "author": "ACE LIVE",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.acelive.tracking",
+    "productName": "ACE LIVE Tracking",
+    "directories": { "buildResources": "build", "output": "dist" },
+    "files": ["main.js", "updater.js", "package.json"],
+    "win": { "icon": "build/icon.ico", "artifactName": "ACE-LIVE-Tracking-Setup-${version}.exe" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "ACE LIVE Tracking" },
+    "mac": { "icon": "build/icon.png", "category": "public.app-category.business", "identity": null, "artifactName": "ACE-LIVE-Tracking-${version}.dmg" },
+    "dmg": { "title": "ACE LIVE Tracking" }
+  }
+}
