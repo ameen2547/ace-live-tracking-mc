@@ -1744,6 +1744,9 @@ var FEAT_PROFILE_HEADERS_ = ['Type', 'Key', 'Display Name', 'Image', 'Nickname',
 var FEAT_THUMB_MAX_ = 16000; // 96px avatar used by every page; the full photo stays in column D
 var FEAT_PROFILE_TYPES_ = ['VJ', 'USER', 'TEAM'];
 var FEAT_IMAGE_MAX_ = 45000; // a sheet cell holds 50,000 characters
+// meen (2026-12-11): profile pictures come from the TikTok ID only. Uploaded photos already in the
+// Profiles sheet are kept but ignored, and new uploads are refused. Set true to bring uploads back.
+var FEAT_PROFILE_PHOTOS_ = false;
 
 function featProfileSheet_(create) {
   var ss = openAppSpreadsheet_();
@@ -1782,7 +1785,7 @@ function featProfiles_() {
           type: type,
           key: key,
           displayName: String(r[2] || ''),
-          image: thumb,
+          image: FEAT_PROFILE_PHOTOS_ ? thumb : '',
           nickname: String(r[4] || ''),
           contact: String(r[5] || ''),
           note: String(r[6] || ''),
@@ -1793,7 +1796,7 @@ function featProfiles_() {
     return out;
   };
   var cached = function () {
-    var key = 'feat_prof_' + featProfileRev_();
+    var key = 'feat_prof' + (FEAT_PROFILE_PHOTOS_ ? '_' : '_tt_') + featProfileRev_();
     var hit = typeof revenueCacheRead_ === 'function' ? revenueCacheRead_(key) : null;
     if (hit) return hit;
     var fresh = load();
@@ -1969,7 +1972,8 @@ function getProfileDirectory(sessionToken) {
     return {
       success: true,
       role: user.role,
-      me: { key: user.username, name: user.name, role: user.role, profile: featPublicProfile_(mine, true) },
+      me: { key: user.username, name: user.name, role: user.role, profile: featPublicProfile_(mine, true), avatar: scope.vj && vjs.length === 1 ? vjs[0].fallback : '', tiktokId: scope.vj && vjs.length === 1 ? vjs[0].tiktokId : '' },
+      photosEnabled: FEAT_PROFILE_PHOTOS_,
       vjs: vjs,
       teams: teamList,
       users: users
@@ -2024,6 +2028,10 @@ function saveProfile(profile, sessionToken) {
     }
     if (type === 'USER' && !featFindUser_(featReadUsers_(featUsersSheet_()), key)) throw new Error('ไม่พบบัญชีนี้');
     if (!featCanEditProfile_(user, scope, type, key, team)) throw new Error('ไม่มีสิทธิ์แก้ไขโปรไฟล์นี้');
+    if (!FEAT_PROFILE_PHOTOS_) {
+      profile.image = null; // pictures come from the TikTok ID only
+      profile.removeImage = false;
+    }
     var image = profile.image == null ? null : String(profile.image);
     if (image && !featValidImage_(image)) throw new Error('รูปต้องเป็น JPG/PNG/WebP ขนาดไม่เกิน 32 KB หลังย่อ');
     var thumb = image && profile.thumb && featValidImage_(profile.thumb, FEAT_THUMB_MAX_) ? String(profile.thumb) : image;
@@ -2151,7 +2159,7 @@ function getSystemHealth(sessionToken) {
             if (r[0] && !r[6]) oldPhotos++;
           });
     } catch (e) {}
-    if (oldPhotos) warnings.push(oldPhotos + ' โปรไฟล์ยังใช้รูปแบบเก่า (ไม่มีรูปย่อ) อัปโหลดรูปใหม่อีกครั้งจะโหลดเร็วขึ้น');
+    if (oldPhotos && FEAT_PROFILE_PHOTOS_) warnings.push(oldPhotos + ' โปรไฟล์ยังใช้รูปแบบเก่า (ไม่มีรูปย่อ) อัปโหลดรูปใหม่อีกครั้งจะโหลดเร็วขึ้น');
 
     var quota = null;
     try {
