@@ -2503,8 +2503,8 @@ function getAppLinkBase(sessionToken) {
 }
 
 /* Desktop installers (.exe / .dmg). Set the links here or in App_Config rows desktop_exe_url / desktop_dmg_url. */
-var FEAT_DESKTOP_EXE_ = '';
-var FEAT_DESKTOP_DMG_ = '';
+var FEAT_DESKTOP_EXE_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.0.1/ACE-LIVE-Tracking-Setup-1.0.1.exe';
+var FEAT_DESKTOP_DMG_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.0.1/ACE-LIVE-Tracking-1.0.1.dmg';
 function featAppConfig_(keys) {
   var out = {};
   try {
