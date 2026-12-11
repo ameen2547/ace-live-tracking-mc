@@ -3382,6 +3382,20 @@
       .acc-table td:nth-child(4)::before{content:"ใช้งานล่าสุด ";opacity:.6}
       .acc-table td:nth-child(5){grid-column:2;grid-row:1/span 3;align-self:center}
     }
+    /* Mobile fit (round 5) */
+    @media (max-width:640px){
+      #pageLogs .flex.items-center.gap-2\.5{flex-wrap:wrap}
+      #pageLogs select{min-width:0;max-width:100%;flex:1 1 180px}
+      #mainAppContent select,#mainAppContent input{max-width:100%}
+      .feat-head{flex-wrap:wrap;gap:10px}
+      .feat-row{flex-wrap:wrap}
+      .feat-btn{min-height:40px}
+      .rp-preview{padding:8px 2px}
+      #featAccUserWrap{width:100%}
+      #featAccUserWrap select{width:100%}
+      #installHelpButton{font-size:0!important;gap:0!important;padding-left:10px!important;padding-right:10px!important}
+      #installHelpButton i{font-size:15px!important}
+    }
     /* Team report pages (A4 210x295mm), Official Management Report look */
     .rp-preview{overflow:hidden;background:#e9e3f3;border-radius:16px;padding:12px 4px}
     .rp-scale{position:relative}
