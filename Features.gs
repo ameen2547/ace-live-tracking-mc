@@ -2253,6 +2253,7 @@ function clearAppCaches(sessionToken) {
     if (typeof invalidateRevenueCache_ === 'function') invalidateRevenueCache_();
     featProps_().setProperty('FEAT_PROFILE_REV', String(Math.max(Date.now(), (Number(featProfileRev_()) || 0) + 1)));
     featProps_().setProperty('FEAT_CACHE_SALT', Date.now() + '.' + Utilities.getUuid().substring(0, 8));
+    CacheService.getScriptCache().remove('feat_icon_url2');
     featAudit_('CACHE_CLEAR', me, 'Cache', 'ล้างแคชข้อมูลทั้งหมด');
     return { success: true, message: 'ล้างแคชแล้ว หน้าเว็บจะอ่านข้อมูลล่าสุดจากชีต' };
   });
