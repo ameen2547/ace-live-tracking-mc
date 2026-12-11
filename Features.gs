@@ -2496,6 +2496,25 @@ function getAppLinkBase(sessionToken) {
     requireRole_(sessionToken, 'SESSION');
     var url = '';
     try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
-    return { success: true, url: url };
+    var cfg = featAppConfig_(['desktop_exe_url', 'desktop_dmg_url']);
+    var ok = function (u) { return /^https:\/\/[^\s"'<>]+$/i.test(u || '') ? u : ''; };
+    return { success: true, url: url, exe: ok(cfg.desktop_exe_url) || FEAT_DESKTOP_EXE_, dmg: ok(cfg.desktop_dmg_url) || FEAT_DESKTOP_DMG_ };
   });
+}
+
+/* Desktop installers (.exe / .dmg). Set the links here or in App_Config rows desktop_exe_url / desktop_dmg_url. */
+var FEAT_DESKTOP_EXE_ = '';
+var FEAT_DESKTOP_DMG_ = '';
+function featAppConfig_(keys) {
+  var out = {};
+  try {
+    var sheet = openAppSpreadsheet_().getSheetByName('App_Config');
+    if (sheet && sheet.getLastRow()) {
+      sheet.getRange(1, 1, sheet.getLastRow(), 2).getDisplayValues().forEach(function (r) {
+        var k = String(r[0]).trim().toLowerCase();
+        if (keys.indexOf(k) >= 0) out[k] = String(r[1]).trim();
+      });
+    }
+  } catch (e) {}
+  return out;
 }

@@ -3403,6 +3403,8 @@
     .feat-linkbox{position:fixed;inset:auto 12px 90px 12px;z-index:9999;display:flex;justify-content:center}
     .feat-linkbox-in{background:#fff;border:1px solid #ddd0f3;border-radius:14px;box-shadow:0 10px 30px -10px rgba(59,7,100,.4);padding:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:560px;width:100%}
     .feat-linkbox-in input{flex:1 1 220px;min-width:0;border:1px solid #ddd0f3;border-radius:8px;padding:6px 8px;font-size:.78rem}
+    .feat-desk-mine{box-shadow:0 0 0 3px rgba(117,69,189,.35)}
+    a.feat-btn{text-decoration:none}
     .feat-desk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
     .feat-desk{border:1px solid #e7dff1;border-radius:14px;padding:12px 14px;font-size:.82rem;background:#fff}
     .feat-desk ol{margin:8px 0 0 18px;list-style:decimal;line-height:1.7}
@@ -7697,8 +7699,13 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
             <button type="button" class="feat-btn" onclick="featCopyAppLink()"><i class="fa-solid fa-link"></i> คัดลอกลิงก์แอป</button>
           </div>
         </section>
+        <section class="feat-card hidden" id="featDeskInstallCard">
+          <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-download"></i> ดาวน์โหลดโปรแกรม ACE LIVE Tracking</h3>
+          <p class="feat-sub">ติดตั้งครั้งเดียว เปิดจากไอคอนบน Desktop / Dock ได้เลย</p>
+          <div class="feat-row" id="featDeskInstallers" style="margin-top:12px"></div>
+        </section>
         <section class="feat-card">
-          <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-bolt"></i> วิธีที่ 1: ดาวน์โหลดไฟล์ทางลัด (ง่ายที่สุด)</h3>
+          <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-bolt"></i> ทางเลือก: ดาวน์โหลดไฟล์ทางลัด</h3>
           <p class="feat-sub">ดับเบิลคลิกไฟล์แล้วระบบจะเปิดในเบราว์เซอร์ วางไฟล์ไว้ที่ Desktop หรือลากไปไว้ที่ Dock ได้</p>
           <div class="feat-row" style="margin-top:12px">
             <button type="button" class="feat-btn primary" onclick="featDownloadShortcut('win')"><i class="fa-brands fa-windows"></i> ดาวน์โหลดสำหรับ Windows (.url)</button>
@@ -7706,7 +7713,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           </div>
         </section>
         <section class="feat-card">
-          <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-window-maximize"></i> วิธีที่ 2: ติดตั้งเป็นแอป (หน้าต่างแยก ไม่มีแถบเบราว์เซอร์)</h3>
+          <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-window-maximize"></i> ทางเลือก: ติดตั้งเป็นแอปผ่านเบราว์เซอร์</h3>
           <div class="feat-desk-grid">
             <div class="feat-desk" data-os="win mac" data-br="chrome"><b><i class="fa-brands fa-chrome"></i> Chrome (Windows / Mac)</b><ol><li>เปิดลิงก์แอปใน Chrome</li><li>กดเมนู ⋮ มุมขวาบน → <b>แคสต์ บันทึก และแชร์</b> (Cast, save and share)</li><li>เลือก <b>ติดตั้งหน้าเว็บเป็นแอป</b> (Install page as app) แล้วกดติดตั้ง</li><li>ไอคอนจะอยู่บน Desktop / Start menu / Launchpad</li></ol></div>
             <div class="feat-desk" data-os="win mac" data-br="edge"><b><i class="fa-brands fa-edge"></i> Microsoft Edge</b><ol><li>เปิดลิงก์แอปใน Edge</li><li>กดเมนู ⋯ → <b>แอป</b> (Apps) → <b>ติดตั้งไซต์นี้เป็นแอป</b></li><li>ปักหมุดไว้ที่ Taskbar ได้</li></ol></div>
@@ -10249,13 +10256,22 @@ function featOs() {
 }
 function featAppUrl(cb) {
   if (featState.appUrl) return cb(featState.appUrl);
-  featCall('getAppLinkBase', [], function (r) { featState.appUrl = (r.url || '').split('?')[0]; cb(featState.appUrl); });
+  featCall('getAppLinkBase', [], function (r) { featState.appUrl = (r.url || '').split('?')[0]; featState.installers = { exe: r.exe || '', dmg: r.dmg || '' }; cb(featState.appUrl); });
 }
 function featLoadDesktop() {
   var env = featOs();
   var hint = document.getElementById('featDeskDetected');
   var name = { win: 'Windows', mac: 'Mac', mobile: 'มือถือ/แท็บเล็ต', other: 'คอมพิวเตอร์' }[env.os] + ' · ' + ({ edge: 'Edge', chrome: 'Chrome', safari: 'Safari', firefox: 'Firefox', other: 'เบราว์เซอร์' })[env.br];
   if (hint) hint.textContent = 'เครื่องนี้: ' + name;
+  var paint = function () {
+    var ins = featState.installers || {}, box = document.getElementById('featDeskInstallers');
+    if (!box) return;
+    var btn = function (url, icon, label, mine) { return url ? '<a class="feat-btn primary' + (mine ? ' feat-desk-mine' : '') + '" href="' + featEsc(url) + '" target="_blank" rel="noopener noreferrer" download><i class="fa-brands ' + icon + '"></i> ' + label + '</a>' : ''; };
+    var html = btn(ins.exe, 'fa-windows', 'ดาวน์โหลดโปรแกรมสำหรับ Windows (.exe)', env.os === 'win') + btn(ins.dmg, 'fa-apple', 'ดาวน์โหลดโปรแกรมสำหรับ Mac (.dmg)', env.os === 'mac');
+    document.getElementById('featDeskInstallCard').classList.toggle('hidden', !html);
+    box.innerHTML = html;
+  };
+  featAppUrl(paint);
   document.querySelectorAll('#pageDesktop [data-os]').forEach(function (el) {
     el.classList.toggle('feat-desk-on', el.getAttribute('data-os').split(' ').indexOf(env.os === 'mac' ? 'mac' : 'win') >= 0 && (el.getAttribute('data-br') || '').split(' ').indexOf(env.br) >= 0);
   });
