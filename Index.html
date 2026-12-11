@@ -11264,6 +11264,182 @@ function featCopyAppLink() {
         else start();
       })();
     </script>
+    <!-- ACE day lock / month comparison / restore (DayLock.gs) -->
+    <style id="ace-daylock-pack">
+      .dl-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+      .dl-day{border:1px solid var(--ace-border,#e2d8f1);border-radius:12px;padding:10px;background:#fff;color:#3b0764;font-size:.78rem;position:relative}
+      .dl-day.locked{background:#f4eafe;border-color:#c4a5ec}
+      .dl-day.future{opacity:.55}
+      .dl-day .d{font-weight:800;font-size:.95rem}
+      .dl-day .t{font-weight:700;color:#5b2f9c}
+      .dl-day .warn{color:#b91c1c;font-weight:600}
+      .dl-day label{position:absolute;top:8px;right:8px}
+      .dl-up{color:#047857;font-weight:700}.dl-down{color:#b91c1c;font-weight:700}
+      .dl-bars{display:flex;align-items:flex-end;gap:3px;height:140px;padding-top:6px}
+      .dl-bars .b{flex:1;display:flex;align-items:flex-end;gap:1px;min-width:0}
+      .dl-bars .b span{flex:1;border-radius:3px 3px 0 0}
+      .dl-bars .now{background:#7545bd}.dl-bars .prev{background:#d8c5e8}
+      .dl-legend span{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}
+    </style>
+    <script>
+      (function () {
+        if (typeof FEAT_PAGES === 'undefined') return;
+        var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+        var PAGES = [
+          { key: 'dayLock', btn: 'navBtnDayLock', page: 'pageDayLock', icon: 'fa-lock', label: 'ปิดยอดรายวัน', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { dlLoad(); },
+            html: '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-lock"></i> ปิดยอดรายวัน (ล็อกหลังผู้บริหารอนุมัติ)</h2><p class="feat-sub">วันที่อนุมัติแล้วจะบันทึกหรือแก้ยอดไม่ได้ทั้งในหน้าระบบและในชีต จนกว่าผู้บริหารจะปลดล็อกพร้อมเหตุผล</p></div>' +
+              '<div class="feat-row"><select id="dlMonth" class="feat-input" onchange="dlLoad()"></select><button type="button" class="feat-btn" onclick="dlLoad()"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button>' +
+              '<button type="button" class="feat-btn primary dl-boss" id="dlApproveBtn" onclick="dlApprove()"><i class="fa-solid fa-stamp"></i> อนุมัติและล็อกวันที่เลือก</button></div></div></section><div id="dlBody"></div>' },
+          { key: 'monthCompare', btn: 'navBtnMonthCompare', page: 'pageMonthCompare', icon: 'fa-scale-balanced', label: 'เทียบเดือนก่อน', roles: ['SUPER_ADMIN', 'ADMIN', 'OP'], load: function () { mcmpLoad(); },
+            html: '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-scale-balanced"></i> เทียบผลงานกับช่วงเดียวกันของเดือนก่อน</h2><p class="feat-sub">เทียบยอดวันที่ 1 ถึงวันที่เลือก กับวันที่ 1 ถึงวันเดียวกันของเดือนก่อน (ค่าเริ่มต้น = วันล่าสุดที่ปิดยอดแล้ว)</p></div>' +
+              '<div class="feat-row"><select id="mcmpMonth" class="feat-input" onchange="mcmpLoad(true)"></select><label class="feat-sub">ถึงวันที่ <input id="mcmpDay" type="number" min="1" max="31" class="feat-input" style="width:70px" onchange="mcmpLoad()"></label><button type="button" class="feat-btn" onclick="mcmpLoad()"><i class="fa-solid fa-rotate"></i> โหลด</button></div></div></section><div id="mcmpBody" class="space-y-6"></div>' },
+          { key: 'restore', btn: 'navBtnRestore', page: 'pageRestore', icon: 'fa-clock-rotate-left', label: 'กู้คืนข้อมูล', roles: ['SUPER_ADMIN'], load: function () { rsLoad(); },
+            html: '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-clock-rotate-left"></i> กู้คืนข้อมูลจากไฟล์สำรอง</h2><p class="feat-sub">เลือกไฟล์สำรอง แล้วเลือกชีตที่ต้องการกู้คืน ระบบจะสำรองข้อมูลปัจจุบันไว้ก่อนทุกครั้ง จึงย้อนกลับได้</p></div>' +
+              '<div class="feat-row"><button type="button" class="feat-btn" onclick="rsLoad()"><i class="fa-solid fa-rotate"></i> โหลดรายการ</button></div></div></section><div id="rsBody" class="space-y-6"></div>' }
+        ];
+        var main = document.getElementById('mainAppContent');
+        var after = document.getElementById('navBtnHealth') || document.getElementById('navBtnAutomation');
+        PAGES.forEach(function (p) {
+          FEAT_PAGES[p.key] = { btn: p.btn, page: p.page, roles: p.roles, load: p.load };
+          if (main && !document.getElementById(p.page)) {
+            var div = document.createElement('div');
+            div.id = p.page; div.className = 'hidden space-y-6'; div.innerHTML = p.html;
+            main.appendChild(div);
+          }
+          if (after && !document.getElementById(p.btn)) {
+            var b = document.createElement('button');
+            b.id = p.btn; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+            b.setAttribute('onclick', "switchNavPage('" + p.key + "')");
+            b.innerHTML = '<i class="fa-solid ' + p.icon + ' text-base"></i><span>' + p.label + '</span>';
+            after.parentNode.insertBefore(b, after.nextSibling); after = b;
+          }
+        });
+        try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+      })();
+
+      /* ---------- day lock ---------- */
+      var dlState = null;
+      function dlLoad() {
+        featFillMonths('dlMonth', false);
+        featLoading('dlBody', 'กำลังโหลดสถานะการปิดยอด...');
+        featCall('getDayLockStatus', [document.getElementById('dlMonth').value || ''], dlRender, function (m) { featError('dlBody', m); });
+      }
+      function dlRender(res) {
+        dlState = res;
+        document.querySelectorAll('.dl-boss').forEach(function (el) { el.classList.toggle('hidden', !res.canApprove); });
+        var locked = res.days.filter(function (d) { return d.locked; }).length;
+        var changed = res.days.filter(function (d) { return d.changed && d.changed.length; });
+        var head = '<section class="feat-card"><div class="feat-grid">' +
+          featStat('ล็อกแล้ว', locked + ' วัน', 'จาก ' + res.days.length + ' วัน') +
+          featStat('ปิดยอดได้ถึง', res.closedDay ? 'วันที่ ' + res.closedDay : '-', 'ยอดสุดท้ายหลัง 08:00 ของวันถัดไป') +
+          featStat('ยอดเปลี่ยนหลังอนุมัติ', changed.length + ' วัน', changed.length ? 'มีคนแก้ในชีตโดยตรง' : 'ไม่มี') +
+          '</div>' + (res.canApprove ? '<p class="feat-sub" style="margin-top:8px">ติ๊กวันที่ต้องการ แล้วกด "อนุมัติและล็อกวันที่เลือก" · <a href="#" onclick="dlSelectOpen();return false">เลือกทุกวันที่ปิดยอดได้แต่ยังไม่ล็อก</a></p>' : '') + '</section>';
+        var cards = res.days.map(function (d) {
+          var future = d.day > res.closedDay;
+          var box = res.canApprove && !d.locked && !future ? '<label><input type="checkbox" class="dl-pick" value="' + d.day + '"></label>' : '';
+          var info = d.locked
+            ? '<div><i class="fa-solid fa-lock"></i> ' + featEsc(d.by) + '</div><div class="feat-sub">' + featEsc(d.at) + '</div>' +
+              (d.changed.length ? '<div class="warn">ยอดเปลี่ยนจากที่อนุมัติ ' + d.changed.length + ' ทีม</div>' : '') +
+              (res.canApprove ? '<button type="button" class="feat-btn small danger" style="margin-top:6px" onclick="dlUnlock(' + d.day + ')"><i class="fa-solid fa-lock-open"></i> ปลดล็อก</button>' : '')
+            : '<div class="feat-sub">' + (future ? 'ยังไม่ถึงเวลาปิดยอด' : 'ยังไม่อนุมัติ') + '</div>';
+          return '<div class="dl-day' + (d.locked ? ' locked' : '') + (future ? ' future' : '') + '">' + box +
+            '<div class="d">วันที่ ' + d.day + '</div><div class="t">' + featN(d.total) + ' 💎</div>' +
+            '<div class="feat-sub">กรอกแล้ว ' + d.filled + '/' + d.vjs + ' VJ</div>' + info + '</div>';
+        }).join('');
+        var detail = changed.length ? '<section class="feat-card"><h3 class="feat-section-title">ยอดที่เปลี่ยนหลังอนุมัติ</h3><div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>วันที่</th><th>ทีม</th><th class="num">ตอนอนุมัติ</th><th class="num">ตอนนี้</th></tr></thead><tbody>' +
+          changed.map(function (d) { return d.changed.map(function (c) { return '<tr><td>' + d.day + '</td><td>' + featEsc(c.team) + '</td><td class="num">' + featN(c.approved) + '</td><td class="num">' + featN(c.now) + '</td></tr>'; }).join(''); }).join('') +
+          '</tbody></table></div></section>' : '';
+        document.getElementById('dlBody').innerHTML = head + '<section class="feat-card" style="margin-top:16px"><div class="dl-days">' + cards + '</div></section>' + detail;
+      }
+      function dlSelectOpen() { document.querySelectorAll('.dl-pick').forEach(function (c) { c.checked = true; }); }
+      function dlApprove() {
+        var days = Array.prototype.filter.call(document.querySelectorAll('.dl-pick'), function (c) { return c.checked; }).map(function (c) { return Number(c.value); });
+        if (!days.length) return showToast('กรุณาติ๊กวันที่ต้องการอนุมัติ', 'warning');
+        if (!confirm('อนุมัติและล็อกยอดวันที่ ' + days.join(', ') + ' ของ ' + dlState.month + '?\nหลังล็อกแล้วจะแก้ยอดวันเหล่านี้ไม่ได้')) return;
+        featCall('approveAndLockDays', [dlState.month, days], function (res) { showToast(res.message, 'success'); dlLoad(); }, null, document.getElementById('dlApproveBtn'));
+      }
+      function dlUnlock(day) {
+        var reason = prompt('ปลดล็อกวันที่ ' + day + ' ของ ' + dlState.month + '\nระบุเหตุผล (จะถูกบันทึกในประวัติ):');
+        if (reason == null) return;
+        featCall('unlockDay', [dlState.month, day, reason], function (res) { showToast(res.message, 'success'); dlLoad(); });
+      }
+
+      /* ---------- month comparison ---------- */
+      function mcmpPct(p) {
+        if (p == null) return '<span class="feat-sub">ไม่มีข้อมูลเดือนก่อน</span>';
+        return '<span class="' + (p >= 0 ? 'dl-up' : 'dl-down') + '">' + (p >= 0 ? '▲ +' : '▼ ') + p + '%</span>';
+      }
+      function mcmpLoad(resetDay) {
+        featFillMonths('mcmpMonth', false);
+        if (resetDay) document.getElementById('mcmpDay').value = '';
+        featLoading('mcmpBody', 'กำลังเทียบข้อมูล...');
+        featCall('getMonthComparison', [document.getElementById('mcmpMonth').value || '', Number(document.getElementById('mcmpDay').value) || 0], mcmpRender, function (m) { featError('mcmpBody', m); });
+      }
+      function mcmpRender(r) {
+        document.getElementById('mcmpDay').value = r.uptoDay;
+        var t = r.total;
+        var max = Math.max.apply(null, r.daily.map(function (d) { return Math.max(d.now, d.prev); }).concat([1]));
+        var bars = '<div class="dl-bars">' + r.daily.map(function (d) {
+          return '<div class="b" title="วันที่ ' + d.day + ': ' + featN(d.now) + ' / เดือนก่อน ' + featN(d.prev) + '"><span class="now" style="height:' + (d.now / max * 100) + '%"></span><span class="prev" style="height:' + (d.prev / max * 100) + '%"></span></div>';
+        }).join('') + '</div><p class="feat-sub dl-legend"><span style="background:#7545bd"></span>' + featEsc(r.month) + '<span style="background:#d8c5e8"></span>' + featEsc(r.prevMonth || 'เดือนก่อน') + ' · รายวัน 1–' + r.uptoDay + '</p>';
+        var row = function (name, x) { return '<tr><td>' + name + '</td><td class="num">' + featN(x.now) + '</td><td class="num">' + featN(x.prev) + '</td><td class="num">' + (x.diff >= 0 ? '+' : '') + featN(x.diff) + '</td><td class="num">' + mcmpPct(x.pct) + '</td></tr>'; };
+        var thead = function (first) { return '<thead><tr><th>' + first + '</th><th class="num">' + featEsc(r.month) + '</th><th class="num">' + featEsc(r.prevMonth || 'เดือนก่อน') + '</th><th class="num">ต่าง</th><th class="num">%</th></tr></thead>'; };
+        document.getElementById('mcmpBody').innerHTML =
+          '<section class="feat-card"><div class="feat-grid">' +
+          featStat('วันที่ 1–' + r.uptoDay + ' ' + featEsc(r.month), featN(t.now) + ' 💎') +
+          featStat('วันที่ 1–' + r.uptoDay + ' ' + featEsc(r.prevMonth || 'เดือนก่อน'), featN(t.prev) + ' 💎') +
+          featStat('เปลี่ยนแปลง', (t.diff >= 0 ? '+' : '') + featN(t.diff) + ' 💎', mcmpPct(t.pct)) +
+          '</div>' + (r.prevMonth ? '' : '<div class="feat-note warn" style="margin-top:8px">ไม่พบชีตของเดือนก่อน</div>') + bars + '</section>' +
+          '<section class="feat-card"><h3 class="feat-section-title">แยกตามทีม</h3><div class="feat-table-wrap"><table class="feat-table">' + thead('ทีม') + '<tbody>' +
+          r.teams.map(function (x) { return row(featEsc(x.team), x); }).join('') + '</tbody></table></div></section>' +
+          '<section class="feat-card"><h3 class="feat-section-title">แยกตาม VJ</h3><div class="feat-table-wrap"><table class="feat-table">' + thead('VJ') + '<tbody>' +
+          r.vjs.map(function (x) { return row(featEsc(x.vj) + ' <span class="feat-sub">' + featEsc(x.team) + '</span>', x); }).join('') + '</tbody></table></div></section>';
+      }
+
+      /* ---------- restore ---------- */
+      var rsState = { backup: null };
+      function rsLoad() {
+        featLoading('rsBody', 'กำลังโหลดไฟล์สำรอง...');
+        featCall('listBackups', [], function (res) {
+          var list = res.backups || [];
+          document.getElementById('rsBody').innerHTML = '<section class="feat-card"><h3 class="feat-section-title">ไฟล์สำรอง</h3>' +
+            (list.length ? '<div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>ไฟล์</th><th>วันที่สร้าง</th><th></th></tr></thead><tbody>' +
+              list.map(function (b) {
+                var id = (String(b.url).match(/\/d\/([A-Za-z0-9_-]+)/) || [])[1] || '';
+                return '<tr><td>' + featEsc(b.name) + '</td><td>' + featEsc(new Date(b.created).toLocaleString('th-TH')) + '</td><td><button type="button" class="feat-btn small" onclick="rsPick(\'' + featEsc(id) + '\')">เลือก</button></td></tr>';
+              }).join('') + '</tbody></table></div>'
+              : '<div class="feat-note">ยังไม่มีไฟล์สำรอง ตั้งค่าได้ที่หน้า "แจ้งเตือน / สำรองข้อมูล"</div>') +
+            '</section><div id="rsSheets"></div>';
+        }, function (m) { featError('rsBody', m); });
+      }
+      function rsPick(id) {
+        featLoading('rsSheets', 'กำลังเปิดไฟล์สำรอง...');
+        featCall('listBackupSheets', [id], function (res) {
+          rsState.backup = res.backup;
+          document.getElementById('rsSheets').innerHTML = '<section class="feat-card" style="margin-top:16px"><h3 class="feat-section-title">ชีตใน ' + featEsc(res.backup.name) + '</h3>' +
+            '<div class="feat-note warn">การกู้คืนจะเขียนทับข้อมูลทั้งชีตด้วยข้อมูลจากไฟล์สำรอง (ระบบสำรองข้อมูลปัจจุบันไว้ให้ก่อนอัตโนมัติ)</div>' +
+            '<div class="feat-table-wrap" style="margin-top:8px"><table class="feat-table"><thead><tr><th>ชีต</th><th class="num">แถวในสำรอง</th><th class="num">แถวตอนนี้</th><th></th></tr></thead><tbody>' +
+            res.sheets.map(function (s, i) {
+              var ok = s.inLive && s.name !== 'Admin_Users';
+              return '<tr><td>' + featEsc(s.name) + '</td><td class="num">' + featN(s.rows) + '</td><td class="num">' + (s.inLive ? featN(s.liveRows) : '-') + '</td><td>' +
+                (ok ? '<button type="button" class="feat-btn small danger" data-i="' + i + '" onclick="rsRestore(this)"><i class="fa-solid fa-clock-rotate-left"></i> กู้คืน</button>' : '<span class="feat-sub">กู้คืนจากหน้านี้ไม่ได้</span>') + '</td></tr>';
+            }).join('') + '</tbody></table></div></section>';
+          rsState.sheets = res.sheets;
+        }, function (m) { featError('rsSheets', m); });
+      }
+      function rsRestore(btn) {
+        var s = rsState.sheets[Number(btn.getAttribute('data-i'))];
+        if (!s || !rsState.backup) return;
+        var typed = prompt('กู้คืนชีต "' + s.name + '" จาก ' + rsState.backup.name + '\nข้อมูลปัจจุบันของชีตนี้จะถูกเขียนทับ\n\nพิมพ์ชื่อชีต ' + s.name + ' เพื่อยืนยัน:');
+        if (typed == null) return;
+        if (typed.trim() !== s.name) return showToast('ชื่อชีตไม่ตรง ยกเลิกการกู้คืน', 'error');
+        btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> กำลังกู้คืน...';
+        featCall('restoreSheetFromBackup', [rsState.backup.id, s.name, typed.trim()], function (res) {
+          showToast(res.message + ' (สำรองก่อนกู้คืน: ' + res.safetyBackup + ')', 'success');
+          rsPick(rsState.backup.id);
+        }, function (m) { showToast(m, 'error'); btn.innerHTML = 'กู้คืน'; }, btn);
+      }
+    </script>
   </body>
 </html>
 
