@@ -11440,6 +11440,341 @@ function featCopyAppLink() {
         }, function (m) { showToast(m, 'error'); btn.innerHTML = 'กู้คืน'; }, btn);
       }
     </script>
+    <style id="mc-tools-style">
+      .mct-warn{display:block;margin-top:4px;font-size:11px;font-weight:600;color:#b45309;line-height:1.3}
+      .mct-warn.low{color:#be123c}
+      .mct-usual{display:block;font-size:10px;color:#a78bfa;margin-top:2px}
+      .vj-entry-card.mct-flag{border-color:#f59e0b!important;box-shadow:0 0 0 1px #f59e0b55}
+      .mct-draft{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:#4c1d95;color:#ede9fe;font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+      .mct-draft.off{background:#7f1d1d;color:#fee2e2}
+      .mct-draft button{background:#ffffff22;border:1px solid #ffffff44;border-radius:8px;padding:2px 8px;color:inherit;font-weight:600}
+      .mct-swap-row td{vertical-align:top}
+      .mct-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+      .mct-badge.PENDING{background:#fef3c7;color:#92400e}.mct-badge.APPROVED{background:#d1fae5;color:#065f46}
+      .mct-badge.REJECTED{background:#fee2e2;color:#991b1b}.mct-badge.CANCELLED{background:#e5e7eb;color:#374151}
+      .mct-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+      .mct-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+    </style>
+    <script>
+      /* ===== McTools: faster entry, live anomaly warning, drafts, shift swaps, MC reminder ===== */
+      (function () {
+        if (typeof FEAT_PAGES === 'undefined') return;
+        var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+        var PAGES = [
+          { key: 'shiftSwap', btn: 'navBtnShiftSwap', page: 'pageShiftSwap', icon: 'fa-right-left', label: 'แลกกะ MC', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { mctSwapLoad(); },
+            html: '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-right-left"></i> แลกกะ / ให้คนอื่นรับกะ</h2><p class="feat-sub">MC ส่งคำขอ หัวหน้ากดอนุมัติ แล้วระบบเปลี่ยนชื่อ MC ในตารางกะของชีตให้อัตโนมัติ</p></div>' +
+              '<div class="feat-row"><select id="mctSwapMonth" class="feat-input" onchange="mctSwapLoad()"></select><button type="button" class="feat-btn" onclick="mctSwapLoad()"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button></div></div></section><div id="mctSwapBody" class="space-y-6"></div>' },
+          { key: 'mcTools', btn: 'navBtnMcTools', page: 'pageMcTools', icon: 'fa-sliders', label: 'ตั้งค่าการกรอกยอด', roles: ['SUPER_ADMIN'], load: function () { mctSetLoad(); },
+            html: '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-sliders"></i> ตั้งค่าการกรอกคะแนน</h2><p class="feat-sub">เกณฑ์เตือนคะแนนผิดปกติ และการเตือน MC ทาง LINE เมื่อยังไม่กรอกคะแนนของคืนนั้น</p></div></div></section><div id="mctSetBody" class="space-y-6"></div>' }
+        ];
+        var main = document.getElementById('mainAppContent');
+        var after = document.getElementById('navBtnMcSchedule') || document.getElementById('navBtnAutomation');
+        PAGES.forEach(function (p) {
+          FEAT_PAGES[p.key] = { btn: p.btn, page: p.page, roles: p.roles, load: p.load };
+          if (main && !document.getElementById(p.page)) {
+            var div = document.createElement('div');
+            div.id = p.page; div.className = 'hidden space-y-6'; div.innerHTML = p.html;
+            main.appendChild(div);
+          }
+          if (after && !document.getElementById(p.btn)) {
+            var b = document.createElement('button');
+            b.id = p.btn; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+            b.setAttribute('onclick', "switchNavPage('" + p.key + "')");
+            b.innerHTML = '<i class="fa-solid ' + p.icon + ' text-base"></i><span>' + p.label + '</span>';
+            after.parentNode.insertBefore(b, after.nextSibling); after = b;
+          }
+        });
+        try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+      })();
+
+      /* ---------- entry form: remember date, Enter/arrows, live warning, drafts ---------- */
+      var mctEntry = { hints: null, hintKey: '', draftTimer: null };
+      function mctStore() { return window.aceLocalStorage || window.localStorage; }
+      function mctOpenKey() { var n = new Date(); if (n.getHours() < 8) n.setDate(n.getDate() - 1); return n.getFullYear() + '-' + (n.getMonth() + 1) + '-' + n.getDate(); }
+      function mctCtx() {
+        var g = function (id) { return (document.getElementById(id) || {}).value || ''; };
+        return { sheet: g('headerSheetSelect'), team: g('teamSelect'), day: g('dateSelect'), user: (loggedUserInfo && loggedUserInfo.username) || '' };
+      }
+      function mctDraftKey(c) { c = c || mctCtx(); return 'ace_draft|' + c.user + '|' + c.sheet + '|' + c.team + '|' + c.day; }
+      function mctSaveDraft() {
+        clearTimeout(mctEntry.draftTimer);
+        mctEntry.draftTimer = setTimeout(function () {
+          var c = mctCtx(); if (!c.team || !c.day || typeof currentVJs === 'undefined') return;
+          var v = {}, any = false;
+          (currentVJs || []).forEach(function (x) { if (x.value !== undefined && String(x.value) !== String(x.mctLoaded == null ? '' : x.mctLoaded)) { v[x.row] = { n: x.vjName, v: x.value }; any = true; } });
+          try { if (any) mctStore().setItem(mctDraftKey(c), JSON.stringify({ at: Date.now(), v: v })); else mctStore().removeItem(mctDraftKey(c)); } catch (e) {}
+        }, 300);
+      }
+      function mctClearDraft() { try { mctStore().removeItem(mctDraftKey()); } catch (e) {} var b = document.getElementById('mctDraftBar'); if (b) b.remove(); }
+      function mctDraftBar(html, cls) {
+        var c = document.getElementById('vjContainer'); if (!c) return;
+        var b = document.getElementById('mctDraftBar');
+        if (!b) { b = document.createElement('div'); b.id = 'mctDraftBar'; c.parentNode.insertBefore(b, c); }
+        b.className = 'mct-draft' + (cls ? ' ' + cls : ''); b.innerHTML = html;
+      }
+      function mctRestoreDraft() {
+        var raw = null; try { raw = JSON.parse(mctStore().getItem(mctDraftKey()) || 'null'); } catch (e) {}
+        var old = document.getElementById('mctDraftBar'); if (old) old.remove();
+        if (!raw || !raw.v || Date.now() - raw.at > 3 * 86400000) return;
+        var restored = 0;
+        (currentVJs || []).forEach(function (x, i) {
+          var d = raw.v[x.row];
+          if (!d || String(d.n).toLowerCase() !== String(x.vjName).toLowerCase() || String(d.v) === String(x.value == null ? '' : x.value)) return;
+          x.value = d.v; var inp = document.getElementById('vj_input_' + i); if (inp) inp.value = d.v; restored++;
+        });
+        if (!restored) return;
+        var t = new Date(raw.at);
+        mctDraftBar('<i class="fa-solid fa-floppy-disk"></i> กู้คืนคะแนนที่พิมพ์ไว้แต่ยังไม่บันทึก ' + restored + ' ช่อง (พิมพ์ไว้เมื่อ ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ' น.) อย่าลืมกดบันทึก <button type="button" onclick="mctDiscardDraft()">ล้างร่าง</button>');
+        if (typeof updateReportText === 'function') updateReportText();
+      }
+      function mctDiscardDraft() {
+        if (!confirm('ล้างคะแนนที่พิมพ์ไว้ และโหลดค่าจากระบบใหม่?')) return;
+        mctClearDraft(); if (typeof fetchVJs === 'function') fetchVJs();
+      }
+      function mctWarnFor(i) {
+        var x = currentVJs && currentVJs[i], inp = document.getElementById('vj_input_' + i);
+        if (!x || !inp) return;
+        var card = inp.closest('.vj-entry-card'), h = mctEntry.hints;
+        var el = card && card.querySelector('.mct-warn');
+        var msg = '', low = false;
+        if (h && h.rule && h.rule.enabled) {
+          var typical = h.typical[x.row], n = typeof parseDiamondInput === 'function' ? parseDiamondInput(String(x.value == null ? '' : x.value)) : Number(x.value);
+          if (typical && typical >= (h.rule.minTypical || 0) && n !== null && isFinite(n)) {
+            if (n > typical * (1 + h.rule.highPct / 100)) { var r = n / typical; msg = '⚠️ สูงกว่าปกติ ' + r.toFixed(1) + ' เท่า (ปกติ ~' + featN(typical) + ')' + (r >= 8 && r <= 12 ? ' อาจพิมพ์ 0 เกิน' : ''); }
+            else if (n > 0 && n < typical * (1 - h.rule.lowPct / 100)) { msg = '⚠️ ต่ำกว่าปกติ ' + Math.round((1 - n / typical) * 100) + '% (ปกติ ~' + featN(typical) + ')'; low = true; }
+          }
+        }
+        if (card) card.classList.toggle('mct-flag', !!msg);
+        if (!msg) { if (el) el.remove(); return; }
+        if (!el) { el = document.createElement('span'); el.className = 'mct-warn'; var host = card.querySelector('.vj-entry-person .truncate') || card; host.appendChild(el); }
+        el.classList.toggle('low', low); el.textContent = msg;
+      }
+      function mctLoadHints() {
+        var c = mctCtx(); if (!c.team || !c.day || !c.sheet) return;
+        var key = c.sheet + '|' + c.team + '|' + c.day; mctEntry.hintKey = key; mctEntry.hints = null;
+        featCall('getEntryHints', [c.sheet, c.team, Number(c.day)], function (res) {
+          if (mctEntry.hintKey !== key) return;
+          mctEntry.hints = res;
+          (currentVJs || []).forEach(function (x, i) {
+            var t = res.typical && res.typical[x.row], inp = document.getElementById('vj_input_' + i);
+            if (t && inp) inp.title = 'ปกติประมาณ ' + featN(t) + ' 💎';
+            mctWarnFor(i);
+          });
+        }, function () {});
+      }
+      function mctFocusInput(i) {
+        var inp = document.getElementById('vj_input_' + i);
+        if (inp) { inp.focus(); try { inp.select(); } catch (e) {} return true; }
+        return false;
+      }
+      (function () {
+        if (typeof renderVJList !== 'function') return;
+        var origRender = renderVJList;
+        renderVJList = function () {
+          var out = origRender.apply(this, arguments);
+          (currentVJs || []).forEach(function (x) { x.mctLoaded = x.value == null ? '' : x.value; });
+          document.querySelectorAll('#vjContainer .vj-diamond-input').forEach(function (el) { el.setAttribute('enterkeyhint', 'next'); });
+          mctRestoreDraft();
+          mctLoadHints();
+          if (!navigator.onLine) mctDraftBar('<i class="fa-solid fa-wifi"></i> ออฟไลน์อยู่ พิมพ์คะแนนต่อได้ ระบบเก็บร่างไว้ในเครื่อง แล้วกดบันทึกเมื่อเน็ตกลับมา', 'off');
+          // Desktop: jump to the first empty box so the MC can start typing right away.
+          if (window.matchMedia && window.matchMedia('(pointer:fine)').matches) {
+            var first = (currentVJs || []).findIndex(function (x) { return x.value === undefined || String(x.value) === ''; });
+            if (first >= 0) setTimeout(function () { mctFocusInput(first); }, 50);
+          }
+          return out;
+        };
+        var origInput = onVJInputChange;
+        onVJInputChange = function (index) {
+          var out = origInput.apply(this, arguments);
+          mctWarnFor(index); mctSaveDraft();
+          return out;
+        };
+        if (typeof quickSetVJ === 'function') {
+          var origQuick = quickSetVJ;
+          quickSetVJ = function (index) { var out = origQuick.apply(this, arguments); mctWarnFor(index); mctSaveDraft(); mctFocusInput(index + 1); return out; };
+        }
+        if (typeof setAllValue === 'function') {
+          var origAll = setAllValue;
+          setAllValue = function () { var out = origAll.apply(this, arguments); (currentVJs || []).forEach(function (x, i) { mctWarnFor(i); }); mctSaveDraft(); return out; };
+        }
+        // Remember the chosen date for the rest of the working night (until the 08:00 cutoff).
+        if (typeof initDateDropdown === 'function') {
+          var origInitDate = initDateDropdown;
+          initDateDropdown = function () {
+            var out = origInitDate.apply(this, arguments);
+            try {
+              var saved = JSON.parse(mctStore().getItem('ace_selected_day') || 'null');
+              var ds = document.getElementById('dateSelect');
+              if (saved && saved.open === mctOpenKey() && ds && ds.querySelector('option[value="' + Number(saved.day) + '"]')) ds.value = String(saved.day);
+            } catch (e) {}
+            return out;
+          };
+        }
+        var ds = document.getElementById('dateSelect');
+        if (ds) ds.addEventListener('change', function () { try { mctStore().setItem('ace_selected_day', JSON.stringify({ day: ds.value, open: mctOpenKey() })); } catch (e) {} });
+        // Enter / arrow keys move between score boxes; Enter on the last box goes to Save.
+        var box = document.getElementById('vjContainer');
+        if (box) {
+          box.addEventListener('keydown', function (e) {
+            var t = e.target; if (!t || !/^vj_input_\d+$/.test(t.id || '')) return;
+            var i = Number(t.id.slice(9));
+            if (e.key === 'Enter' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (!mctFocusInput(i + 1) && e.key === 'Enter') { var s = document.getElementById('saveBtn'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } }
+            } else if (e.key === 'ArrowUp') { e.preventDefault(); mctFocusInput(i - 1); }
+          });
+          box.addEventListener('focusin', function (e) { if (e.target && /^vj_input_/.test(e.target.id || '')) { try { e.target.select(); } catch (x) {} } });
+        }
+        // A successful save opens the copy-report dialog: the draft is no longer needed.
+        if (typeof openCopyReportModal === 'function') {
+          var origReport = openCopyReportModal;
+          openCopyReportModal = function () {
+            var s = document.getElementById('saveBtn');
+            if (s && s.disabled) { mctClearDraft(); (currentVJs || []).forEach(function (x) { x.mctLoaded = x.value; }); }
+            return origReport.apply(this, arguments);
+          };
+        }
+        window.addEventListener('offline', function () {
+          if (document.getElementById('vjContainer') && (currentVJs || []).length) mctDraftBar('<i class="fa-solid fa-wifi"></i> เน็ตหลุด คะแนนที่พิมพ์ไว้ถูกเก็บในเครื่องแล้ว พิมพ์ต่อได้ แล้วกดบันทึกเมื่อเน็ตกลับมา', 'off');
+          mctSaveDraft();
+        });
+        window.addEventListener('online', function () {
+          var b = document.getElementById('mctDraftBar');
+          if (b && b.classList.contains('off')) b.remove();
+          showToast('เน็ตกลับมาแล้ว กดบันทึกได้เลย', 'success');
+        });
+      })();
+
+      /* ---------- shift swap page ---------- */
+      var mctSwap = null;
+      function mctSwapLoad() {
+        featFillMonths('mctSwapMonth', false);
+        featLoading('mctSwapBody');
+        featCall('getShiftSwapData', [document.getElementById('mctSwapMonth').value || ''], mctSwapRender, function (m) { featError('mctSwapBody', m); });
+      }
+      function mctShiftLabel(s) { return 'วันที่ ' + s.day + ' · ' + s.team; }
+      function mctSwapRender(res) {
+        mctSwap = res;
+        featFillMonths('mctSwapMonth', false, res.allSheets, res.sheetName);
+        var form = '';
+        if (res.myShifts.length || res.boss) {
+          var mine = res.boss ? res.shifts : res.myShifts;
+          form = '<section class="feat-card"><h3 class="feat-section-title">ขอแลกกะ' + (res.boss ? ' (หัวหน้าส่งแทน MC ได้)' : '') + '</h3><div class="mct-form">' +
+            '<label>กะของฉัน<select id="mctMyShift" class="feat-input">' + mine.map(function (s, i) { return '<option value="' + i + '">' + featEsc(mctShiftLabel(s) + (res.boss ? ' · ' + s.mcs.join(', ') : '')) + '</option>'; }).join('') + '</select></label>' +
+            '<label>แบบ<select id="mctType" class="feat-input" onchange="mctSwapPartner()"><option value="GIVE">ให้ MC อื่นรับแทน</option><option value="SWAP">แลกกับกะของ MC อื่น</option></select></label>' +
+            '<label>MC ที่รับกะ<select id="mctPartner" class="feat-input" onchange="mctSwapPartner()"><option value="">-- เลือก MC --</option>' + res.mcNames.map(function (n) { return '<option>' + featEsc(n) + '</option>'; }).join('') + '</select></label>' +
+            '<label id="mctTheirWrap" class="hidden">กะของอีกฝ่ายที่จะรับมา<select id="mctTheirShift" class="feat-input"></select></label>' +
+            '<label>เหตุผล<input id="mctReason" class="feat-input" maxlength="300" placeholder="เช่น ติดธุระ"></label></div>' +
+            '<div class="feat-row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="mctSendBtn" class="feat-btn primary" onclick="mctSwapSend()"><i class="fa-solid fa-paper-plane"></i> ส่งคำขอ</button></div></section>';
+        } else {
+          form = '<section class="feat-card"><div class="feat-note">ไม่พบกะของคุณตั้งแต่วันที่ ' + res.firstOpenDay + ' ในชีต ' + featEsc(res.sheetName) + ' (ระบบอ่านจากแถว MC ของแต่ละทีม)</div></section>';
+        }
+        var rows = res.swaps.map(function (x) {
+          var st = { PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิก' }[x.status] || x.status;
+          var acts = '';
+          if (x.status === 'PENDING') {
+            if (res.boss) acts += '<button type="button" class="feat-btn small primary" onclick="mctSwapDecide(\'' + featEsc(x.id) + '\',true)">อนุมัติ</button> <button type="button" class="feat-btn small danger" onclick="mctSwapDecide(\'' + featEsc(x.id) + '\',false)">ไม่อนุมัติ</button> ';
+            if (String(x.requester).toLowerCase() === String(loggedUserInfo.username || '').toLowerCase()) acts += '<button type="button" class="feat-btn small" onclick="mctSwapDecide(\'' + featEsc(x.id) + '\',\'CANCEL\')">ยกเลิก</button>';
+          }
+          return '<tr class="mct-swap-row"><td>' + featEsc(x.createdAt) + '</td><td>' + featEsc(x.requesterName) + (x.type === 'SWAP' ? ' ⇄ ' : ' → ') + featEsc(x.partner) + '</td><td>' + featEsc(x.sheetName) + '<br>วันที่ ' + x.day + ' · ' + featEsc(x.team) +
+            (x.type === 'SWAP' ? '<br>แลกกับวันที่ ' + x.partnerDay + ' · ' + featEsc(x.partnerTeam) : '') + '</td><td>' + featEsc(x.reason) + '</td><td><span class="mct-badge ' + featEsc(x.status) + '">' + st + '</span>' +
+            (x.decidedBy ? '<div class="feat-sub">' + featEsc(x.decidedBy) + ' ' + featEsc(x.decidedAt) + '</div>' : '') + (x.note ? '<div class="feat-sub">' + featEsc(x.note) + '</div>' : '') + '</td><td>' + acts + '</td></tr>';
+        }).join('');
+        var pending = res.swaps.filter(function (x) { return x.status === 'PENDING'; }).length;
+        document.getElementById('mctSwapBody').innerHTML = form +
+          '<section class="feat-card"><h3 class="feat-section-title">คำขอ' + (res.boss ? 'ทั้งหมด' : 'ของฉัน') + (pending ? ' · รออนุมัติ ' + pending : '') + '</h3><div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>ส่งเมื่อ</th><th>MC</th><th>กะ</th><th>เหตุผล</th><th>สถานะ</th><th></th></tr></thead><tbody>' +
+          (rows || '<tr><td colspan="6" class="feat-empty">ยังไม่มีคำขอ</td></tr>') + '</tbody></table></div></section>';
+      }
+      function mctSwapPartner() {
+        var swap = document.getElementById('mctType').value === 'SWAP', p = document.getElementById('mctPartner').value;
+        document.getElementById('mctTheirWrap').classList.toggle('hidden', !swap);
+        var list = mctSwap.shifts.filter(function (s) { return p && s.mcs.some(function (n) { return n.toLowerCase() === p.toLowerCase(); }); });
+        document.getElementById('mctTheirShift').innerHTML = list.length ? list.map(function (s) { return '<option value="' + s.day + '|' + featEsc(s.team) + '">' + featEsc(mctShiftLabel(s)) + '</option>'; }).join('') : '<option value="">' + (p ? 'ไม่พบกะของ MC คนนี้' : 'เลือก MC ก่อน') + '</option>';
+      }
+      function mctSwapSend() {
+        var mine = (mctSwap.boss ? mctSwap.shifts : mctSwap.myShifts)[Number(document.getElementById('mctMyShift').value)];
+        var type = document.getElementById('mctType').value, partner = document.getElementById('mctPartner').value;
+        if (!mine) return showToast('กรุณาเลือกกะ', 'warning');
+        if (!partner) return showToast('กรุณาเลือก MC ที่รับกะ', 'warning');
+        var req = { sheetName: mctSwap.sheetName, day: mine.day, team: mine.team, partner: partner, type: type, reason: document.getElementById('mctReason').value };
+        if (type === 'SWAP') {
+          var v = document.getElementById('mctTheirShift').value; if (!v) return showToast('กรุณาเลือกกะของอีกฝ่าย', 'warning');
+          var k = v.indexOf('|'); req.partnerDay = Number(v.slice(0, k)); req.partnerTeam = v.slice(k + 1);
+        }
+        featCall('requestShiftSwap', [req], function (res) { showToast(res.message, 'success'); mctSwapLoad(); }, null, document.getElementById('mctSendBtn'));
+      }
+      function mctSwapDecide(id, approve) {
+        var note = '';
+        if (approve === 'CANCEL') { if (!confirm('ยกเลิกคำขอนี้?')) return; }
+        else { note = prompt(approve ? 'อนุมัติ: ระบบจะเปลี่ยนชื่อ MC ในตารางกะของชีตทันที\nหมายเหตุ (ไม่บังคับ):' : 'ไม่อนุมัติ: ระบุเหตุผล'); if (note == null) return; }
+        featCall('decideShiftSwap', [id, approve, note], function (res) { showToast(res.message, 'success'); mctSwapLoad(); });
+      }
+
+      /* ---------- settings page (SUPER_ADMIN) ---------- */
+      var mctSet = null;
+      function mctSetLoad() {
+        featLoading('mctSetBody');
+        featCall('getMcToolsSettings', [], mctSetRender, function (m) { featError('mctSetBody', m); });
+      }
+      function mctSetRender(res) {
+        mctSet = res;
+        var a = res.anomaly, r = res.remind;
+        var teamRows = res.teams.map(function (t, i) {
+          var x = a.teams[t] || {};
+          return '<tr><td>' + featEsc(t) + '</td><td><input type="checkbox" class="mct-t-on" data-i="' + i + '"' + (x.enabled === false ? '' : ' checked') + '></td>' +
+            '<td><input type="number" min="1" class="feat-input mct-t-high" data-i="' + i + '" style="width:90px" placeholder="' + a.highPct + '" value="' + (x.highPct || '') + '"></td>' +
+            '<td><input type="number" min="1" max="99" class="feat-input mct-t-low" data-i="' + i + '" style="width:90px" placeholder="' + a.lowPct + '" value="' + (x.lowPct || '') + '"></td></tr>';
+        }).join('');
+        var idRows = res.mcNames.map(function (n, i) {
+          return '<tr><td>' + featEsc(n) + '</td><td><input class="feat-input mct-lid" data-i="' + i + '" style="width:100%" maxlength="40" placeholder="Uxxxxxxxx… (ไม่ใส่ = ส่งเข้ากลุ่ม)" value="' + featEsc(r.lineIds[n] || '') + '"></td></tr>';
+        }).join('');
+        var last = res.lastRun ? featEsc(res.lastRun.at) + ' · ' + featEsc(res.lastRun.result && (res.lastRun.result.skipped || res.lastRun.result.error || ('ส่ง ' + (res.lastRun.result.sent || 0) + ' ข้อความ'))) : 'ยังไม่เคยส่ง';
+        document.getElementById('mctSetBody').innerHTML =
+          '<section class="feat-card"><h3 class="feat-section-title">เตือนคะแนนผิดปกติ (ขึ้นทันทีตอนกรอก และก่อนบันทึก)</h3>' +
+          '<p class="feat-sub">เทียบกับค่ากลางของคะแนน 14 วันล่าสุดของ VJ คนนั้น</p><div class="mct-form">' +
+          '<label><span><input type="checkbox" id="mctAOn"' + (a.enabled ? ' checked' : '') + '> เปิดการเตือน</span></label>' +
+          '<label>เตือนเมื่อสูงกว่าปกติเกิน (%)<input id="mctAHigh" type="number" min="1" class="feat-input" value="' + a.highPct + '"><span class="feat-sub">400% = สูงกว่า 5 เท่า</span></label>' +
+          '<label>เตือนเมื่อต่ำกว่าปกติเกิน (%)<input id="mctALow" type="number" min="1" max="99" class="feat-input" value="' + a.lowPct + '"><span class="feat-sub">80% = เหลือไม่ถึง 1 ใน 5</span></label>' +
+          '<label>ต้องมีข้อมูลย้อนหลังอย่างน้อย (วัน)<input id="mctAMin" type="number" min="1" max="20" class="feat-input" value="' + a.minHistory + '"></label>' +
+          '<label>ไม่เตือน VJ ที่ปกติได้ต่ำกว่า (💎)<input id="mctATyp" type="number" min="0" class="feat-input" value="' + a.minTypical + '"></label></div>' +
+          '<h3 class="feat-section-title" style="margin-top:14px">แยกรายทีม (เว้นว่าง = ใช้ค่าหลัก)</h3><div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>ทีม</th><th>เปิด</th><th>สูงเกิน %</th><th>ต่ำเกิน %</th></tr></thead><tbody>' + (teamRows || '<tr><td colspan="4" class="feat-empty">ไม่มีทีม</td></tr>') + '</tbody></table></div></section>' +
+          '<section class="feat-card"><h3 class="feat-section-title">เตือน MC ทาง LINE เมื่อยังไม่กรอกคะแนนของคืนนั้น</h3>' +
+          (res.lineConfigured ? '' : '<div class="feat-note warn">ยังไม่ได้ตั้งค่า LINE (Token และกลุ่มผู้รับ) ในหน้าตั้งค่าการแจ้งเตือนเดิม</div>') +
+          '<div class="mct-form"><label><span><input type="checkbox" id="mctROn"' + (r.enabled ? ' checked' : '') + '> เปิดการเตือน</span></label>' +
+          '<label>เวลาที่เตือน (ชั่วโมง คั่นด้วย ,)<input id="mctRHours" class="feat-input" value="' + r.hours.join(', ') + '"><span class="feat-sub">เช่น 23, 3, 6 · ตัดรอบ 08:00</span></label>' +
+          '<label><span><input type="checkbox" id="mctRGroup"' + (r.useGroup ? ' checked' : '') + '> MC ที่ไม่มี LINE ID ให้ส่งเข้ากลุ่ม LINE</span></label></div>' +
+          '<p class="feat-sub" style="margin-top:8px">ตัวตั้งเวลา: ' + (res.triggerInstalled ? 'ติดตั้งแล้ว' : 'ยังไม่ติดตั้ง (ติดตั้งเมื่อเปิดการเตือนแล้วกดบันทึก)') + ' · ส่งล่าสุด: ' + last + '</p>' +
+          '<h3 class="feat-section-title" style="margin-top:14px">LINE ID ส่วนตัวของ MC (ไม่บังคับ)</h3><p class="feat-sub">MC ต้องเพิ่ม LINE OA ของบริษัทเป็นเพื่อนก่อน ใส่ User ID ที่ขึ้นต้นด้วย U</p>' +
+          '<div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>MC</th><th>LINE User ID</th></tr></thead><tbody>' + (idRows || '<tr><td colspan="2" class="feat-empty">ไม่พบชื่อ MC ในตารางกะเดือนนี้</td></tr>') + '</tbody></table></div>' +
+          '<div class="feat-row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="feat-btn" onclick="mctRemindPreview()"><i class="fa-solid fa-eye"></i> ดูว่าตอนนี้ใครยังไม่กรอก</button><button type="button" class="feat-btn" onclick="mctRemindSend()"><i class="fa-brands fa-line"></i> ส่งเตือนตอนนี้</button></div><div id="mctPreview"></div></section>' +
+          '<div class="feat-row" style="justify-content:flex-end"><button type="button" id="mctSaveSet" class="feat-btn primary" onclick="mctSetSave()"><i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่า</button></div>';
+      }
+      function mctSetSave() {
+        var q = function (id) { return document.getElementById(id); }, teams = {}, ids = {};
+        mctSet.teams.forEach(function (t, i) {
+          teams[t] = { enabled: document.querySelector('.mct-t-on[data-i="' + i + '"]').checked, highPct: document.querySelector('.mct-t-high[data-i="' + i + '"]').value, lowPct: document.querySelector('.mct-t-low[data-i="' + i + '"]').value };
+        });
+        mctSet.mcNames.forEach(function (n, i) { ids[n] = document.querySelector('.mct-lid[data-i="' + i + '"]').value.trim(); });
+        featCall('saveMcToolsSettings', [{
+          anomaly: { enabled: q('mctAOn').checked, highPct: q('mctAHigh').value, lowPct: q('mctALow').value, minHistory: q('mctAMin').value, minTypical: q('mctATyp').value, teams: teams },
+          remind: { enabled: q('mctROn').checked, hours: q('mctRHours').value, useGroup: q('mctRGroup').checked, lineIds: ids }
+        }], function (res) { showToast(res.message, 'success'); mctSetLoad(); }, null, q('mctSaveSet'));
+      }
+      function mctRemindPreview() {
+        featLoading('mctPreview');
+        featCall('runMcReminderNow', [false], function (res) {
+          var p = res.preview;
+          document.getElementById('mctPreview').innerHTML = p.teams.length ? '<div class="feat-table-wrap" style="margin-top:10px"><table class="feat-table"><thead><tr><th>ทีม (คืนวันที่ ' + featEsc(p.dateLabel) + ')</th><th>MC</th><th class="num">VJ ที่ยังไม่มีคะแนน</th></tr></thead><tbody>' +
+            p.teams.map(function (t) { return '<tr><td>' + featEsc(t.team) + '</td><td>' + featEsc(t.mcs.join(', ') || '-') + '</td><td class="num">' + (t.none ? 'ทั้งทีม (' + t.missing + ')' : t.missing) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+            : '<div class="feat-note" style="margin-top:10px">ทุกทีมกรอกคะแนนคืนวันที่ ' + featEsc(p.dateLabel) + ' ครบแล้ว</div>';
+        }, function (m) { featError('mctPreview', m); });
+      }
+      function mctRemindSend() {
+        if (!confirm('ส่ง LINE เตือน MC ที่ยังไม่กรอกตอนนี้?')) return;
+        featCall('runMcReminderNow', [true], function (res) { showToast(res.message, 'success'); mctSetLoad(); });
+      }
+    </script>
   </body>
 </html>
 
