@@ -3440,6 +3440,8 @@ function saveDailyDataImpl_(payload, sessionToken) {
     var teamName = payload.teamName || '';
     teamName = requireDailyEntryTeam_(sheet, teamName);
     requireDailyEntryDay_(sheet, date);
+    // DayLock.gs: a day approved and locked by an executive can't be changed.
+    if (typeof dayLockAssertOpen_ === 'function') dayLockAssertOpen_(sheet.getName(), date);
     var mcName = sessionUser.role === 'SUPER_ADMIN' ? payload.mcName || 'MC' : sessionUser.name;
     payload = Object.assign({}, payload, { teamName: teamName, mcName: mcName });
     validateAceBExportMetadata_(payload);
