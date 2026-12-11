@@ -417,6 +417,11 @@ function getAppNotifications(clientVersion, sessionToken) {
   try {
     requireRole_(sessionToken, 'ADMIN');
     requireMCPage_(sessionToken, 'notificationCenter');
+    // ผลลัพธ์เหมือนกันทุกผู้ใช้ เก็บแคช 5 นาที ลดการอ่านชีตซ้ำจากทุกหน้าจอที่เปิดค้าง
+    var notifCache = CacheService.getScriptCache();
+    var notifKey = 'APP_NOTIF_V1_' + (notifCache.get('APP_NOTIF_GEN') || '0') + '_' + String(clientVersion || '');
+    var notifHit = notifCache.get(notifKey);
+    if (notifHit) return JSON.parse(notifHit);
     var ss = openAppSpreadsheet_();
     var config = {};
     var configSheet = ss.getSheetByName('App_Config');
@@ -473,7 +478,7 @@ function getAppNotifications(clientVersion, sessionToken) {
     var latestVersion = config.latest_version || (clientVersion || '8.6.0').toString();
     var updateUrl = (config.update_url || '').toString().trim();
     if (updateUrl && !/^https:\/\//i.test(updateUrl)) updateUrl = '';
-    return {
+    var notifResult = {
       success: true,
       systemVersion: config.system_version || (clientVersion || '8.11.0').toString(),
       latestVersion: latestVersion,
@@ -481,6 +486,8 @@ function getAppNotifications(clientVersion, sessionToken) {
       updateUrl: updateUrl,
       announcements: announcements
     };
+    try { notifCache.put(notifKey, JSON.stringify(notifResult), 300); } catch (cacheErr) {}
+    return notifResult;
   } catch (err) {
     return { success: false, error: err.toString(), announcements: [] };
   }
@@ -804,6 +811,7 @@ function saveAdminNotificationSettings(payload, sessionToken) {
   var lock = LockService.getScriptLock();
   try {
     requireRole_(sessionToken, 'SUPER_ADMIN');
+    try { CacheService.getScriptCache().put('APP_NOTIF_GEN', String(Date.now()), 21600); } catch (genErr) {}
     if (!payload || typeof payload !== 'object')
       return { success: false, message: 'ข้อมูลตั้งค่าไม่ถูกต้อง' };
     var latestVersion = (payload.latestVersion || '').toString().trim();
@@ -2755,9 +2763,12 @@ function getVJProfilesMap_() {
 /** Read the VJ master columns B:M once per RPC and share it between profile/status maps. */
 function getVJMasterRows_() {
   if (appRequest_ && appRequest_.vjMasterRows) return appRequest_.vjMasterRows;
-  var sheet = openAppSpreadsheet_().getSheetByName('vj mc all');
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  var rows = sheet.getRange(2, 2, sheet.getLastRow() - 1, 12).getDisplayValues();
+  // Shared across requests for 2 minutes (versioned cache; writers call invalidateRevenueCache_).
+  var rows = appCachedRead_('vjmaster', 'B:M', 120, function () {
+    var sheet = openAppSpreadsheet_().getSheetByName('vj mc all');
+    if (!sheet || sheet.getLastRow() < 2) return [];
+    return sheet.getRange(2, 2, sheet.getLastRow() - 1, 12).getDisplayValues();
+  });
   if (appRequest_) appRequest_.vjMasterRows = rows;
   return rows;
 }
