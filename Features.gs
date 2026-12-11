@@ -2593,7 +2593,7 @@ function getMcSchedule(monthName, sessionToken) {
     list.sort(function (a, b) {
       return b.worked - a.worked || String(a.name).localeCompare(String(b.name));
     });
-    return {
+    var out = {
       success: true,
       sheetName: sheet.getName(),
       allSheets: getMonthlySheets_(ss).map(function (s) {
@@ -2604,7 +2604,135 @@ function getMcSchedule(monthName, sessionToken) {
       daysInMonth: daysInMonth,
       countedDays: counted,
       mcs: list,
-      unassigned: unassigned
+      unassigned: unassigned,
+      teams: Object.keys(parsed.mcRows).filter(function (t) {
+        return scope.all || mcCanSeeTeam_(scope, t);
+      }),
+      canPlan: user.role === 'SUPER_ADMIN' || user.role === 'ADMIN',
+      plan: featMcPlanRead_(sheet.getName(), scope),
+      compare: null
     };
+    out.compare = featMcCompare_(out, mcs);
+    return out;
+  });
+}
+
+/* MC shift plan (sheet MC_Plan: Month | Day | Team | MC | Updated By | Updated At) */
+var FEAT_MC_PLAN_SHEET_ = 'MC_Plan';
+var FEAT_MC_PLAN_HEADERS_ = ['Month', 'Day', 'Team', 'MC', 'Updated By', 'Updated At'];
+
+function featMcPlanSheet_(create) {
+  var ss = openAppSpreadsheet_();
+  var sh = ss.getSheetByName(FEAT_MC_PLAN_SHEET_);
+  if (!sh && create) {
+    sh = ss.insertSheet(FEAT_MC_PLAN_SHEET_);
+    sh.getRange(1, 1, 1, FEAT_MC_PLAN_HEADERS_.length).setValues([FEAT_MC_PLAN_HEADERS_]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** Plan for a month: { team: { day: 'name text' } }, limited to teams the user can see. */
+function featMcPlanRead_(monthName, scope) {
+  var sh = featMcPlanSheet_(false),
+    out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getDisplayValues();
+  rows.forEach(function (r) {
+    if (String(r[0]).trim() !== monthName) return;
+    var team = String(r[2]).trim(),
+      day = +r[1];
+    if (!team || !(day >= 1 && day <= 31) || !(scope.all || mcCanSeeTeam_(scope, team))) return;
+    (out[team] || (out[team] = {}))[day] = String(r[3]).trim();
+  });
+  return out;
+}
+
+/** Plan vs actual per MC, judged on counted (closed) days only. */
+function featMcCompare_(res, actual) {
+  var planned = {};
+  Object.keys(res.plan).forEach(function (team) {
+    Object.keys(res.plan[team]).forEach(function (d) {
+      featMcNames_(res.plan[team][d]).forEach(function (name) {
+        var key = featKey_(name);
+        var p = planned[key] || (planned[key] = { name: name, days: {} });
+        p.days[+d] = true;
+      });
+    });
+  });
+  var keys = {};
+  Object.keys(planned).forEach(function (k) {
+    keys[k] = true;
+  });
+  Object.keys(actual).forEach(function (k) {
+    keys[k] = true;
+  });
+  return Object.keys(keys)
+    .map(function (k) {
+      var p = planned[k] ? planned[k].days : {},
+        a = actual[k] ? actual[k].days : {};
+      var row = { name: (planned[k] || actual[k]).name, planned: 0, matched: 0, missed: [], extra: [], upcoming: 0 };
+      for (var d = 1; d <= res.daysInMonth; d++) {
+        if (p[d]) row.planned++;
+        if (d > res.countedDays) {
+          if (p[d]) row.upcoming++;
+          continue;
+        }
+        if (p[d] && a[d]) row.matched++;
+        else if (p[d]) row.missed.push(d);
+        else if (a[d]) row.extra.push(d);
+      }
+      var due = row.matched + row.missed.length;
+      row.pct = due ? Math.round((row.matched / due) * 100) : null;
+      return row;
+    })
+    .sort(function (x, y) {
+      return y.missed.length + y.extra.length - (x.missed.length + x.extra.length) || String(x.name).localeCompare(String(y.name));
+    });
+}
+
+/**
+ * Save the MC plan of one month. cells = [{ team, day, mc }]; the plan of every team in the
+ * payload is replaced (an empty mc clears that day). ADMIN may only plan teams in their scope.
+ */
+function saveMcPlan(monthName, cells, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'ADMIN');
+    var scope = mcAccessScope_(user);
+    var sheet = featMonthSheetByName_(openAppSpreadsheet_(), monthName);
+    var month = sheet.getName();
+    if (!Array.isArray(cells) || cells.length > 3000) throw new Error('ข้อมูลแผนไม่ถูกต้อง');
+    var teams = {},
+      add = [],
+      stamp = featFormat_(new Date(), 'yyyy-MM-dd HH:mm:ss');
+    cells.forEach(function (c) {
+      var team = String((c && c.team) || '').trim(),
+        day = Math.floor(+(c && c.day));
+      if (!team || !(day >= 1 && day <= 31)) throw new Error('ข้อมูลแผนไม่ถูกต้อง');
+      if (!scope.all && !mcCanSeeTeam_(scope, team)) throw new Error('ไม่มีสิทธิ์วางแผนทีม ' + team);
+      teams[team] = true;
+      var mc = String((c && c.mc) || '').trim().slice(0, 100);
+      if (mc) add.push([month, day, sheetText_(team), sheetText_(mc), sheetText_(user.name || user.username), stamp]);
+    });
+    return featWithLock_(function () {
+      var sh = featMcPlanSheet_(true);
+      var last = sh.getLastRow();
+      var keep = [];
+      if (last >= 2) {
+        keep = sh.getRange(2, 1, last - 1, FEAT_MC_PLAN_HEADERS_.length).getValues().filter(function (r) {
+          return !(String(r[0]).trim() === month && teams[String(r[2]).trim()]);
+        });
+        sh.getRange(2, 1, last - 1, FEAT_MC_PLAN_HEADERS_.length).clearContent();
+      }
+      var all = keep.concat(add);
+      if (all.length) {
+        sh.getRange(2, 1, all.length, FEAT_MC_PLAN_HEADERS_.length).setNumberFormat('@');
+        sh.getRange(2, 1, all.length, FEAT_MC_PLAN_HEADERS_.length).setValues(all.map(function (r) {
+          return r.map(String);
+        }));
+      }
+      featAudit_('MC_PLAN_SAVE', user, month, Object.keys(teams).join(', ') + ' · ' + add.length + ' ช่อง');
+      return { success: true, saved: add.length };
+    });
   });
 }

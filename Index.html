@@ -3239,6 +3239,8 @@
     .ms-table .ms-fut{opacity:.55}
     .ms-table td.ms-name{white-space:nowrap;font-weight:600}
     .ms-table td.ms-dates{min-width:160px;font-size:11px}
+    .ms-table input.ms-in{width:58px;font-size:11px;padding:2px 3px;border:1px solid #e2d8f1;border-radius:6px;background:#fff;color:#32164f}
+    td.ms-miss{color:#b91c1c}
     .feat-card{background:var(--ace-surface,#ffffff);border:1px solid var(--ace-border,#e2d8f1);border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(91,47,156,.08)}
     .feat-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
     .feat-title{font-size:1.05rem;font-weight:700;color:#3b0764;margin:0}
@@ -7510,7 +7512,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           <div class="feat-head">
             <div>
               <h2 class="feat-title"><i class="fa-solid fa-calendar-days"></i> ตารางงาน MC</h2>
-              <p class="feat-sub">ดึงจากแถว MC ของแต่ละทีมในชีตรายเดือน · วันหยุด = วันที่นับแล้ว (ปิดยอดแล้ว) ที่ไม่มีชื่อในแถว MC ทีมใดเลย</p>
+              <p class="feat-sub">ดึงจากแถว MC ของแต่ละทีมในชีตรายเดือน และเทียบกับแผนกะที่วางไว้ · วันหยุด = วันที่นับแล้ว (ปิดยอดแล้ว) ที่ไม่มีชื่อในแถว MC ทีมใดเลย</p>
             </div>
             <div class="feat-row">
               <select id="featMsMonth" class="feat-input" onchange="featLoadMcSchedule()"></select>
@@ -9237,7 +9239,53 @@ function featRenderMcSchedule() {
     (rows || '<tr><td colspan="' + (r.daysInMonth + 4) + '" class="feat-empty">ไม่พบชื่อ MC ในแถว MC ของเดือนนี้</td></tr>') +
     '</tbody></table></div></section>' +
     (un.length ? '<section class="feat-card"><h3 class="feat-section-title">วันที่ยังไม่ได้ใส่ชื่อ MC</h3><div class="feat-sub">' +
-      un.map(function (x) { return featEsc(x.team) + ' วันที่ ' + x.day; }).join(' · ') + '</div></section>' : '');
+      un.map(function (x) { return featEsc(x.team) + ' วันที่ ' + x.day; }).join(' · ') + '</div></section>' : '') +
+    featMcCompareHtml(r) + featMcPlanHtml(r, head);
+}
+function featMcCompareHtml(r) {
+  var rows = (r.compare || []).filter(function (c) { return c.planned; });
+  if (!rows.length) return '<section class="feat-card"><h3 class="feat-section-title">แผนกะ vs ทำจริง</h3><div class="feat-empty">ยังไม่มีแผนกะของเดือนนี้' + (r.canPlan ? ' · วางแผนได้ในตารางด้านล่าง' : '') + '</div></section>';
+  var all = r.compare || [];
+  var unplanned = all.filter(function (c) { return !c.planned && c.extra.length; });
+  return '<section class="feat-card"><h3 class="feat-section-title">แผนกะ vs ทำจริง (นับเฉพาะวันที่ปิดยอดแล้ว)</h3><div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>MC</th><th class="num">วางแผน (วัน)</th><th class="num">ตรงแผน</th><th style="min-width:110px">% ตรงแผน</th><th>ขาด (มีแผนแต่ไม่ได้ทำ)</th><th>เกินแผน (ทำโดยไม่มีแผน)</th><th class="num">ล่วงหน้า</th></tr></thead><tbody>' +
+    rows.concat(unplanned).map(function (c) {
+      return '<tr><td class="ms-name">' + featEsc(c.name) + '</td><td class="num">' + c.planned + '</td><td class="num">' + c.matched + '</td><td>' +
+        (c.pct == null ? '-' : featBar(c.pct) + '<span class="feat-sub">' + c.pct + '%</span>') + '</td><td class="ms-miss">' + featEsc(c.missed.join(', ') || '-') + '</td><td>' + featEsc(c.extra.join(', ') || '-') + '</td><td class="num">' + (c.upcoming || '-') + '</td></tr>';
+    }).join('') + '</tbody></table></div></section>';
+}
+function featMcPlanHtml(r, head) {
+  if (!r.canPlan || !(r.teams || []).length) return '';
+  var rows = r.teams.map(function (team, ti) {
+    var p = (r.plan || {})[team] || {}, cells = '';
+    for (var d = 1; d <= r.daysInMonth; d++) cells += '<td class="ms-d"><input class="ms-in" data-t="' + ti + '" data-d="' + d + '" value="' + featEsc(p[d] || '') + '" maxlength="100" aria-label="' + featEsc(team + ' วันที่ ' + d) + '"></td>';
+    return '<tr><td class="ms-name">' + featEsc(team) + '</td>' + cells + '</tr>';
+  }).join('');
+  return '<section class="feat-card"><div class="feat-head"><div><h3 class="feat-section-title">วางแผนกะ MC ล่วงหน้า</h3><p class="feat-sub">พิมพ์ชื่อ MC ในช่องของแต่ละวัน (หลายคนใช้ A/B) · ช่องว่าง = ไม่มีแผน · บันทึกแทนแผนเดิมของทีมที่แสดงอยู่</p></div>' +
+    '<div class="feat-row"><button type="button" class="feat-btn" onclick="featMcPlanCopyActual()"><i class="fa-solid fa-copy"></i> เติมจากที่ทำจริง</button><button type="button" class="feat-btn" id="featMsSave" onclick="featSaveMcPlan()"><i class="fa-solid fa-floppy-disk"></i> บันทึกแผน</button></div></div>' +
+    '<div class="feat-table-wrap"><table class="feat-table ms-table"><thead><tr><th>ทีม</th>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+}
+function featMcPlanCopyActual() {
+  var r = featState.mcSchedule;
+  if (!r) return;
+  var byTeamDay = {};
+  (r.mcs || []).forEach(function (m) { m.days.forEach(function (x) { x.teams.forEach(function (t) { var k = t + '|' + x.day; byTeamDay[k] = byTeamDay[k] ? byTeamDay[k] + '/' + m.name : m.name; }); }); });
+  document.querySelectorAll('#featMsBody .ms-in').forEach(function (el) {
+    var k = r.teams[+el.dataset.t] + '|' + el.dataset.d;
+    if (!el.value.trim() && byTeamDay[k]) el.value = byTeamDay[k];
+  });
+  showToast('เติมชื่อจากวันที่ทำจริงในช่องที่ว่างแล้ว ตรวจแล้วกดบันทึก', 'success');
+}
+function featSaveMcPlan() {
+  var r = featState.mcSchedule;
+  if (!r) return;
+  var cells = [];
+  document.querySelectorAll('#featMsBody .ms-in').forEach(function (el) {
+    cells.push({ team: r.teams[+el.dataset.t], day: +el.dataset.d, mc: el.value.trim() });
+  });
+  featCall('saveMcPlan', [r.sheetName, cells], function (res) {
+    showToast('บันทึกแผนกะแล้ว (' + res.saved + ' ช่อง)', 'success');
+    featLoadMcSchedule();
+  }, null, document.getElementById('featMsSave'));
 }
 
 /* ---------- edit history ---------- */
