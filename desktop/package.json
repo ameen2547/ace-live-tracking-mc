@@ -1,7 +1,7 @@
 {
   "name": "ace-live-tracking",
   "productName": "ACE LIVE Tracking",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "ACE LIVE Tracking desktop app",
   "author": "ACE LIVE",
   "main": "main.js",

@@ -2,7 +2,7 @@
 const { app, BrowserWindow, shell, Menu } = require('electron');
 const path = require('path');
 
-const APP_URL = 'https://script.google.com/a/macros/g.isma.ac.th/s/AKfycby0ME1wgUa20sq9iUOjK580spRg5MF4xam6CwNlRXZL0wiJ02r44UPrw1lwqG15kDO5/exec';
+const APP_URL = 'https://script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec';
 // Pages allowed inside the app window (the web app itself and Google sign-in). Everything else opens in the browser.
 const INSIDE = [/(^|\.)google\.com$/, /(^|\.)googleusercontent\.com$/, /(^|\.)gstatic\.com$/, /(^|\.)isma\.ac\.th$/];
 const CHROME_UA = 'Mozilla/5.0 (' + (process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64') +
