@@ -11440,6 +11440,187 @@ function featCopyAppLink() {
         }, function (m) { showToast(m, 'error'); btn.innerHTML = 'กู้คืน'; }, btn);
       }
     </script>
+    <!-- ACE OP work queue + executive dashboard (OpsExec.gs) -->
+    <style id="ace-opsexec-pack">
+      .ox-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      @media(min-width:900px){.ox-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      .ox-count{font-size:1.6rem;font-weight:800;color:#3b0764}
+      .ox-count.bad{color:#b91c1c}.ox-count.ok{color:#047857}
+      .ox-item{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #efe7f8;padding:9px 2px;font-size:.82rem;color:#3b0764}
+      .ox-item:last-child{border-bottom:0}
+      .ox-item .grow{flex:1;min-width:0}
+      .ox-kind{font-size:.68rem;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap}
+      .ox-kind.jump{background:#ffe4e6;color:#9f1239}.ox-kind.repeat{background:#fef3c7;color:#92400e}.ox-kind.copy{background:#ede9fe;color:#5b21b6}
+      .ox-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+      .ox-hero{background:linear-gradient(135deg,#5b2f9c,#7545bd);color:#fff;border-radius:18px;padding:16px}
+      .ox-hero .big{font-size:2rem;font-weight:800;line-height:1.1}
+      .ox-hero .sub{font-size:.78rem;opacity:.9}
+      .ox-up{color:#047857;font-weight:700}.ox-down{color:#b91c1c;font-weight:700}
+      .ox-hero .ox-up{color:#bbf7d0}.ox-hero .ox-down{color:#fecaca}
+      .ox-spark{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:10px}
+      .ox-spark span{flex:1;background:rgba(255,255,255,.55);border-radius:3px 3px 0 0;min-height:2px}
+      .ox-spark span.last{background:#fff}.ox-spark span.open{background:rgba(255,255,255,.25);outline:1px dashed #fff}
+      .ox-gauge{height:14px;background:#ede9fe;border-radius:8px;position:relative;overflow:hidden}
+      .ox-gauge>div{height:100%;border-radius:8px}
+      .ox-gauge .mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:#3b0764}
+      .ox-watch{border-left:4px solid #d97706;padding:6px 10px;margin:6px 0;background:#fffbeb;border-radius:8px;font-size:.8rem;color:#3b0764}
+      .ox-watch.l3{border-color:#dc2626;background:#fef2f2}
+    </style>
+    <script>
+      (function () {
+        if (typeof FEAT_PAGES === 'undefined') return;
+        var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+        var PAGES = [
+          { key: 'opsToday', btn: 'navBtnOpsToday', page: 'pageOpsToday', icon: 'fa-list-check', label: 'งานค้างวันนี้', roles: ['SUPER_ADMIN', 'OP', 'ADMIN'], load: function () { oxTodayLoad(); },
+            html: '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-list-check"></i> งานค้างวันนี้</h2><p class="feat-sub">รวมทุกอย่างที่ต้องทำไว้ที่เดียว: ทีมที่ยังไม่ส่งยอด ยอดที่ต้องตรวจ ยอดที่ตีกลับ และวันที่ยังไม่ปิดยอด</p></div>' +
+              '<div class="feat-row"><button type="button" class="feat-btn" onclick="oxTodayLoad()"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button></div></div></section><div id="oxTodayBody" class="space-y-6"></div>' },
+          { key: 'execDash', btn: 'navBtnExecDash', page: 'pageExecDash', icon: 'fa-gauge-high', label: 'ภาพรวมผู้บริหาร', roles: ['SUPER_ADMIN', 'OP'], load: function () { oxExecLoad(); },
+            html: '<div id="oxExecBody" class="space-y-4" style="max-width:720px;margin:0 auto"></div>' }
+        ];
+        var main = document.getElementById('mainAppContent');
+        var after = document.getElementById('navBtnDayLock') || document.getElementById('navBtnHealth') || document.getElementById('navBtnAutomation');
+        PAGES.forEach(function (p) {
+          FEAT_PAGES[p.key] = { btn: p.btn, page: p.page, roles: p.roles, load: p.load };
+          if (main && !document.getElementById(p.page)) {
+            var div = document.createElement('div');
+            div.id = p.page; div.className = 'hidden space-y-6'; div.innerHTML = p.html;
+            main.appendChild(div);
+          }
+          if (after && !document.getElementById(p.btn)) {
+            var b = document.createElement('button');
+            b.id = p.btn; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+            b.setAttribute('onclick', "switchNavPage('" + p.key + "')");
+            b.innerHTML = '<i class="fa-solid ' + p.icon + ' text-base"></i><span>' + p.label + '</span>';
+            after.parentNode.insertBefore(b, after.nextSibling); after = b;
+          }
+        });
+        try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+      })();
+
+      /* ---------- today's work ---------- */
+      var oxToday = null;
+      function oxTodayLoad() {
+        featLoading('oxTodayBody', 'กำลังรวบรวมงานค้าง...');
+        featCall('getOpsTodayWork', [], oxTodayRender, function (m) { featError('oxTodayBody', m); });
+      }
+      function oxCount(n, label, sub) {
+        return '<div class="feat-stat"><div class="k">' + featEsc(label) + '</div><div class="ox-count ' + (n ? 'bad' : 'ok') + '">' + (n ? n : '✓ 0') + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>';
+      }
+      function oxTeamList(list, partial) {
+        return list.map(function (p) {
+          return '<div class="ox-item"><div class="grow"><b>' + featEsc(p.team) + '</b>' + (p.mc ? ' <span class="feat-sub">MC: ' + featEsc(p.mc) + '</span>' : '') +
+            '<div class="feat-sub">' + (partial ? 'ขาด ' + p.vjs.length + ' คน: ' + featEsc(p.vjs.slice(0, 12).join(', ')) + (p.vjs.length > 12 ? ' …' : '') : 'ยังไม่ส่งทั้งทีม (' + p.vjs.length + ' คน)') + '</div></div></div>';
+        }).join('');
+      }
+      function oxKindLabel(k) { return { jump: 'ยอดกระโดด', repeat: 'ยอดซ้ำ', copy: 'วางซ้ำทั้งทีม' }[k] || k; }
+      function oxItemRow(it, i, withBox) {
+        return '<div class="ox-item">' + (withBox ? '<input type="checkbox" class="ox-pick" value="' + i + '" style="margin-top:3px">' : '') +
+          '<div class="grow"><span class="ox-kind ' + it.kind + '">' + oxKindLabel(it.kind) + '</span> <b>' + featEsc(it.team) + '</b> · ' +
+          (it.vj === '*' ? 'ทั้งทีม' : featEsc(it.vj) + ' = <b>' + featN(it.value) + '</b>' + (it.prev != null ? ' <span class="feat-sub">(วันก่อน ' + featN(it.prev) + ')</span>' : '')) +
+          '<div class="feat-sub">' + featEsc(it.month) + ' วันที่ ' + it.day + ' · ' + featEsc(it.reason) + '</div>' +
+          (it.note ? '<div class="feat-sub">ตีกลับโดย ' + featEsc(it.by) + ' ' + featEsc(it.at) + ': ' + featEsc(it.note) + '</div>' : '') + '</div></div>';
+      }
+      function oxTodayRender(r) {
+        oxToday = r;
+        var c = r.counts;
+        var o = r.overdue, f = r.filling;
+        var html = '<section class="feat-card"><div class="ox-kpis">' +
+          oxCount(c.overdueTeams, 'ทีมยังไม่ส่งยอด (เลยตัดรอบ)', 'ยอดวันที่ ' + o.day) +
+          oxCount(c.review, 'ยอดที่ต้องตรวจ', 'ยอดกระโดด / ซ้ำ') +
+          oxCount(c.returned, 'ตีกลับรอ MC แก้', '') +
+          oxCount(c.unclosed, 'วันที่ยังไม่ปิดยอด', featEsc(r.unclosed.month)) +
+          '</div><p class="feat-sub" style="margin-top:8px">อัปเดต ' + featEsc(r.now) + '</p></section>';
+        html += '<section class="feat-card"><h3 class="feat-section-title">1. ส่งยอดวันที่ ' + o.day + ' (ตัดรอบ 08:00 แล้ว)</h3>' +
+          (o.pending.length + o.partial.length ? oxTeamList(o.pending, false) + oxTeamList(o.partial, true) : '<div class="feat-note">ทุกทีมส่งครบแล้ว (' + o.submitted + ' ทีม)</div>') +
+          '<details style="margin-top:8px"><summary class="feat-sub">วันที่กำลังกรอก (' + f.day + '): ส่งแล้ว ' + f.submitted + ' ทีม · ยังไม่ส่ง ' + f.pending.length + ' · ไม่ครบ ' + f.partial.length + '</summary>' +
+          oxTeamList(f.pending, false) + oxTeamList(f.partial, true) + '</details></section>';
+        html += '<section class="feat-card"><h3 class="feat-section-title">2. ยอดที่ต้องตรวจ (' + r.toReviewTotal + ')</h3>' +
+          (r.toReview.length ? (r.canReview ? '<p class="feat-sub"><a href="#" onclick="oxPickAll(true);return false">เลือกทั้งหมด</a> · <a href="#" onclick="oxPickAll(false);return false">ล้าง</a></p>' : '') +
+            r.toReview.map(function (it, i) { return oxItemRow(it, i, r.canReview); }).join('') +
+            (r.canReview ? '<div class="ox-actions"><button type="button" class="feat-btn primary" id="oxConfirmBtn" onclick="oxDecide(\'confirm\')"><i class="fa-solid fa-check"></i> ยืนยันว่ายอดถูก</button>' +
+              '<button type="button" class="feat-btn danger" id="oxReturnBtn" onclick="oxDecide(\'return\')"><i class="fa-solid fa-rotate-left"></i> ตีกลับให้ MC แก้</button></div>' : '<div class="feat-note">OP หรือผู้บริหารเป็นผู้ยืนยัน/ตีกลับ</div>')
+            : '<div class="feat-note">ไม่มียอดผิดปกติใน ' + 4 + ' วันล่าสุด</div>') + '</section>';
+        html += '<section class="feat-card"><h3 class="feat-section-title">3. ตีกลับแล้ว รอ MC แก้ (' + r.returned.length + ')</h3>' +
+          (r.returned.length ? r.returned.map(function (it) { return oxItemRow(it, 0, false); }).join('') : '<div class="feat-note">ไม่มีรายการค้าง</div>') +
+          (r.fixed.length ? '<details style="margin-top:8px"><summary class="feat-sub">MC แก้แล้ว ' + r.fixed.length + ' รายการล่าสุด</summary>' +
+            r.fixed.map(function (x) { return '<div class="ox-item"><div class="grow">✅ ' + featEsc(x.team) + ' · ' + featEsc(x.vj === '*' ? 'ทั้งทีม' : x.vj) + ' วันที่ ' + x.day + ' <span class="feat-sub">(เดิม ' + featEsc(x.value) + ', ตีกลับ ' + featEsc(x.at) + ')</span></div></div>'; }).join('') + '</details>' : '') + '</section>';
+        var u = r.unclosed.days;
+        html += '<section class="feat-card"><h3 class="feat-section-title">4. วันที่ยังไม่ปิดยอด ' + featEsc(r.unclosed.month) + '</h3>' +
+          (u.length ? '<p style="color:#3b0764;font-size:.85rem">วันที่ ' + u.join(', ') + '</p>' +
+            (FEAT_PAGES.dayLock && featRole() === 'SUPER_ADMIN' || featRole() === 'ADMIN' ? '<button type="button" class="feat-btn" onclick="switchNavPage(\'dayLock\')"><i class="fa-solid fa-lock"></i> ไปหน้าปิดยอด</button>' : '<p class="feat-sub">ผู้บริหารเป็นผู้อนุมัติปิดยอด</p>')
+            : '<div class="feat-note">ปิดยอดครบทุกวันแล้ว</div>') + '</section>';
+        document.getElementById('oxTodayBody').innerHTML = html;
+      }
+      function oxPickAll(on) { document.querySelectorAll('.ox-pick').forEach(function (c) { c.checked = on; }); }
+      function oxDecide(action) {
+        var picked = Array.prototype.filter.call(document.querySelectorAll('.ox-pick'), function (c) { return c.checked; }).map(function (c) { return oxToday.toReview[Number(c.value)]; });
+        if (!picked.length) return showToast('กรุณาเลือกรายการก่อน', 'warning');
+        var note = '';
+        if (action === 'return') {
+          note = prompt('ตีกลับ ' + picked.length + ' รายการให้ MC แก้\nระบุสิ่งที่ต้องแก้ (จะส่งแจ้งเตือนทาง LINE):');
+          if (note == null) return;
+          if (!note.trim()) return showToast('กรุณาระบุเหตุผล', 'warning');
+        } else if (!confirm('ยืนยันว่ายอด ' + picked.length + ' รายการถูกต้อง?')) return;
+        var items = picked.map(function (it) { return { month: it.month, day: it.day, team: it.team, vj: it.vj, value: it.value }; });
+        featCall('reviewOpsItems', [items, action, note], function (res) { showToast(res.message, 'success'); oxTodayLoad(); }, null,
+          document.getElementById(action === 'confirm' ? 'oxConfirmBtn' : 'oxReturnBtn'));
+      }
+
+      /* ---------- executive dashboard ---------- */
+      function oxExecLoad() {
+        featLoading('oxExecBody', 'กำลังโหลดภาพรวม...');
+        featCall('getExecDashboard', [], oxExecRender, function (m) { featError('oxExecBody', m); });
+      }
+      function oxDelta(now, base, label) {
+        if (!base) return '<span class="feat-sub">' + label + ' -</span>';
+        var p = Math.round((now - base) / base * 100);
+        return '<span class="' + (p >= 0 ? 'ox-up' : 'ox-down') + '">' + (p >= 0 ? '▲ +' : '▼ ') + p + '%</span> ' + label;
+      }
+      function oxStatusColor(s) { return { achieved: '#16a34a', on_track: '#16a34a', at_risk: '#d97706', behind: '#dc2626' }[s] || '#7545bd'; }
+      function oxExecRender(r) {
+        var L = r.latest;
+        var closed = r.series.slice(0, 14);
+        var max = Math.max.apply(null, r.series.map(function (s) { return s.total; }).concat([1]));
+        var spark = '<div class="ox-spark">' + r.series.map(function (s, i) {
+          return '<span class="' + (s.open ? 'open' : i === 13 ? 'last' : '') + '" style="height:' + Math.max(2, s.total / max * 100) + '%" title="' + featEsc(s.label) + ': ' + featN(s.total) + '"></span>';
+        }).join('') + '</div><div class="sub" style="display:flex;justify-content:space-between"><span>' + featEsc(r.series[0].label) + '</span><span>14 วันล่าสุด</span><span>' + featEsc(r.live.label) + '</span></div>';
+        var html = '<section class="ox-hero"><div class="sub">ยอดวันที่ ' + featEsc(L.label) + ' (ปิดยอดแล้ว)</div><div class="big">' + featN(L.total) + ' 💎</div>' +
+          '<div class="sub" style="margin-top:4px">' + oxDelta(L.total, L.prev, 'จากวันก่อน') + ' · ' + oxDelta(L.total, L.weekAgo, 'จากสัปดาห์ก่อน') + ' · เฉลี่ย 7 วัน ' + featN(L.avg7) + '</div>' +
+          '<div class="sub" style="margin-top:6px">วันนี้ (' + featEsc(r.live.label) + ') กำลังกรอก: ' + featN(r.live.total) + ' · กรอกแล้ว ' + r.live.filled + '/' + r.live.rows + ' VJ</div>' + spark + '</section>';
+        var g = r.goal, p = r.pace;
+        if (g) {
+          var o = g.overall;
+          var pct = o.target ? Math.min(100, o.mtdPct) : 0;
+          html += '<section class="feat-card"><h3 class="feat-section-title">🎯 เทียบเป้า ' + featEsc(g.sheetName) + '</h3>' +
+            (o.target ? '<div style="display:flex;justify-content:space-between;font-size:.85rem;color:#3b0764"><b>' + featN(o.mtd) + ' / ' + featN(o.target) + '</b><span>' + o.mtdPct + '% ' + featStatusBadge(o.status) + '</span></div>' +
+              '<div class="ox-gauge" style="margin-top:6px"><div style="width:' + pct + '%;background:' + oxStatusColor(o.status) + '"></div><div class="mark" style="left:' + Math.min(100, g.expectedPct) + '%"></div></div>' +
+              '<p class="feat-sub" style="margin-top:4px">ผ่านไป ' + g.closedDays + '/' + g.daysInMonth + ' วัน (ขีด = ควรได้ ' + g.expectedPct + '%)</p>'
+              : '<div class="feat-note">ยังไม่ได้ตั้งเป้าเดือนนี้ ตั้งได้ที่แดชบอร์ด</div>') +
+            '<h3 class="feat-section-title" style="margin-top:14px">🔮 คาดการณ์สิ้นเดือน</h3><div class="feat-grid">' +
+            featStat('ตามค่าเฉลี่ยทั้งเดือน', featN(p.monthAvgProjected), o.target ? o.projectedPct + '% ของเป้า' : '') +
+            featStat('ตามความเร็ว 7 วันล่าสุด', featN(p.recentProjected), (p.recentPct != null ? p.recentPct + '% ของเป้า · ' : '') + 'วันละ ' + featN(p.recentAvgPerDay)) +
+            (o.target ? featStat('ต้องทำต่อวันให้ถึงเป้า', featN(p.requiredPerDay), 'เหลือ ' + p.remainingDays + ' วัน') : '') +
+            '</div>' + (o.target ? '<p style="margin-top:8px;font-size:.85rem;color:#3b0764">' +
+              (o.status === 'achieved' ? '✅ ถึงเป้าแล้ว' : Math.min(o.projected, p.recentProjected) >= o.target ? '✅ คาดว่าจะถึงเป้า' : Math.max(o.projected, p.recentProjected) >= o.target ? '🟡 อาจถึงเป้า ขึ้นกับความเร็วช่วงที่เหลือ' : '🔴 คาดว่าไม่ถึงเป้า ขาดประมาณ ' + featN(o.target - Math.max(o.projected, p.recentProjected))) + '</p>' : '') +
+            '</section>';
+        }
+        html += '<section class="feat-card"><h3 class="feat-section-title">👀 ทีมที่ต้องจับตา (' + r.watch.length + ')</h3>' +
+          (r.watch.length ? r.watch.map(function (w) { return '<div class="ox-watch' + (w.level >= 3 ? ' l3' : '') + '"><b>' + featEsc(w.team) + '</b><div>' + w.reasons.map(featEsc).join(' · ') + '</div></div>'; }).join('')
+            : '<div class="feat-note">ไม่มีทีมที่น่ากังวล</div>') + '</section>';
+        if (g && g.teams.length) {
+          html += '<section class="feat-card"><h3 class="feat-section-title">ทุกทีม: เดือนนี้เทียบเป้า</h3>' + g.teams.map(function (t) {
+            var w = t.target ? Math.min(100, t.mtdPct) : 0;
+            return '<div style="margin:8px 0;font-size:.8rem;color:#3b0764"><div style="display:flex;justify-content:space-between"><b>' + featEsc(t.team) + '</b><span>' + featN(t.mtd) + (t.target ? ' · ' + t.mtdPct + '%' : '') + '</span></div>' +
+              (t.target ? '<div class="ox-gauge" style="height:8px;margin-top:3px"><div style="width:' + w + '%;background:' + oxStatusColor(t.status) + '"></div><div class="mark" style="left:' + Math.min(100, g.expectedPct) + '%"></div></div>' : '') + '</div>';
+          }).join('') + '</section>';
+        }
+        html += '<section class="feat-card"><h3 class="feat-section-title">ยอดรายทีม วันที่ ' + featEsc(L.label) + '</h3><div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>ทีม</th><th class="num">ยอด</th><th class="num">เทียบวันก่อน</th></tr></thead><tbody>' +
+          r.teamToday.map(function (t) { return '<tr><td>' + featEsc(t.team) + '</td><td class="num">' + featN(t.total) + '</td><td class="num">' + oxDelta(t.total, t.prev, '') + '</td></tr>'; }).join('') +
+          '</tbody></table></div><p class="feat-sub" style="margin-top:8px">ส่งยอดวันที่ ' + r.submission.day + ': ครบ ' + r.submission.submitted + ' ทีม · ยังไม่ส่ง ' + r.submission.pending + ' · ไม่ครบ ' + r.submission.partial + ' · อัปเดต ' + featEsc(r.now) + '</p></section>' +
+          '<div style="text-align:center"><button type="button" class="feat-btn" onclick="oxExecLoad()"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button></div>';
+        document.getElementById('oxExecBody').innerHTML = html;
+      }
+    </script>
   </body>
 </html>
 
