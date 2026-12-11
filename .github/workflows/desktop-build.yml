@@ -33,3 +33,24 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.pattern }}
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v1.0.1
+          name: ACE LIVE Tracking Desktop 1.0.1
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            ดาวน์โหลดแอป ACE LIVE Tracking
+            - Windows: ACE-LIVE-Tracking-Setup-1.0.1.exe (ถ้าขึ้น "Windows protected your PC" กด More info > Run anyway)
+            - Mac: ACE-LIVE-Tracking-1.0.1.dmg (ครั้งแรกคลิกขวาที่แอป > Open)
+          files: out/*
