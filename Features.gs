@@ -27,7 +27,7 @@ var FEAT_DEFAULTS_ = {
   reminderLine: true,
   reminderEmail: true,
   dailySummaryEnabled: false,
-  dailySummaryHour: 9,
+  dailySummaryHour: 8,
   weeklySummaryEnabled: false,
   summaryLine: false,
   summaryEmail: true,
@@ -904,7 +904,7 @@ function saveAutomationSettings(settings, sessionToken) {
       FEAT_REMINDER_LINE: b(settings.reminderLine),
       FEAT_REMINDER_EMAIL: b(settings.reminderEmail),
       FEAT_DAILY_SUMMARY_ENABLED: b(settings.dailySummaryEnabled),
-      FEAT_DAILY_SUMMARY_HOUR: h(settings.dailySummaryHour, 9, 23),
+      FEAT_DAILY_SUMMARY_HOUR: h(settings.dailySummaryHour, 8, 23),
       FEAT_WEEKLY_SUMMARY_ENABLED: b(settings.weeklySummaryEnabled),
       FEAT_SUMMARY_LINE: b(settings.summaryLine),
       FEAT_SUMMARY_EMAIL: b(settings.summaryEmail),
@@ -1137,71 +1137,99 @@ function featEsc_(s) {
   });
 }
 
-/** Teams that have no figures yet for the given day. Unscoped: for scheduled jobs only. */
+/**
+ * Submission status of a day. A team is "pending" when none of its VJs has a figure yet and
+ * "partial" when some VJs still have an empty cell (OFF/HOLIDAY count as sent). Unscoped:
+ * for scheduled jobs only.
+ */
 function featPendingTeams_(day) {
   var ss = openAppSpreadsheet_();
   var sheet = featSheetForDate_(ss, day);
-  if (!sheet) return { sheetName: '', day: featParts_(day).d, pending: [], submitted: [] };
+  if (!sheet) return { sheetName: '', day: featParts_(day).d, pending: [], partial: [], submitted: [], missingVjs: 0 };
   var parsed = featParseMonth_(sheet);
   var d = featParts_(day).d;
   var col = parsed.dayCols[d];
-  var status = {};
+  var teams = {},
+    order = [];
   parsed.vjs.forEach(function (v) {
-    if (status[v.team] === undefined) status[v.team] = false;
+    if (!teams[v.team]) {
+      teams[v.team] = { team: v.team, sent: 0, missing: [] };
+      order.push(v.team);
+    }
     var raw = col === undefined ? '' : v.days[d];
-    if (raw !== '' && raw !== null && raw !== undefined && String(raw).trim() !== '') status[v.team] = true;
+    if (raw !== '' && raw !== null && raw !== undefined && String(raw).trim() !== '') teams[v.team].sent++;
+    else teams[v.team].missing.push(v.vj);
   });
-  var pending = [],
-    submitted = [];
-  Object.keys(status).forEach(function (t) {
-    (status[t] ? submitted : pending).push(t);
-  });
-  var withMc = pending.map(function (t) {
-    var mc = '';
+  var mcOf = function (t) {
     try {
-      mc = getMCNameFromTeamData_(ss, t) || '';
-    } catch (e) {}
-    return { team: t, mc: mc };
+      return getMCNameFromTeamData_(ss, t) || '';
+    } catch (e) {
+      return '';
+    }
+  };
+  var pending = [],
+    partial = [],
+    submitted = [],
+    missingVjs = 0;
+  order.forEach(function (t) {
+    var x = teams[t];
+    missingVjs += x.missing.length;
+    if (!x.sent) pending.push({ team: t, mc: mcOf(t), vjs: x.missing });
+    else if (x.missing.length) partial.push({ team: t, mc: mcOf(t), vjs: x.missing });
+    else submitted.push(t);
   });
-  return { sheetName: sheet.getName(), day: d, pending: withMc, submitted: submitted };
+  return { sheetName: sheet.getName(), day: d, pending: pending, partial: partial, submitted: submitted, missingVjs: missingVjs };
+}
+
+/** "ชื่อ1, ชื่อ2 ... +N" for LINE/email. */
+function featNameList_(names, max) {
+  max = max || 12;
+  var shown = names.slice(0, max).join(', ');
+  return names.length > max ? shown + ' และอีก ' + (names.length - max) + ' คน' : shown;
 }
 
 function featSendReminder_() {
   var s = featGetSettings_();
   var day = featOpenDay_();
   var r = featPendingTeams_(day);
-  if (!r.pending.length) return { sent: false, message: 'ทุกทีมส่งยอดแล้ว' };
+  if (!r.pending.length && !r.partial.length) return { sent: false, skipped: 'ทุกทีมส่งยอดครบแล้ว' };
   var dateLabel = featFormat_(day, 'd/M/yyyy');
-  var lines = r.pending.map(function (p, i) {
-    return i + 1 + '. ' + p.team + (p.mc ? ' (MC: ' + p.mc + ')' : '');
-  });
-  var text =
-    '⏰ ACE LIVE — เตือนส่งยอดก่อนตัดรอบ 08:00\nยอดวันที่ ' +
-    dateLabel +
-    '\nยังไม่ส่ง ' +
-    r.pending.length +
-    ' ทีม (ส่งแล้ว ' +
-    r.submitted.length +
-    ')\n' +
-    lines.join('\n');
+  var text = [
+    '⏰ ACE LIVE — เตือนส่งยอดก่อนตัดรอบ 08:00',
+    'ยอดวันที่ ' + dateLabel,
+    'ยังไม่ส่งทั้งทีม ' + r.pending.length + ' ทีม · ส่งไม่ครบ ' + r.partial.length + ' ทีม · VJ ที่ยังไม่มียอด ' + r.missingVjs + ' คน'
+  ];
+  if (r.pending.length) {
+    text.push('', '❌ ยังไม่ส่งทั้งทีม');
+    r.pending.forEach(function (p, i) {
+      text.push(i + 1 + '. ' + p.team + (p.mc ? ' (MC: ' + p.mc + ')' : '') + ' — ' + p.vjs.length + ' คน');
+    });
+  }
+  if (r.partial.length) {
+    text.push('', '⚠️ ส่งแล้วแต่ยังขาด VJ');
+    r.partial.forEach(function (p, i) {
+      text.push(i + 1 + '. ' + p.team + (p.mc ? ' (MC: ' + p.mc + ')' : '') + ': ' + featNameList_(p.vjs));
+    });
+  }
+  text = text.join('\n');
   var result = {};
   if (s.reminderLine) result.line = featSendLine_(text);
   if (s.reminderEmail) {
-    var html =
-      '<h3>⏰ เตือนส่งยอดก่อนตัดรอบ 08:00</h3><p>ยอดวันที่ <b>' +
-      featEsc_(dateLabel) +
-      '</b>: ยังไม่ส่ง ' +
-      r.pending.length +
-      ' ทีม (ส่งแล้ว ' +
-      r.submitted.length +
-      ')</p><ol>' +
-      r.pending
+    var rows = function (list, withNames) {
+      return list
         .map(function (p) {
-          return '<li>' + featEsc_(p.team) + (p.mc ? ' — MC: ' + featEsc_(p.mc) : '') + '</li>';
+          return '<li><b>' + featEsc_(p.team) + '</b>' + (p.mc ? ' — MC: ' + featEsc_(p.mc) : '') +
+            (withNames ? '<br><span style="color:#6b21a8">' + featEsc_(featNameList_(p.vjs, 40)) + '</span>' : ' (' + p.vjs.length + ' คน)') + '</li>';
         })
-        .join('') +
-      '</ol>';
-    result.email = featSendEmail_('[ACE LIVE] ยังไม่ส่งยอด ' + r.pending.length + ' ทีม (' + dateLabel + ')', text, html);
+        .join('');
+    };
+    var html =
+      '<div style="font-family:sans-serif;max-width:640px"><h3>⏰ เตือนส่งยอดก่อนตัดรอบ 08:00</h3><p>ยอดวันที่ <b>' + featEsc_(dateLabel) +
+      '</b> · VJ ที่ยังไม่มียอด <b>' + r.missingVjs + '</b> คน</p>' +
+      (r.pending.length ? '<h4>❌ ยังไม่ส่งทั้งทีม (' + r.pending.length + ')</h4><ol>' + rows(r.pending, false) + '</ol>' : '') +
+      (r.partial.length ? '<h4>⚠️ ส่งแล้วแต่ยังขาด VJ (' + r.partial.length + ')</h4><ol>' + rows(r.partial, true) + '</ol>' : '') +
+      '</div>';
+    result.email = featSendEmail_('[ACE LIVE] ยังไม่ส่งยอด ' + (r.pending.length + r.partial.length) + ' ทีม (' + dateLabel + ')', text, html);
   }
   return result;
 }
@@ -1347,6 +1375,12 @@ function featDeliverSummary_(report, subject) {
 function featSendDailySummary_() {
   var day = featLatestClosedDay_();
   var r = featSummaryReport_(day, day, 'สรุปยอดรายวัน');
+  // Morning executive summary: also who has not sent the day's figures, and goal progress.
+  [featSubmissionBlock_(day), featGoalSummaryBlock_(day)].forEach(function (block) {
+    if (!block) return;
+    r.text += '\n' + block.text;
+    r.html = r.html.replace(/<\/div>$/, block.html + '</div>');
+  });
   return featDeliverSummary_(r, '[ACE LIVE] สรุปยอดวันที่ ' + r.period);
 }
 
@@ -2261,6 +2295,7 @@ function clearAppCaches(sessionToken) {
 
 /** Called by invalidateRevenueFromEdit_ (Code.gs): a direct edit of the Profiles sheet refreshes avatars. */
 function featuresOnSheetEdit_(event) {
+  featLogSheetEdit_(event);
   try {
     var sheet = event && event.range && event.range.getSheet ? event.range.getSheet() : null;
     if (sheet) featBumpMonthRev_(sheet.getName());
@@ -2734,5 +2769,562 @@ function saveMcPlan(monthName, cells, sessionToken) {
       featAudit_('MC_PLAN_SAVE', user, month, Object.keys(teams).join(', ') + ' · ' + add.length + ' ช่อง');
       return { success: true, saved: add.length };
     });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 14. Team / overall goals with progress bars on the dashboard        */
+/* ------------------------------------------------------------------ */
+// Per-VJ goals are the existing KPI sheet (KPI page). Team goals and an overall company goal
+// are stored per month in Script Properties. A team without its own goal uses the sum of its
+// VJs' KPI, so the bars work before anyone sets a team goal.
+
+function featGoalsKey_(monthName) {
+  return 'FEAT_GOALS_' + String(monthName || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').substring(0, 60);
+}
+
+function featReadGoals_(monthName) {
+  try {
+    var g = JSON.parse(featProps_().getProperty(featGoalsKey_(monthName)) || 'null');
+    if (g && typeof g === 'object') return { teams: g.teams || {}, overall: Number(g.overall) || 0, by: g.by || '', at: g.at || '' };
+  } catch (e) {}
+  return { teams: {}, overall: 0, by: '', at: '' };
+}
+
+/** Progress for one month, limited to what scope may see. */
+function featGoalProgress_(sheet, scope) {
+  var f = featForecast_(sheet, scope);
+  var goals = featReadGoals_(sheet.getName());
+  var month = featSheetMonth_(sheet.getName());
+  var dim = f.daysInMonth,
+    closed = f.closedDays;
+  var teamGoal = {};
+  Object.keys(goals.teams).forEach(function (t) {
+    teamGoal[featKey_(t)] = Number(goals.teams[t]) || 0;
+  });
+  var sumTarget = 0,
+    sumMtd = 0;
+  var teams = f.teams.map(function (t) {
+    var own = teamGoal[featKey_(t.team)] || 0;
+    var target = own || t.target;
+    var p = featProject_(t.mtd, target, closed, dim);
+    p.team = t.team;
+    p.vjCount = t.vjCount;
+    p.source = own ? 'team' : t.target ? 'kpi' : 'none';
+    p.kpiSum = t.target;
+    sumTarget += target;
+    sumMtd += t.mtd;
+    return p;
+  });
+  teams.sort(function (a, b) {
+    return (b.mtdPct || -1) - (a.mtdPct || -1) || b.mtd - a.mtd;
+  });
+  var overallTarget = scope.all && goals.overall ? goals.overall : sumTarget;
+  var overall = featProject_(sumMtd, overallTarget, closed, dim);
+  overall.source = scope.all && goals.overall ? 'overall' : 'teams';
+  overall.expectedPct = dim ? Math.round((closed / dim) * 100) : 0;
+  var vjs = f.vjs.filter(function (v) {
+    return v.target > 0;
+  });
+  return {
+    sheetName: f.sheetName,
+    daysInMonth: dim,
+    closedDays: closed,
+    expectedPct: overall.expectedPct,
+    overall: overall,
+    teams: teams,
+    vjs: vjs,
+    vjsWithoutKpi: f.vjs.length - vjs.length,
+    updatedBy: goals.by,
+    updatedAt: goals.at,
+    month: month
+  };
+}
+
+/** Dashboard goal panel. VJs see only themselves; MC/OP see their teams. */
+function getGoalProgress(monthName, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'TEAM_READ');
+    var scope = mcAccessScope_(me);
+    var sheet = featMonthSheetByName_(openAppSpreadsheet_(), monthName);
+    var g = featGoalProgress_(sheet, scope);
+    var role = String(me.role || '');
+    var out = {
+      success: true,
+      sheetName: g.sheetName,
+      daysInMonth: g.daysInMonth,
+      closedDays: g.closedDays,
+      expectedPct: g.expectedPct,
+      overall: g.overall,
+      teams: g.teams,
+      vjsWithoutKpi: g.vjsWithoutKpi,
+      updatedBy: g.updatedBy,
+      updatedAt: g.updatedAt,
+      canEdit: role === 'SUPER_ADMIN' || role === 'ADMIN',
+      canEditOverall: role === 'SUPER_ADMIN'
+    };
+    if (role === 'VJ') {
+      out.mine = g.vjs;
+      out.teams = [];
+    } else {
+      // Furthest behind first (featForecast_ already sorts that way), then the best.
+      out.behind = g.vjs.filter(function (v) { return v.status === 'behind' || v.status === 'at_risk'; }).slice(0, 8);
+      out.top = g.vjs.slice().sort(function (a, b) { return (b.mtdPct || 0) - (a.mtdPct || 0); }).slice(0, 5);
+    }
+    return out;
+  });
+}
+
+/**
+ * goals = { teams: {team: number}, overall: number }. 0 or empty clears a goal.
+ * SUPER_ADMIN sets any team and the overall goal; MC (ADMIN) only their own teams.
+ */
+function saveTeamGoals(monthName, goals, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'ADMIN');
+    var scope = mcAccessScope_(me);
+    var sheet = featMonthSheetByName_(openAppSpreadsheet_(), monthName);
+    var name = sheet.getName();
+    var known = {};
+    featParseMonth_(sheet).teams.forEach(function (t) {
+      known[featKey_(t)] = t;
+    });
+    goals = goals || {};
+    var num = function (v) {
+      var n = Number(String(v == null ? '' : v).replace(/,/g, ''));
+      if (!isFinite(n) || n < 0 || n > 1e12) throw new Error('เป้าหมายต้องเป็นตัวเลข 0 ขึ้นไป');
+      return Math.round(n);
+    };
+    return featWithLock_(function () {
+      var cur = featReadGoals_(name);
+      var changes = [];
+      Object.keys(goals.teams || {}).slice(0, 300).forEach(function (t) {
+        var team = known[featKey_(t)];
+        if (!team) throw new Error('ไม่พบทีม ' + t + ' ในเดือน ' + name);
+        if (!mcCanSeeTeam_(scope, team)) throw new Error('ตั้งเป้าได้เฉพาะทีมของตัวเอง: ' + team);
+        var n = num(goals.teams[t]);
+        var old = Number(cur.teams[team]) || 0;
+        if (n === old) return;
+        if (n) cur.teams[team] = n;
+        else delete cur.teams[team];
+        changes.push(team + ' ' + featFmt_(old) + ' → ' + featFmt_(n));
+      });
+      if (goals.overall !== undefined && goals.overall !== null && goals.overall !== '') {
+        if (!featIsSuper_(me)) throw new Error('เป้ารวมทั้งบริษัทตั้งได้เฉพาะ SUPER_ADMIN');
+        var o = num(goals.overall);
+        if (o !== cur.overall) changes.push('เป้ารวม ' + featFmt_(cur.overall) + ' → ' + featFmt_(o));
+        cur.overall = o;
+      }
+      if (!changes.length) return { success: true, message: 'ไม่มีการเปลี่ยนแปลง' };
+      cur.by = me.name || me.username;
+      cur.at = featFormat_(new Date(), 'yyyy-MM-dd HH:mm');
+      var json = JSON.stringify(cur);
+      if (json.length > 8500) throw new Error('จำนวนทีมมากเกินไปสำหรับการเก็บเป้าหมาย');
+      featProps_().setProperty(featGoalsKey_(name), json);
+      featAudit_('GOAL_UPDATE', me, name, changes.join(' · ').substring(0, 1800));
+      return { success: true, message: 'บันทึกเป้าหมายแล้ว ' + changes.length + ' รายการ' };
+    });
+  });
+}
+
+/** Text + HTML block for the morning summary. */
+function featGoalSummaryBlock_(day) {
+  try {
+    var sheet = featSheetForDate_(openAppSpreadsheet_(), day);
+    if (!sheet) return null;
+    var g = featGoalProgress_(sheet, { all: true, teams: {} });
+    if (!g.overall.target && !g.teams.some(function (t) { return t.target; })) return null;
+    var bar = function (pct) {
+      var n = Math.max(0, Math.min(10, Math.round((Number(pct) || 0) / 10)));
+      return '▰▰▰▰▰▰▰▰▰▰'.substring(0, n) + '▱▱▱▱▱▱▱▱▱▱'.substring(0, 10 - n);
+    };
+    var text = ['', '🎯 ความคืบหน้าเป้าหมาย ' + g.sheetName + ' (ผ่านไป ' + g.closedDays + '/' + g.daysInMonth + ' วัน = ' + g.expectedPct + '%)'];
+    if (g.overall.target) text.push('รวม ' + bar(g.overall.mtdPct) + ' ' + g.overall.mtdPct + '% (' + featFmt_(g.overall.mtd) + ' / ' + featFmt_(g.overall.target) + ')');
+    var withTarget = g.teams.filter(function (t) { return t.target; });
+    withTarget.slice(0, 15).forEach(function (t) {
+      text.push((t.mtdPct >= g.expectedPct ? '🟢 ' : t.status === 'behind' ? '🔴 ' : '🟡 ') + t.team + ' ' + bar(t.mtdPct) + ' ' + t.mtdPct + '%');
+    });
+    var row = function (t) {
+      var pct = Math.max(0, Math.min(100, t.mtdPct || 0));
+      var color = t.mtdPct >= g.expectedPct ? '#16a34a' : t.status === 'behind' ? '#dc2626' : '#d97706';
+      return '<tr><td style="padding:4px 8px;white-space:nowrap">' + featEsc_(t.team || 'รวม') + '</td><td style="padding:4px 8px;width:60%">' +
+        '<div style="background:#ede9fe;border-radius:6px;height:12px;overflow:hidden"><div style="background:' + color + ';height:12px;width:' + pct + '%"></div></div></td>' +
+        '<td style="padding:4px 8px;text-align:right;white-space:nowrap">' + t.mtdPct + '% · ' + featFmt_(t.mtd) + ' / ' + featFmt_(t.target) + '</td></tr>';
+    };
+    var html = '<h3>🎯 ความคืบหน้าเป้าหมาย ' + featEsc_(g.sheetName) + '</h3><p style="color:#6b7280">ผ่านไป ' + g.closedDays + '/' + g.daysInMonth +
+      ' วัน (ควรได้ประมาณ ' + g.expectedPct + '%)</p><table style="width:100%;border-collapse:collapse">' +
+      (g.overall.target ? row({ team: 'รวมทั้งหมด', mtdPct: g.overall.mtdPct, mtd: g.overall.mtd, target: g.overall.target, status: g.overall.status }) : '') +
+      withTarget.slice(0, 30).map(row).join('') + '</table>';
+    return { text: text.join('\n'), html: html };
+  } catch (e) {
+    return null;
+  }
+}
+
+/** "Who still hasn't sent" block for the morning summary (the day being summarized). */
+function featSubmissionBlock_(day) {
+  try {
+    var r = featPendingTeams_(day);
+    var total = r.pending.length + r.partial.length + r.submitted.length;
+    if (!total) return null;
+    var text = ['', '📝 การส่งยอด: ส่งครบ ' + r.submitted.length + '/' + total + ' ทีม'];
+    var lines = r.pending.map(function (p) { return '❌ ' + p.team + (p.mc ? ' (MC: ' + p.mc + ')' : '') + ' ยังไม่ส่ง'; })
+      .concat(r.partial.map(function (p) { return '⚠️ ' + p.team + ' ขาด ' + p.vjs.length + ' คน: ' + featNameList_(p.vjs, 6); }));
+    text = text.concat(lines.slice(0, 20));
+    var html = '<h3>📝 การส่งยอด</h3><p>ส่งครบ <b>' + r.submitted.length + '/' + total + '</b> ทีม</p>' +
+      (lines.length ? '<ul>' + lines.slice(0, 40).map(function (l) { return '<li>' + featEsc_(l) + '</li>'; }).join('') + '</ul>' : '');
+    return { text: text.join('\n'), html: html };
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 15. Audit log: one timeline of who changed what, and when           */
+/* ------------------------------------------------------------------ */
+// Sources: System_Logs (logins, user management, settings, KPI, goals, profiles ...),
+// Edit_History (every daily figure saved through the app) and direct edits in the
+// spreadsheet itself (recorded by featuresOnSheetEdit_ into Edit_History as SHEET_EDIT).
+
+var FEAT_AUDIT_SKIP_SHEETS_ = ['System_Logs', 'Edit_History'];
+
+function featAuditTime_(v) {
+  if (v instanceof Date) return featFormat_(v, 'yyyy-MM-dd HH:mm:ss');
+  return String(v == null ? '' : v);
+}
+
+/** Records a direct spreadsheet edit (installable on-edit trigger). Never throws. */
+function featLogSheetEdit_(event) {
+  try {
+    var range = event && event.range;
+    if (!range || !range.getSheet) return;
+    var sheet = range.getSheet();
+    var name = sheet.getName();
+    if (FEAT_AUDIT_SKIP_SHEETS_.indexOf(name) >= 0) return;
+    var cells = range.getNumRows() * range.getNumColumns();
+    var who = '';
+    try { who = (event.user && event.user.getEmail && event.user.getEmail()) || ''; } catch (e) {}
+    if (!who) { try { who = Session.getActiveUser().getEmail() || ''; } catch (e) {} }
+    var secret = name === 'Admin_Users' && range.getColumn() <= 2 && range.getLastColumn() >= 2;
+    var oldV = cells === 1 ? event.oldValue : '';
+    var newV = cells === 1 ? (event.value !== undefined ? event.value : range.getDisplayValue()) : '';
+    if (secret) { oldV = oldV ? '••••' : ''; newV = newV ? '••••' : ''; }
+    var note = cells === 1 ? 'แก้ในชีตโดยตรง' : 'แก้ในชีตโดยตรง ' + cells + ' เซลล์';
+    var target = range.getA1Notation();
+    // Monthly sheets: name the VJ row and the team when the edit is inside one row.
+    var team = '';
+    if (range.getNumRows() === 1 && range.getRow() > 1 && typeof getMonthIndexFromSheetName_ === 'function' && getMonthIndexFromSheetName_(name) >= 0) {
+      var ab = sheet.getRange(range.getRow(), 1, 1, 2).getDisplayValues()[0];
+      team = ab[0];
+      if (ab[1]) target = ab[1] + ' (' + target + ')';
+    }
+    var log = featEditSheet_(sheet.getParent());
+    log.appendRow([
+      featFormat_(new Date(), 'yyyy-MM-dd HH:mm:ss'),
+      sheetText_(who || 'แก้ในชีต (ไม่ทราบบัญชี)', 200),
+      sheetText_(name, 50),
+      '',
+      sheetText_(String(team || ''), 200),
+      sheetText_(String(target), 200),
+      sheetText_(String(oldV == null ? '' : oldV), 100),
+      sheetText_(String(newV == null ? '' : newV), 100),
+      'SHEET_EDIT',
+      note
+    ]);
+  } catch (e) {
+    Logger.log('Sheet edit log error: ' + e);
+  }
+}
+
+/**
+ * filters = { from: 'yyyy-MM-dd', to: 'yyyy-MM-dd', user, kind: ''|'data'|'sheet'|'system'|'login', q, limit }.
+ * SUPER_ADMIN sees everything. MC (ADMIN) sees figure edits of their own teams and their own actions.
+ */
+function getAuditLog(filters, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'ADMIN');
+    var scope = mcAccessScope_(me);
+    var isSuper = featIsSuper_(me);
+    filters = filters || {};
+    var limit = Math.max(20, Math.min(1000, Number(filters.limit) || 300));
+    var from = /^\d{4}-\d{2}-\d{2}$/.test(filters.from || '') ? filters.from : '';
+    var to = /^\d{4}-\d{2}-\d{2}$/.test(filters.to || '') ? filters.to + ' 99' : '';
+    var who = String(filters.user || '').trim().toLowerCase();
+    var q = String(filters.q || '').trim().toLowerCase();
+    var kind = String(filters.kind || '');
+    var myNames = [String(me.username || '').toLowerCase(), String(me.name || '').toLowerCase()];
+    var ss = openAppSpreadsheet_();
+    var out = [],
+      users = {};
+    var inRange = function (t) {
+      return (!from || t >= from) && (!to || t <= to);
+    };
+    var keep = function (e) {
+      users[e.user] = true;
+      if (!inRange(e.time)) return;
+      if (who && String(e.user).toLowerCase().indexOf(who) < 0) return;
+      if (kind && e.kind !== kind) return;
+      if (q && (e.action + ' ' + e.target + ' ' + e.detail + ' ' + e.oldValue + ' ' + e.newValue).toLowerCase().indexOf(q) < 0) return;
+      out.push(e);
+    };
+    var tail = function (sheet, cols) {
+      if (!sheet || sheet.getLastRow() < 2) return [];
+      var last = sheet.getLastRow(),
+        start = Math.max(2, last - 4000 + 1);
+      return sheet.getRange(start, 1, last - start + 1, cols).getValues();
+    };
+    tail(ss.getSheetByName(FEAT_EDIT_SHEET_), 10).forEach(function (r) {
+      var sheetEdit = r[8] === 'SHEET_EDIT';
+      if (!isSuper && (sheetEdit || !mcCanSeeTeam_(scope, r[4]))) return;
+      keep({
+        time: featAuditTime_(r[0]),
+        user: String(r[1] || ''),
+        kind: sheetEdit ? 'sheet' : 'data',
+        action: sheetEdit ? 'แก้ในชีต' : r[8] === 'EDIT' ? 'แก้ยอด' : 'บันทึกยอด',
+        target: [r[2], r[3] ? 'วันที่ ' + r[3] : '', r[4], r[5]].filter(function (x) { return x !== '' && x != null; }).join(' · '),
+        oldValue: String(r[6] == null ? '' : r[6]),
+        newValue: String(r[7] == null ? '' : r[7]),
+        detail: String(r[9] || ''),
+        status: 'SUCCESS'
+      });
+    });
+    tail(ss.getSheetByName('System_Logs'), 6).forEach(function (r) {
+      var user = String(r[1] || 'System');
+      if (!isSuper && myNames.indexOf(user.toLowerCase()) < 0) return;
+      var action = String(r[2] || '');
+      keep({
+        time: featAuditTime_(r[0]),
+        user: user,
+        kind: /^LOGIN|LOGOUT|2FA_LOGIN|ACCOUNT_SIGN_OUT/.test(action) ? 'login' : 'system',
+        action: action,
+        target: String(r[3] || ''),
+        oldValue: '',
+        newValue: '',
+        detail: String(r[4] || ''),
+        status: String(r[5] || 'SUCCESS')
+      });
+    });
+    out.sort(function (a, b) { return a.time < b.time ? 1 : a.time > b.time ? -1 : 0; });
+    return {
+      success: true,
+      rows: out.slice(0, limit),
+      total: out.length,
+      users: Object.keys(users).filter(Boolean).sort().slice(0, 300),
+      isSuper: isSuper
+    };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 16. Two-step verification (TOTP, e.g. Google Authenticator)         */
+/* ------------------------------------------------------------------ */
+// Optional per account for ADMIN and SUPER_ADMIN. The secret lives in Script Properties
+// (FEAT_2FA_<username>), never in the sheet. loginUser (Code.gs) calls featTwoFactorGate_
+// after the password matches; the browser then sends the 6-digit code to verifyLoginOtp.
+
+var FEAT_2FA_ROLES_ = ['ADMIN', 'SUPER_ADMIN'];
+var FEAT_B32_ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function feat2faProp_(username) {
+  return 'FEAT_2FA_' + String(username || '').trim().toLowerCase().replace(/[^a-z0-9._@-]+/g, '_').substring(0, 80);
+}
+
+function feat2faRead_(username) {
+  try {
+    var v = JSON.parse(featProps_().getProperty(feat2faProp_(username)) || 'null');
+    return v && v.s ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function featB32Encode_(bytes) {
+  var bits = 0, value = 0, out = '';
+  for (var i = 0; i < bytes.length; i++) {
+    value = (value << 8) | (bytes[i] & 255);
+    bits += 8;
+    while (bits >= 5) {
+      out += FEAT_B32_.charAt((value >>> (bits - 5)) & 31);
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += FEAT_B32_.charAt((value << (5 - bits)) & 31);
+  return out;
+}
+
+function featB32Decode_(text) {
+  var clean = String(text || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  var bits = 0, value = 0, out = [];
+  for (var i = 0; i < clean.length; i++) {
+    value = (value << 5) | FEAT_B32_.indexOf(clean.charAt(i));
+    bits += 5;
+    if (bits >= 8) {
+      var b = (value >>> (bits - 8)) & 255;
+      out.push(b > 127 ? b - 256 : b);
+      bits -= 8;
+    }
+  }
+  return out;
+}
+
+function featNewSecret_() {
+  var seed = Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random();
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, seed).slice(0, 20);
+  return featB32Encode_(bytes);
+}
+
+/** RFC 6238 code (SHA-1, 30 s, 6 digits) for a time-step counter. */
+function featTotp_(secret, counter) {
+  var msg = [];
+  for (var i = 7; i >= 0; i--) {
+    var b = i >= 4 ? 0 : Math.floor(counter / Math.pow(256, i)) & 255;
+    msg.push(b > 127 ? b - 256 : b);
+  }
+  var h = Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_1, msg, featB32Decode_(secret));
+  var off = h[19] & 15;
+  var bin = ((h[off] & 127) << 24) | ((h[off + 1] & 255) << 16) | ((h[off + 2] & 255) << 8) | (h[off + 3] & 255);
+  return ('000000' + (bin % 1000000)).slice(-6);
+}
+
+/** Returns the matching time step (±1 step for clock drift) or -1. */
+function featTotpCheck_(secret, code, lastUsed) {
+  code = String(code || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(code)) return -1;
+  var now = Math.floor(Date.now() / 30000);
+  for (var d = -1; d <= 1; d++) {
+    var step = now + d;
+    if (lastUsed && step <= lastUsed) continue; // a code works once
+    if (featTotp_(secret, step) === code) return step;
+  }
+  return -1;
+}
+
+function featTicketKey_(ticket) {
+  return 'feat_otp_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(ticket))).substring(0, 40);
+}
+
+/** Called by loginUser after the password matched. Returns null when no code is needed. */
+function featTwoFactorGate_(username, name, role) {
+  var cfg = feat2faRead_(username);
+  if (!cfg || !cfg.on) return null;
+  var ticket = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put(featTicketKey_(ticket), JSON.stringify({ u: username, n: name, r: role, tries: 0 }), 300);
+  return {
+    success: false,
+    otpRequired: true,
+    otpTicket: ticket,
+    message: 'กรอกรหัส 6 หลักจากแอป Authenticator'
+  };
+}
+
+/** Second login step. No session yet, so it takes (ticket, code) only. */
+function verifyLoginOtp(ticket, code) {
+  try {
+    ticket = String(ticket || '');
+    if (ticket.length < 40 || ticket.length > 200) return { success: false, message: 'หมดเวลา กรุณาเข้าสู่ระบบใหม่', restart: true };
+    var cache = CacheService.getScriptCache();
+    var key = featTicketKey_(ticket);
+    var lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      var pending = JSON.parse(cache.get(key) || 'null');
+      if (!pending) return { success: false, message: 'หมดเวลา กรุณาเข้าสู่ระบบใหม่', restart: true };
+      var cfg = feat2faRead_(pending.u);
+      if (!cfg || !cfg.on) {
+        cache.remove(key);
+        return createLoginSession_(pending.u, pending.n, pending.r);
+      }
+      var step = featTotpCheck_(cfg.s, code, Number(cfg.last) || 0);
+      if (step < 0) {
+        pending.tries = (pending.tries || 0) + 1;
+        logSystemData_('2FA_FAILED', pending.n || pending.u, 'System', 'รหัสยืนยัน 2 ชั้นไม่ถูกต้อง ครั้งที่ ' + pending.tries, 'FAILED');
+        if (pending.tries >= 5) {
+          cache.remove(key);
+          return { success: false, message: 'กรอกรหัสผิดหลายครั้ง กรุณาเข้าสู่ระบบใหม่', restart: true };
+        }
+        cache.put(key, JSON.stringify(pending), 300);
+        return { success: false, message: 'รหัสไม่ถูกต้อง หรือหมดอายุแล้ว (เหลือ ' + (5 - pending.tries) + ' ครั้ง)' };
+      }
+      cache.remove(key);
+      cfg.last = step;
+      featProps_().setProperty(feat2faProp_(pending.u), JSON.stringify(cfg));
+    } finally {
+      lock.releaseLock();
+    }
+    return createLoginSession_(pending.u, pending.n, pending.r);
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + String((err && err.message) || err) };
+  }
+}
+
+/** 2FA status of an account. SUPER_ADMIN may pass another username. */
+function getTwoFactorStatus(username, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SESSION');
+    var target = String(username || '').trim() || me.username;
+    var self = target.toLowerCase() === String(me.username).toLowerCase();
+    if (!self && !featIsSuper_(me)) throw new Error('ดูได้เฉพาะบัญชีของตัวเอง');
+    var cfg = feat2faRead_(target);
+    var role = self ? me.role : ((featFindUser_(featReadUsers_(featUsersSheet_()), target) || {}).role || '');
+    return {
+      success: true,
+      username: target,
+      self: self,
+      available: FEAT_2FA_ROLES_.indexOf(String(role)) >= 0,
+      enabled: !!(cfg && cfg.on),
+      since: (cfg && cfg.on && cfg.at) || '',
+      canReset: !self && featIsSuper_(me) && !!(cfg && cfg.on)
+    };
+  });
+}
+
+/** Step 1 of turning 2FA on: new secret (not active until confirmed with a code). */
+function beginTwoFactorSetup(sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'ADMIN');
+    var cfg = feat2faRead_(me.username);
+    if (cfg && cfg.on) throw new Error('บัญชีนี้เปิดยืนยันตัวตน 2 ชั้นอยู่แล้ว');
+    var secret = featNewSecret_();
+    CacheService.getScriptCache().put('feat_2fa_setup_' + feat2faProp_(me.username), secret, 900);
+    var label = 'ACE LIVE:' + me.username;
+    return {
+      success: true,
+      secret: secret,
+      uri: 'otpauth://totp/' + encodeURIComponent(label) + '?secret=' + secret + '&issuer=' + encodeURIComponent('ACE LIVE') + '&digits=6&period=30'
+    };
+  });
+}
+
+/** Step 2: the first code from the app turns 2FA on. */
+function confirmTwoFactorSetup(code, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'ADMIN');
+    var secret = CacheService.getScriptCache().get('feat_2fa_setup_' + feat2faProp_(me.username));
+    if (!secret) throw new Error('หมดเวลาตั้งค่า กรุณากดเริ่มใหม่');
+    var step = featTotpCheck_(secret, code, 0);
+    if (step < 0) throw new Error('รหัสไม่ถูกต้อง ตรวจว่าเวลาในมือถือตรง แล้วลองรหัสใหม่');
+    featProps_().setProperty(feat2faProp_(me.username), JSON.stringify({ s: secret, on: true, at: featFormat_(new Date(), 'yyyy-MM-dd HH:mm'), last: step }));
+    CacheService.getScriptCache().remove('feat_2fa_setup_' + feat2faProp_(me.username));
+    featAudit_('2FA_ENABLE', me, 'Admin_Users', 'เปิดยืนยันตัวตน 2 ชั้น');
+    return { success: true, message: 'เปิดยืนยันตัวตน 2 ชั้นแล้ว ครั้งหน้าที่เข้าสู่ระบบจะถามรหัส 6 หลัก' };
+  });
+}
+
+/** Turn off for yourself (needs a current code), or SUPER_ADMIN resets another account (lost phone). */
+function disableTwoFactor(username, code, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SESSION');
+    var target = String(username || '').trim() || me.username;
+    var self = target.toLowerCase() === String(me.username).toLowerCase();
+    var cfg = feat2faRead_(target);
+    if (!cfg || !cfg.on) return { success: true, message: 'บัญชีนี้ไม่ได้เปิดยืนยันตัวตน 2 ชั้น' };
+    if (self) {
+      if (featTotpCheck_(cfg.s, code, Number(cfg.last) || 0) < 0) throw new Error('รหัส 6 หลักไม่ถูกต้อง');
+    } else if (!featIsSuper_(me)) {
+      throw new Error('รีเซ็ตของบัญชีอื่นได้เฉพาะ SUPER_ADMIN');
+    }
+    featProps_().deleteProperty(feat2faProp_(target));
+    featAudit_('2FA_DISABLE', me, 'Admin_Users', self ? 'ปิดยืนยันตัวตน 2 ชั้นของตัวเอง' : 'รีเซ็ตยืนยันตัวตน 2 ชั้นของ ' + target);
+    return { success: true, message: self ? 'ปิดยืนยันตัวตน 2 ชั้นแล้ว' : 'รีเซ็ต 2FA ของ ' + target + ' แล้ว' };
   });
 }

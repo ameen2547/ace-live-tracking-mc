@@ -1147,41 +1147,12 @@ function loginUser(username, password) {
         }
         cache.remove(cacheKey);
         var activeName = nameInSheet || storedUsername;
-        var sessionToken = Utilities.getUuid() + Utilities.getUuid();
-        var sessionKey =
-          'ace_session_' +
-          Utilities.base64EncodeWebSafe(
-            Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sessionToken)
-          ).substring(0, 40);
-        var sessionExpiresAt = Date.now() + 21600 * 1000;
-        CacheService.getScriptCache().put(
-          sessionKey,
-          JSON.stringify({
-            username: storedUsername,
-            name: activeName,
-            role: roleInSheet,
-            sessionExpiresAt: sessionExpiresAt
-          }),
-          21600
-        );
-        logSystemData_(
-          'LOGIN',
-          activeName,
-          'System',
-          'เข้าสู่ระบบสำเร็จ สถานะ: ' + roleInSheet,
-          'SUCCESS'
-        );
-        return {
-          success: true,
-          message: 'เข้าสู่ระบบสำเร็จ',
-          sessionToken: sessionToken,
-          sessionExpiresAt: sessionExpiresAt,
-          user: {
-            username: storedUsername,
-            name: activeName,
-            role: roleInSheet
-          }
-        };
+        // Features.gs: accounts with two-step verification get a one-time-code step first.
+        if (typeof featTwoFactorGate_ === 'function') {
+          var twoFactor = featTwoFactorGate_(storedUsername, activeName, roleInSheet);
+          if (twoFactor) return twoFactor;
+        }
+        return createLoginSession_(storedUsername, activeName, roleInSheet);
       }
     }
     cache.put(cacheKey, String(failedAttempts + 1), 600);
@@ -1313,6 +1284,45 @@ function roleAllowedForRequirement_(role, requirement) {
     SUPER_ADMIN: ['SUPER_ADMIN']
   };
   return (allowed[requirement || 'ADMIN'] || []).indexOf(role) >= 0;
+}
+
+/** Creates a 6-hour session for a verified account (password, plus 2FA code when enabled). */
+function createLoginSession_(storedUsername, activeName, roleInSheet) {
+  var sessionToken = Utilities.getUuid() + Utilities.getUuid();
+  var sessionKey =
+    'ace_session_' +
+    Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sessionToken)
+    ).substring(0, 40);
+  var sessionExpiresAt = Date.now() + 21600 * 1000;
+  CacheService.getScriptCache().put(
+    sessionKey,
+    JSON.stringify({
+      username: storedUsername,
+      name: activeName,
+      role: roleInSheet,
+      sessionExpiresAt: sessionExpiresAt
+    }),
+    21600
+  );
+  logSystemData_(
+    'LOGIN',
+    activeName,
+    'System',
+    'เข้าสู่ระบบสำเร็จ สถานะ: ' + roleInSheet,
+    'SUCCESS'
+  );
+  return {
+    success: true,
+    message: 'เข้าสู่ระบบสำเร็จ',
+    sessionToken: sessionToken,
+    sessionExpiresAt: sessionExpiresAt,
+    user: {
+      username: storedUsername,
+      name: activeName,
+      role: roleInSheet
+    }
+  };
 }
 
 function requireRole_(sessionToken, minimumRole) {
