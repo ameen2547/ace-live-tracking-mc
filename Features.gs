@@ -2518,3 +2518,93 @@ function featAppConfig_(keys) {
   } catch (e) {}
   return out;
 }
+
+/* ------------------------------------------------------------------ */
+/* MC work schedule: days on duty / days off per MC for a month        */
+/* ------------------------------------------------------------------ */
+
+/** Names written in a team's MC row cell ("A", "A/B", "A, B"); OFF/holiday marks are skipped. */
+function featMcNames_(value) {
+  var text = String(value == null ? '' : value).trim();
+  if (!text) return [];
+  return text
+    .split(/\s*(?:\/|,|\+|&|\n|และ)\s*/)
+    .map(function (s) {
+      return s.trim();
+    })
+    .filter(function (s) {
+      return s && !/^(off|holiday|หยุด|ลา|-+|0|x|n\/?a)$/i.test(s) && !/^\d+(\.\d+)?$/.test(s);
+    });
+}
+
+/**
+ * For each MC found in the MC rows of a monthly sheet: which days they worked (any team),
+ * how many, and how many days off within the counted days (closed days for the current
+ * month, whole month for past months).
+ */
+function getMcSchedule(monthName, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'TEAM_READ');
+    var scope = mcAccessScope_(user);
+    if (scope.vj) throw new Error('role นี้ไม่มีสิทธิ์ดูตารางงาน MC');
+    var ss = openAppSpreadsheet_();
+    var sheet = featMonthSheetByName_(ss, monthName);
+    var parsed = featParseMonth_(sheet);
+    var month = featSheetMonth_(sheet.getName());
+    var daysInMonth = month ? featDaysInMonth_(month.y, month.m) : 31;
+    var counted = month ? featClosedDaysInMonth_(month) : daysInMonth;
+    var mcs = {},
+      unassigned = [];
+    Object.keys(parsed.mcRows).forEach(function (team) {
+      if (!scope.all && !mcCanSeeTeam_(scope, team)) return;
+      var mcDays = (parsed.mcDays && parsed.mcDays[team]) || {};
+      for (var d = 1; d <= daysInMonth; d++) {
+        var names = featMcNames_(mcDays[d]);
+        if (!names.length && d <= counted) unassigned.push({ day: d, team: team });
+        names.forEach(function (name) {
+          var key = featKey_(name);
+          var m = mcs[key] || (mcs[key] = { name: name, days: {}, teams: {} });
+          (m.days[d] || (m.days[d] = [])).push(team);
+          m.teams[team] = true;
+        });
+      }
+    });
+    var list = Object.keys(mcs).map(function (key) {
+      var m = mcs[key];
+      var days = Object.keys(m.days)
+        .map(Number)
+        .sort(function (a, b) {
+          return a - b;
+        });
+      var worked = days.filter(function (d) {
+        return d <= counted;
+      }).length;
+      return {
+        name: m.name,
+        teams: Object.keys(m.teams),
+        days: days.map(function (d) {
+          return { day: d, teams: m.days[d] };
+        }),
+        worked: worked,
+        planned: days.length - worked,
+        off: Math.max(0, counted - worked)
+      };
+    });
+    list.sort(function (a, b) {
+      return b.worked - a.worked || String(a.name).localeCompare(String(b.name));
+    });
+    return {
+      success: true,
+      sheetName: sheet.getName(),
+      allSheets: getMonthlySheets_(ss).map(function (s) {
+        return s.getName();
+      }),
+      year: month ? month.y : null,
+      month: month ? month.m : null,
+      daysInMonth: daysInMonth,
+      countedDays: counted,
+      mcs: list,
+      unassigned: unassigned
+    };
+  });
+}
