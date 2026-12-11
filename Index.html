@@ -3403,6 +3403,11 @@
     .feat-linkbox{position:fixed;inset:auto 12px 90px 12px;z-index:9999;display:flex;justify-content:center}
     .feat-linkbox-in{background:#fff;border:1px solid #ddd0f3;border-radius:14px;box-shadow:0 10px 30px -10px rgba(59,7,100,.4);padding:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:560px;width:100%}
     .feat-linkbox-in input{flex:1 1 220px;min-width:0;border:1px solid #ddd0f3;border-radius:8px;padding:6px 8px;font-size:.78rem}
+    .feat-desk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+    .feat-desk{border:1px solid #e7dff1;border-radius:14px;padding:12px 14px;font-size:.82rem;background:#fff}
+    .feat-desk ol{margin:8px 0 0 18px;list-style:decimal;line-height:1.7}
+    .feat-desk.feat-desk-on{border-color:#7545bd;box-shadow:0 0 0 2px rgba(117,69,189,.25)}
+    .feat-desk.feat-desk-on > b:first-child::after{content:"  · เครื่องนี้";color:#7545bd;font-size:.72rem}
     /* Team report pages (A4 210x295mm), Official Management Report look */
     .rp-preview{overflow:hidden;background:#e9e3f3;border-radius:16px;padding:12px 4px}
     .rp-scale{position:relative}
@@ -4334,6 +4339,15 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           class="hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3"
         >
           <i class="fa-solid fa-heart-pulse text-base"></i><span>สุขภาพระบบ</span>
+        </button>
+        <button
+          id="navBtnDesktop"
+          type="button"
+          data-mobile-overflow="true"
+          onclick="switchNavPage('desktop')"
+          class="hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3"
+        >
+          <i class="fa-solid fa-desktop text-base"></i><span>ติดตั้งบน PC / Mac</span>
         </button>
         <button
           id="navBtnChangePassword"
@@ -7673,6 +7687,34 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           </form>
         </section>
       </div>
+      <div id="pageDesktop" class="hidden space-y-6">
+        <section class="feat-card">
+          <div class="feat-head">
+            <div>
+              <h2 class="feat-title"><i class="fa-solid fa-desktop"></i> ติดตั้งบน PC / Mac</h2>
+              <p class="feat-sub">เปิดระบบเป็นแอปในหน้าต่างของตัวเอง มีไอคอนบน Desktop / Dock / Taskbar · <span id="featDeskDetected"></span></p>
+            </div>
+            <button type="button" class="feat-btn" onclick="featCopyAppLink()"><i class="fa-solid fa-link"></i> คัดลอกลิงก์แอป</button>
+          </div>
+        </section>
+        <section class="feat-card">
+          <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-bolt"></i> วิธีที่ 1: ดาวน์โหลดไฟล์ทางลัด (ง่ายที่สุด)</h3>
+          <p class="feat-sub">ดับเบิลคลิกไฟล์แล้วระบบจะเปิดในเบราว์เซอร์ วางไฟล์ไว้ที่ Desktop หรือลากไปไว้ที่ Dock ได้</p>
+          <div class="feat-row" style="margin-top:12px">
+            <button type="button" class="feat-btn primary" onclick="featDownloadShortcut('win')"><i class="fa-brands fa-windows"></i> ดาวน์โหลดสำหรับ Windows (.url)</button>
+            <button type="button" class="feat-btn primary" onclick="featDownloadShortcut('mac')"><i class="fa-brands fa-apple"></i> ดาวน์โหลดสำหรับ Mac (.webloc)</button>
+          </div>
+        </section>
+        <section class="feat-card">
+          <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-window-maximize"></i> วิธีที่ 2: ติดตั้งเป็นแอป (หน้าต่างแยก ไม่มีแถบเบราว์เซอร์)</h3>
+          <div class="feat-desk-grid">
+            <div class="feat-desk" data-os="win mac" data-br="chrome"><b><i class="fa-brands fa-chrome"></i> Chrome (Windows / Mac)</b><ol><li>เปิดลิงก์แอปใน Chrome</li><li>กดเมนู ⋮ มุมขวาบน → <b>แคสต์ บันทึก และแชร์</b> (Cast, save and share)</li><li>เลือก <b>ติดตั้งหน้าเว็บเป็นแอป</b> (Install page as app) แล้วกดติดตั้ง</li><li>ไอคอนจะอยู่บน Desktop / Start menu / Launchpad</li></ol></div>
+            <div class="feat-desk" data-os="win mac" data-br="edge"><b><i class="fa-brands fa-edge"></i> Microsoft Edge</b><ol><li>เปิดลิงก์แอปใน Edge</li><li>กดเมนู ⋯ → <b>แอป</b> (Apps) → <b>ติดตั้งไซต์นี้เป็นแอป</b></li><li>ปักหมุดไว้ที่ Taskbar ได้</li></ol></div>
+            <div class="feat-desk" data-os="mac" data-br="safari"><b><i class="fa-brands fa-safari"></i> Safari (Mac, macOS Sonoma ขึ้นไป)</b><ol><li>เปิดลิงก์แอปใน Safari</li><li>เมนู <b>ไฟล์ → เพิ่มไปที่ Dock</b> (File → Add to Dock)</li><li>แอปจะอยู่ใน Dock และ Launchpad</li></ol></div>
+          </div>
+          <p class="feat-sub" style="margin-top:10px">หมายเหตุ: ระบบรันบน Google Apps Script จึงไม่มีไฟล์ติดตั้ง .exe / .dmg ทั้งสองวิธีนี้ใช้ลิงก์เดิม อัปเดตระบบเมื่อไหร่ เครื่องทุกเครื่องได้เวอร์ชันใหม่ทันที ไม่ต้องติดตั้งซ้ำ</p>
+        </section>
+      </div>
       <div id="pageProfiles" class="hidden space-y-6">
         <section class="feat-card">
           <div class="feat-head">
@@ -8770,6 +8812,7 @@ var FEAT_PAGES = {
   changePassword: { btn: 'navBtnChangePassword', page: 'pageChangePassword', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadAccount(); } },
   profiles: { btn: 'navBtnProfiles', page: 'pageProfiles', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadProfiles(); } },
   health: { btn: 'navBtnHealth', page: 'pageHealth', roles: ['SUPER_ADMIN'], load: function () { featLoadHealth(); } },
+  desktop: { btn: 'navBtnDesktop', page: 'pageDesktop', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { featLoadDesktop(); } },
   teamReport: { btn: 'navBtnTeamReport', page: 'pageTeamReport', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { featRpInit(); } }
 };
 function featRole() { return String((loggedUserInfo && loggedUserInfo.role) || '').toUpperCase(); }
@@ -10197,6 +10240,47 @@ function featCopyPageLink() {
   var main = document.getElementById('mainAppContent');
   if (main) main.insertBefore(b, main.firstChild);
 })();
+/* ---------- install on PC / Mac ---------- */
+function featOs() {
+  var ua = navigator.userAgent || '';
+  var os = /Windows/.test(ua) ? 'win' : (/Macintosh|Mac OS X/.test(ua) && !(navigator.maxTouchPoints > 1)) ? 'mac' : /iPhone|iPad|Android/.test(ua) || navigator.maxTouchPoints > 1 ? 'mobile' : 'other';
+  var br = /Edg\//.test(ua) ? 'edge' : /Chrome\//.test(ua) ? 'chrome' : /Safari\//.test(ua) ? 'safari' : /Firefox\//.test(ua) ? 'firefox' : 'other';
+  return { os: os, br: br };
+}
+function featAppUrl(cb) {
+  if (featState.appUrl) return cb(featState.appUrl);
+  featCall('getAppLinkBase', [], function (r) { featState.appUrl = (r.url || '').split('?')[0]; cb(featState.appUrl); });
+}
+function featLoadDesktop() {
+  var env = featOs();
+  var hint = document.getElementById('featDeskDetected');
+  var name = { win: 'Windows', mac: 'Mac', mobile: 'มือถือ/แท็บเล็ต', other: 'คอมพิวเตอร์' }[env.os] + ' · ' + ({ edge: 'Edge', chrome: 'Chrome', safari: 'Safari', firefox: 'Firefox', other: 'เบราว์เซอร์' })[env.br];
+  if (hint) hint.textContent = 'เครื่องนี้: ' + name;
+  document.querySelectorAll('#pageDesktop [data-os]').forEach(function (el) {
+    el.classList.toggle('feat-desk-on', el.getAttribute('data-os').split(' ').indexOf(env.os === 'mac' ? 'mac' : 'win') >= 0 && (el.getAttribute('data-br') || '').split(' ').indexOf(env.br) >= 0);
+  });
+}
+function featDownloadShortcut(kind) {
+  featAppUrl(function (url) {
+    if (!url) return showToast('ยังหาลิงก์ของแอปไม่ได้ (ต้องเปิดผ่านลิงก์ Deploy)', 'error');
+    var name, body, type;
+    if (kind === 'win') {
+      name = 'ACE LIVE Tracking.url'; type = 'application/octet-stream';
+      body = '[InternetShortcut]\r\nURL=' + url + '\r\nIconIndex=0\r\n';
+    } else {
+      name = 'ACE LIVE Tracking.webloc'; type = 'application/xml';
+      body = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>URL</key><string>' + featEsc(url) + '</string></dict></plist>\n';
+    }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type: type })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    showToast('ดาวน์โหลดไฟล์ทางลัดแล้ว ย้ายไปไว้ที่ Desktop ได้เลย', 'success');
+  });
+}
+function featCopyAppLink() {
+  featAppUrl(function (url) { if (url) featCopyText(url); else showToast('ยังหาลิงก์ของแอปไม่ได้', 'error'); });
+}
 /* ===== /feature pack ===== */
 
     </script>
