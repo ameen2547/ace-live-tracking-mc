@@ -1387,6 +1387,8 @@ function featSendDailySummary_() {
 }
 
 function featSendWeeklySummary_() {
+  // OpsExec.gs: same summary plus charts (email) and text bars (LINE).
+  if (typeof opsWeeklySummary_ === 'function') return opsWeeklySummary_();
   var end = featLatestClosedDay_();
   var r = featSummaryReport_(featAddDays_(end, -6), end, 'สรุปยอดรายสัปดาห์');
   return featDeliverSummary_(r, '[ACE LIVE] สรุปยอดรายสัปดาห์ ' + r.period);
