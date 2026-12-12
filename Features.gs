@@ -796,6 +796,8 @@ function checkDailyAnomalies(payload, sessionToken) {
     var sheet = getTargetSheet_(payload.targetSheetName || payload.sheetName);
     if (!sheet) return { success: true, anomalies: [] };
     var parsed = featParseMonth_(sheet);
+    // McTools.gs: configurable thresholds (per team, on/off) when that file is installed.
+    if (typeof mcAnomalyCheck_ === 'function') return mcAnomalyCheck_(payload, parsed);
     var byRow = {};
     parsed.vjs.forEach(function (v) {
       byRow[v.row] = v;
