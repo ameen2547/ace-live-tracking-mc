@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'com.acelive.app'
+  compileSdk 34
+  defaultConfig { applicationId 'com.acelive.app'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0.0' }
+  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+}
