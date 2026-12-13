@@ -1752,6 +1752,10 @@ function featuresDecorateOutput_(output) {
       output.addMetaTag(tag[0], tag[1]);
     } catch (e) {}
   });
+  // Mobile app (GitHub Pages home-screen wrapper) embeds /exec in an iframe.
+  try {
+    output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  } catch (e) {}
   try {
     var icon = featAppIconUrl_();
     if (icon) output.setFaviconUrl(icon);
