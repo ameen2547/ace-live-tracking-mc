@@ -11075,7 +11075,7 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var DICT_VERSION = '532f186c13';
+        var DICT_VERSION = '1c8765c00f';
         var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
         var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
         var has = Object.prototype.hasOwnProperty;
@@ -12743,7 +12743,7 @@ function featCopyAppLink() {
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-ver1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-13-avatar1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
@@ -12773,6 +12773,153 @@ function featCopyAppLink() {
         setTimeout(check, 20000);
         setInterval(check, 5 * 60000);
         document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      })();
+    </script>
+    <script>
+      /* ACE avatars on every page: TikTok profile picture next to every VJ name; company logo when none. */
+      (function () {
+        var CACHE = 'ace_av_img_v1', IDX = 'ace_av_index_v1', OK_TTL = 7 * 864e5, MISS_TTL = 864e5;
+        var LOGO_URL = 'https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
+        var SKIP = 'select,option,input,textarea,script,style,svg,canvas,.official-sheet,[contenteditable],.ace-av-skip,.feat-who,.report-identity,.feat-avatar,#loginOverlay';
+        var store = function () { try { return window.aceLocalStorage || window.localStorage; } catch (e) { return null; } };
+        var readJ = function (k) { try { return JSON.parse((store() && store().getItem(k)) || 'null'); } catch (e) { return null; } };
+        var writeJ = function (k, v) { try { store() && store().setItem(k, JSON.stringify(v)); } catch (e) {} };
+        var names = {}, imgCache = readJ(CACHE) || {}, waiting = {}, queue = [], active = 0, logo = '';
+        var norm = function (s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+        function logoSrc() {
+          if (logo) return logo;
+          var el = document.querySelector('header img[src^="data:image/jpeg"], img[src^="data:image/jpeg"]');
+          logo = el && el.getAttribute('src') && el.getAttribute('src').length < 300000 ? el.getAttribute('src') : LOGO_URL;
+          return logo;
+        }
+        function setIndex(res) {
+          names = {};
+          Object.keys(res.vj || {}).forEach(function (n) { if (norm(n)) names[norm(n)] = res.vj[n] || ''; });
+          (res.users || []).forEach(function (n) { if (norm(n) && !(norm(n) in names)) names[norm(n)] = ''; });
+        }
+        function saveCache() {
+          var keys = Object.keys(imgCache);
+          if (keys.length > 400) keys.sort(function (a, b) { return imgCache[a].t - imgCache[b].t; }).slice(0, keys.length - 400).forEach(function (k) { delete imgCache[k]; });
+          writeJ(CACHE, imgCache);
+        }
+        function cached(id) {
+          var c = imgCache[id];
+          if (!c) return null;
+          if (Date.now() - c.t > (c.d ? OK_TTL : MISS_TTL)) return null;
+          return c.d || logoSrc();
+        }
+        function paint(id, src) {
+          (waiting[id] || []).forEach(function (img) { if (img.isConnected) img.src = src; });
+          delete waiting[id];
+        }
+        function pump() {
+          while (active < 4 && queue.length) {
+            (function (id) {
+              active++;
+              var im = new Image(), done = false;
+              var finish = function (data) {
+                if (done) return; done = true; active--;
+                imgCache[id] = { d: data, t: Date.now() };
+                saveCache();
+                paint(id, data || logoSrc());
+                pump();
+              };
+              im.crossOrigin = 'anonymous';
+              im.onload = function () {
+                try {
+                  var c = document.createElement('canvas'); c.width = c.height = 64;
+                  var s = Math.min(im.naturalWidth, im.naturalHeight) || 64;
+                  c.getContext('2d').drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 64, 64);
+                  finish(c.toDataURL('image/jpeg', 0.82));
+                } catch (e) { finish(''); }
+              };
+              im.onerror = function () { finish(''); };
+              setTimeout(function () { finish(''); }, 15000);
+              im.src = 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false';
+            })(queue.shift());
+          }
+        }
+        function srcFor(id, img) {
+          if (!id) return logoSrc();
+          var c = cached(id);
+          if (c) return c;
+          if (!waiting[id]) { waiting[id] = []; queue.push(id); }
+          waiting[id].push(img);
+          setTimeout(pump, 0);
+          return logoSrc();
+        }
+        function decorate(el, key) {
+          var id = names[key], img = document.createElement('img');
+          img.className = 'ace-av' + (id ? '' : ' ace-av-logo');
+          img.alt = ''; img.setAttribute('aria-hidden', 'true'); img.loading = 'lazy'; img.decoding = 'async';
+          img.onerror = function () { this.onerror = null; this.src = LOGO_URL; };
+          img.src = srcFor(id, img);
+          el.insertBefore(img, el.firstChild);
+          el.setAttribute('data-ace-av', key);
+        }
+        function scanFeatAvatars(root) {
+          var spans = root.querySelectorAll('.feat-who > .feat-avatar:not([data-ace-av])');
+          for (var i = 0; i < spans.length; i++) {
+            var sp = spans[i];
+            if (sp.querySelector('img')) { sp.setAttribute('data-ace-av', '1'); continue; }
+            var label = sp.nextElementSibling, key = norm(label && label.textContent);
+            if (!(key in names)) continue;
+            var id = names[key], img = document.createElement('img');
+            img.alt = ''; img.loading = 'lazy';
+            img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:' + (id ? 'cover' : 'contain') + ';background:#fff;border-radius:inherit';
+            img.onerror = function () { this.onerror = null; this.src = LOGO_URL; };
+            img.src = srcFor(id, img);
+            sp.style.position = 'relative'; sp.style.overflow = 'hidden';
+            sp.appendChild(img);
+            sp.setAttribute('data-ace-av', key);
+          }
+        }
+        function scan() {
+          if (!Object.keys(names).length) return;
+          var root = document.getElementById('mainAppContent') || document.body;
+          scanFeatAvatars(root);
+          var list = root.querySelectorAll('td,th,span,div,strong,b,a,li,p,h3,h4,h5,label,button,small');
+          for (var i = 0; i < list.length; i++) {
+            var el = list[i];
+            if (el.hasAttribute('data-ace-av')) continue;
+            if (el.childElementCount) continue;
+            var t = el.textContent;
+            if (!t || t.length > 60) continue;
+            var key = norm(t);
+            if (!(key in names)) continue;
+            if (el.closest(SKIP)) continue;
+            var p = el.parentElement;
+            if (p && p.querySelector(':scope > img, :scope > .feat-avatar, :scope > .ace-av')) continue;
+            decorate(el, key);
+          }
+        }
+        var timer = 0;
+        function schedule() { if (!timer) timer = setTimeout(function () { timer = 0; try { scan(); } catch (e) {} }, 300); }
+        function load() {
+          var cachedIdx = readJ(IDX);
+          if (cachedIdx && cachedIdx.vj) { setIndex(cachedIdx); schedule(); }
+          serverRun({ status: false }).withSuccessHandler(function (res) {
+            if (!res || res.success === false || res.unchanged) return;
+            setIndex(res); writeJ(IDX, res);
+            document.querySelectorAll('[data-ace-av]').forEach(function (el) {
+              el.removeAttribute('data-ace-av');
+              var im = el.querySelector(el.classList.contains('feat-avatar') ? ':scope > img' : ':scope > img.ace-av'); if (im) im.remove();
+            });
+            schedule();
+          }).withFailureHandler(function () {}).getAvatarIndex(cachedIdx && cachedIdx.rev ? String(cachedIdx.rev) : '');
+        }
+        var st = document.createElement('style');
+        st.id = 'ace-avatars';
+        st.textContent = 'img.ace-av{display:inline-block;width:22px;height:22px;min-width:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin:0 6px 0 0;border:1.5px solid #ddd6fe;background:#fff;box-shadow:0 1px 3px rgba(76,29,149,.18)}img.ace-av.ace-av-logo{object-fit:contain;padding:1px}h3>img.ace-av,h4>img.ace-av{width:28px;height:28px}@media print{img.ace-av{display:none}}';
+        document.head.appendChild(st);
+        var lastToken = '';
+        (function wait() {
+          var token = window.loggedUserInfo && loggedUserInfo.sessionToken;
+          try { token = token || (typeof loggedUserInfo !== 'undefined' && loggedUserInfo && loggedUserInfo.sessionToken); } catch (e) {}
+          if (token && typeof serverRun === 'function' && token !== lastToken) { lastToken = token; load(); }
+          setTimeout(wait, token ? 5000 : 800);
+        })();
+        new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
       })();
     </script>
   </body>

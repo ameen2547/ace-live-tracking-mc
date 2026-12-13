@@ -3204,3 +3204,41 @@ function disableTwoFactor(username, code, sessionToken) {
     return { success: true, message: self ? 'ปิดยืนยันตัวตน 2 ชั้นแล้ว' : 'รีเซ็ต 2FA ของ ' + target + ' แล้ว' };
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* Avatars on every page: name -> TikTok ID index (cached)             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * {rev, vj: {name: tiktokId}, users: [display names]} for the names the caller may see.
+ * The browser turns each TikTok ID into a picture (cached in localStorage) and shows
+ * the company logo when there is no ID or the picture cannot be loaded.
+ */
+function getAvatarIndex(knownRev, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION');
+    var scope = mcAccessScope_(user);
+    var cache = CacheService.getScriptCache();
+    var ck = 'AVIDX_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(user.username || '') + '|' + String(user.role || '')));
+    var data = null;
+    try { data = JSON.parse(cache.get(ck) || 'null'); } catch (e) { data = null; }
+    if (!data) {
+      var vj = {};
+      featVjRoster_(scope).forEach(function (v) {
+        vj[v.name] = String(v.tiktokId || '').replace(/^@/, '').trim();
+      });
+      var users = [];
+      try {
+        featReadUsers_(featUsersSheet_()).forEach(function (u) {
+          if (u.name && !u.disabled) users.push(u.name);
+        });
+      } catch (e) {}
+      var body = JSON.stringify({ vj: vj, users: users });
+      var rev = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, body)).substring(0, 12);
+      data = { rev: rev, vj: vj, users: users };
+      try { cache.put(ck, JSON.stringify(data), 600); } catch (e) {}
+    }
+    if (knownRev && String(knownRev) === data.rev) return { success: true, rev: data.rev, unchanged: true };
+    return { success: true, rev: data.rev, vj: data.vj, users: data.users };
+  });
+}
