@@ -195,6 +195,23 @@ function sheetText_(value, maxLength) {
   return /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
 }
 
+/* Platform of the current request ("เว็บคอมพิวเตอร์", "แอปคอมพิวเตอร์", ...). Set at login
+ * from the browser's report and kept in the session, so every log row can name it. */
+var appPlatform_ = '';
+var APP_PLATFORMS_ = {
+  desktop: 'แอปคอมพิวเตอร์',
+  android: 'แอปมือถือ (Android)',
+  pwa: 'แอปมือถือ (หน้าโฮม)',
+  mobile: 'เว็บมือถือ',
+  tablet: 'เว็บแท็บเล็ต',
+  web: 'เว็บคอมพิวเตอร์',
+  other: 'อื่นๆ'
+};
+function normalizePlatform_(code) {
+  code = String(code || '').toLowerCase();
+  return APP_PLATFORMS_[code] || (code ? APP_PLATFORMS_.other : '');
+}
+
 function logSystemData_(action, username, sheetTarget, details, status) {
   try {
     var ss = openAppSpreadsheet_();
@@ -202,9 +219,9 @@ function logSystemData_(action, username, sheetTarget, details, status) {
 
     if (!logSheet) {
       logSheet = ss.insertSheet('System_Logs');
-      logSheet.appendRow(['Timestamp', 'User', 'Action', 'Sheet_Target', 'Details', 'Status']);
+      logSheet.appendRow(['Timestamp', 'User', 'Action', 'Sheet_Target', 'Details', 'Status', 'Platform']);
       logSheet
-        .getRange('A1:F1')
+        .getRange('A1:G1')
         .setFontWeight('bold')
         .setBackground('#0f172a')
         .setFontColor('#ffffff');
@@ -221,8 +238,11 @@ function logSystemData_(action, username, sheetTarget, details, status) {
       sheetText_(String(action || ''), 100),
       sheetText_(String(sheetTarget || '-'), 200),
       sheetText_(String(details || '-'), 2000),
-      sheetText_(String(status || 'SUCCESS'), 30)
+      sheetText_(String(status || 'SUCCESS'), 30),
+      appPlatform_ || '-'
     ]);
+    if (logSheet.getLastColumn() >= 7 && !logSheet.getRange(1, 7).getValue())
+      logSheet.getRange(1, 7).setValue('Platform');
     return true;
   } catch (e) {
     Logger.log('Logging Error: ' + e.toString());
@@ -1092,7 +1112,8 @@ function compareAppVersion_(leftValue, rightValue) {
  * ระบบเข้าสู่ระบบ ตรวจสอบ Username, Password และ Role (ADMIN / SUPER_ADMIN)
  * คอลัมน์ชีต Admin_Users: A=Username, B=Password, C=Name, D=Role
  */
-function loginUser(username, password) {
+function loginUser(username, password, platform) {
+  appPlatform_ = normalizePlatform_(platform);
   try {
     var inputUser = (username || '').toString().trim().toLowerCase();
     var inputPass = (password || '').toString();
@@ -1305,6 +1326,7 @@ function createLoginSession_(storedUsername, activeName, roleInSheet) {
       username: storedUsername,
       name: activeName,
       role: roleInSheet,
+      platform: appPlatform_,
       sessionExpiresAt: sessionExpiresAt
     }),
     21600
@@ -1347,6 +1369,7 @@ function requireRole_(sessionToken, minimumRole) {
   var raw = CacheService.getScriptCache().get(key);
   if (!raw) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
   var user = JSON.parse(raw);
+  appPlatform_ = String(user.platform || '');
   if (user.sessionExpiresAt && Date.now() >= Number(user.sessionExpiresAt)) {
     CacheService.getScriptCache().remove(key);
     throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
@@ -5138,7 +5161,8 @@ function logSubmissionRecord_(ss, sheetName, dateNum, teamName, mcName, totalDia
         'Team',
         'Submitted_By_MC',
         'Total_Diamonds',
-        'Status'
+        'Status',
+        'Platform'
       ]);
     }
     var nowStr = Utilities.formatDate(
@@ -5153,7 +5177,8 @@ function logSubmissionRecord_(ss, sheetName, dateNum, teamName, mcName, totalDia
       sheetText_(teamName, 200),
       sheetText_(mcName, 200),
       totalDiamonds,
-      'ส่งยอดเรียบร้อย'
+      'ส่งยอดเรียบร้อย',
+      appPlatform_ || '-'
     ]);
   } catch (e) {}
 }
