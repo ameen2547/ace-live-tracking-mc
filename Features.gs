@@ -393,6 +393,7 @@ function saveManagedUser(user, sessionToken) {
         var row = sheet.getLastRow() + 1;
         sheet.getRange(row, 1, 1, 4).setValues([[sheetText_(username), "'" + pw, sheetText_(name), role]]);
         featAudit_('USER_CREATE', me, 'Admin_Users', 'สร้างบัญชี ' + username + ' (' + role + ')');
+        if (typeof portalSyncAfterChange_ === 'function') portalSyncAfterChange_(me.name || me.username);
       } else {
         if (!existing) throw new Error('ไม่พบบัญชีนี้');
         if (existing.username.toLowerCase() === String(me.username).toLowerCase() && role !== 'SUPER_ADMIN')
@@ -406,6 +407,7 @@ function saveManagedUser(user, sessionToken) {
           'Admin_Users',
           'แก้บัญชี ' + username + ': ชื่อ "' + name + '" Role ' + existing.role + ' → ' + role
         );
+        if (typeof portalSyncAfterChange_ === 'function') portalSyncAfterChange_(me.name || me.username);
       }
       featClearRoleCache_();
       return {
@@ -440,6 +442,7 @@ function setManagedUserDisabled(username, disabled, sessionToken) {
       sheet.getRange(u.row, 4).setValue(disabled ? FEAT_DISABLED_PREFIX_ + base : base);
       featClearRoleCache_();
       featAudit_(disabled ? 'USER_DISABLE' : 'USER_ENABLE', me, 'Admin_Users', u.username);
+      if (typeof portalSyncAfterChange_ === 'function') portalSyncAfterChange_(me.name || me.username);
       return {
         success: true,
         message: disabled
@@ -461,6 +464,7 @@ function resetManagedUserPassword(username, sessionToken) {
       featWritePassword_(sheet, u.row, pw);
       featRevokeSessions_(u.username, null);
       featAudit_('USER_RESET_PASSWORD', me, 'Admin_Users', 'รีเซ็ตรหัสผ่าน ' + u.username);
+      if (typeof portalSyncAfterChange_ === 'function') portalSyncAfterChange_(me.name || me.username);
       return {
         success: true,
         tempPassword: pw,
@@ -484,6 +488,7 @@ function deleteManagedUser(username, sessionToken) {
       sheet.deleteRow(u.row);
       featClearRoleCache_();
       featAudit_('USER_DELETE', me, 'Admin_Users', 'ลบบัญชี ' + u.username + ' (' + u.role + ')');
+      if (typeof portalSyncAfterChange_ === 'function') portalSyncAfterChange_(me.name || me.username);
       return { success: true, message: 'ลบบัญชีแล้ว' };
     });
   });
@@ -556,6 +561,7 @@ function changeMyPassword(currentPassword, newPassword, sessionToken) {
       featRevokeSessions_(u.username, sessionToken); // sign out other devices, keep this one
       cache.remove(key);
       featAudit_('USER_CHANGE_PASSWORD', me, 'Admin_Users', 'เปลี่ยนรหัสผ่านตัวเอง');
+      if (typeof portalSyncAfterChange_ === 'function') portalSyncAfterChange_(me.name || me.username);
       return { success: true, message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว' };
     });
   });
