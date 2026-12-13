@@ -11075,7 +11075,7 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var DICT_VERSION = '06833b82ea';
+        var DICT_VERSION = '4034c00c20';
         var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
         var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
         var has = Object.prototype.hasOwnProperty;
@@ -12428,10 +12428,21 @@ function featCopyAppLink() {
   html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs { left: 8px !important; right: 8px !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; border-radius: 22px !important; border: 1px solid rgba(168, 85, 247, .35) !important; padding: 6px !important; box-shadow: 0 10px 30px rgba(30, 10, 60, .45) !important; }
   html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs .nav-item { font-size: 11px !important; line-height: 1.15 !important; padding: 7px 2px !important; border-radius: 16px !important; gap: 3px !important; min-height: 52px; }
   html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs .nav-item i { font-size: 17px !important; }
-  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer { left: 8px !important; right: 8px !important; bottom: calc(86px + env(safe-area-inset-bottom)) !important; max-height: 70vh !important; border-radius: 22px !important; padding: 14px !important; }
-  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
-  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item { flex-direction: column !important; justify-content: center !important; text-align: center !important; gap: 6px !important; min-height: 78px !important; padding: 10px 6px !important; font-size: 12px !important; line-height: 1.25 !important; border-radius: 16px !important; }
-  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item i { font-size: 20px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer { left: 0 !important; right: 0 !important; bottom: 0 !important; max-height: 82vh !important; border-radius: 26px 26px 0 0 !important; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)) !important; z-index: 60 !important; background: linear-gradient(180deg,#faf5ff,#ffffff) !important; border: 0 !important; box-shadow: 0 -12px 40px rgba(46,16,101,.35) !important; animation: aceSheetUp .22s ease-out; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 99px; background: #c4b5fd; margin: 2px auto 10px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer > div:first-child { position: sticky; top: -8px; z-index: 2; background: #faf5ff; margin: 0 -14px 6px !important; padding: 4px 14px 8px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer h2 { font-size: 18px !important; color: #3b0764 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuUser { display: flex; align-items: center; gap: 10px; background: linear-gradient(135deg,#6d28d9,#a855f7); color: #fff; border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(109,40,217,.35); }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuUser .av { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.22); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex: 0 0 auto; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuUser b { display: block; font-size: 15px; line-height: 1.2; } #aceMenuUser small { font-size: 11px; opacity: .85; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuSearch { width: 100%; height: 44px; border-radius: 14px; border: 1px solid #ddd6fe; background: #fff; padding: 0 14px 0 40px; font-size: 15px; color: #3b0764; margin-bottom: 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%238b5cf6' viewBox='0 0 16 16'%3E%3Cpath d='M11.7 10.3a6.5 6.5 0 1 0-1.4 1.4l3.5 3.5 1.4-1.4-3.5-3.5zM6.5 11a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 14px center; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuSearch:focus { outline: none; border-color: #a855f7; box-shadow: 0 0 0 3px #a855f733; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item { flex-direction: column !important; justify-content: flex-start !important; text-align: center !important; gap: 8px !important; min-height: 92px !important; padding: 12px 4px 10px !important; font-size: 12px !important; line-height: 1.25 !important; border-radius: 18px !important; background: #fff !important; border: 1px solid #ede9fe !important; box-shadow: 0 2px 8px rgba(91,33,182,.07) !important; color: #3b0764 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item:active { transform: scale(.96); }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item i { font-size: 18px !important; width: 42px; height: 42px; border-radius: 14px; display: flex !important; align-items: center; justify-content: center; background: linear-gradient(135deg,#ede9fe,#f5f3ff); flex: 0 0 auto; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuEmpty { grid-column: 1 / -1; text-align: center; color: #7c3aed; font-size: 13px; padding: 18px 0; }
+  @keyframes aceSheetUp { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
   /* dialogs use the full width */
   html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .fixed.inset-0 > div[class*="max-w"] { max-width: calc(100vw - 20px) !important; max-height: calc(100vh - 40px); overflow-y: auto; }
   /* version page on light cards */
@@ -12439,6 +12450,39 @@ function featCopyAppLink() {
   html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .vr-box b { font-size: 14px !important; }
 }
     </style>
+    <script id="aceMenuSheet">
+      /* ===== Mobile "more" menu: user card + search on top of the sheet ===== */
+      (function () {
+        function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+        function setup() {
+          var dr = document.getElementById('mobileMenuDrawer'), items = document.getElementById('mobileMenuItems');
+          if (!dr || !items) return void setTimeout(setup, 300);
+          var head = dr.firstElementChild;
+          if (!document.getElementById('aceMenuSearch')) {
+            var u = document.createElement('div'); u.id = 'aceMenuUser';
+            var q = document.createElement('input'); q.id = 'aceMenuSearch'; q.type = 'search'; q.placeholder = 'ค้นหาเมนู'; q.autocomplete = 'off';
+            q.addEventListener('input', filter);
+            head.parentNode.insertBefore(u, head.nextSibling); u.parentNode.insertBefore(q, u.nextSibling);
+          }
+          function fill() {
+            var info = (typeof loggedUserInfo !== 'undefined' && loggedUserInfo) || {}, nm = info.name || info.username || '';
+            document.getElementById('aceMenuUser').innerHTML = '<div class="av">' + esc((nm || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(nm) + '</b><small>' + esc(info.role || '') + '</small></div>';
+          }
+          function filter() {
+            var v = document.getElementById('aceMenuSearch').value.trim().toLowerCase(), any = false;
+            Array.prototype.forEach.call(items.querySelectorAll('.mobile-menu-item'), function (b) {
+              var ok = !v || b.textContent.toLowerCase().indexOf(v) >= 0; b.style.display = ok ? '' : 'none'; if (ok) any = true;
+            });
+            var e = document.getElementById('aceMenuEmpty');
+            if (!any) { if (!e) { e = document.createElement('div'); e.id = 'aceMenuEmpty'; e.textContent = 'ไม่พบเมนู'; items.appendChild(e); } } else if (e) e.remove();
+          }
+          new MutationObserver(function () {
+            if (!dr.classList.contains('hidden')) { fill(); var q = document.getElementById('aceMenuSearch'); if (q.value) { q.value = ''; filter(); } }
+          }).observe(dr, { attributes: true, attributeFilter: ['class'] });
+        }
+        setup();
+      })();
+    </script>
     <script id="aceVersionPage">
       /* ===== Version check page: current vs latest build, changelog, update now ===== */
       (function () {
