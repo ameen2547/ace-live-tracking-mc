@@ -3,9 +3,10 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-13-reports2';
+var APP_BUILD_ = '2026-12-13-upddlg1';
 
 var APP_CHANGELOG_ = [
+  { build: '2026-12-13-upddlg1', date: '2026-12-14', time: '04:30', items: ['หน้าต่างแจ้งอัปเดตใหม่ บอกเวอร์ชันใหม่ เวอร์ชันที่ใช้อยู่ และมีอะไรใหม่ ทุกแพลตฟอร์ม'] },
   { build: '2026-12-13-reports2', date: '2026-12-13', time: '23:35', items: ['แก้ปุ่มพิมพ์รายงานให้กดได้ ถ้าเครื่องสั่งพิมพ์ตรงไม่ได้จะสร้าง PDF ให้แทน'] },
   { build: '2026-12-13-reports1', date: '2026-12-13', time: '23:59', items: ['หน้าตรวจสอบการส่งยอดรายวันส่งออก PDF ได้', 'ทุกหน้ารายงานส่งออก PDF, Excel และสั่งพิมพ์ได้ เป็นกระดาษ A4 พร้อมหัวกระดาษบริษัท'] },
   { build: '2026-12-13-devstatus2', date: '2026-12-13', time: '23:20', items: ['บันทึกและแสดงว่าแต่ละรายการทำผ่านแพลตฟอร์มไหน (เว็บ มือถือ แอป หรืออื่นๆ) ในหน้าบันทึกการใช้งาน'] },
