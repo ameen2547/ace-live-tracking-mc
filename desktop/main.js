@@ -23,10 +23,11 @@ let win;
 function createWindow() {
   win = new BrowserWindow({
     width: 1366, height: 860, minWidth: 380, minHeight: 500,
-    title: 'ACE LIVE Tracking', backgroundColor: '#1b1033',
+    title: 'ACE LIVE Tracking', backgroundColor: '#1b1033', autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  win.setMenuBarVisibility(false); // hidden bar; shortcuts still work, Alt shows it on Windows
   win.webContents.setUserAgent(CHROME_UA);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (inside(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } };
