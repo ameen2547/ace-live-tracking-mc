@@ -3696,6 +3696,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
             ><select
               id="loginLanguageSelect"
               data-language-selector
+              data-no-i18n
               class="bg-white text-slate-800 border border-purple-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-purple-400"
               aria-label="ภาษาของระบบ"
               title="ภาษาของระบบ"
@@ -3941,6 +3942,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           ><select
             id="appLanguageSelect"
             data-language-selector
+              data-no-i18n
             class="bg-slate-900 text-slate-100 border border-purple-500/40 rounded-xl px-2.5 py-2 text-[11px] font-semibold focus:outline-none focus:ring-2 focus:ring-purple-400"
             aria-label="ภาษาของระบบ"
             title="ภาษาของระบบ"
@@ -11073,44 +11075,152 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var dictionaries = { en: Object.create(null), zh: Object.create(null) },
-          reverse = Object.create(null);
+        var DICT_VERSION = '7aca016d85';
+        var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
+        var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
+        var has = Object.prototype.hasOwnProperty;
         entries.forEach(function (row) {
           dictionaries.en[row[0]] = row[1];
           dictionaries.zh[row[0]] = row[2];
-          reverse[row[1]] = row[0];
-          reverse[row[2]] = row[0];
         });
+        var caches = { en: new Map(), zh: new Map(), th: new Map() },
+          indexes = {},
+          dictLoaded = false;
+        function mergeDictionary(data) {
+          if (!data) return;
+          var th = data.th || {}, zh = data.zh || {}, k;
+          for (k in th) {
+            if (!has.call(th, k)) continue;
+            if (!has.call(dictionaries.en, k)) dictionaries.en[k] = th[k][0];
+            if (!has.call(dictionaries.zh, k)) dictionaries.zh[k] = th[k][1];
+          }
+          for (k in zh) {
+            if (!has.call(zh, k)) continue;
+            if (!has.call(dictionaries.en, k)) dictionaries.en[k] = zh[k][0];
+            if (!has.call(dictionaries.th, k)) dictionaries.th[k] = zh[k][1];
+          }
+          caches = { en: new Map(), zh: new Map(), th: new Map() };
+          indexes = {};
+          dictLoaded = true;
+        }
+        // first character -> keys (longest first) for phrase-level replacement inside
+        // dynamic text such as "ขาดอีก 1,234 Diamond".
+        function indexFor(lang) {
+          if (indexes[lang]) return indexes[lang];
+          var d = dictionaries[lang], idx = Object.create(null);
+          Object.keys(d).forEach(function (k) {
+            if (!ANY.test(k) || k.length < 2) return;
+            (idx[k.charAt(0)] = idx[k.charAt(0)] || []).push(k);
+          });
+          Object.keys(idx).forEach(function (c) {
+            idx[c].sort(function (a, b) { return b.length - a.length; });
+          });
+          return (indexes[lang] = idx);
+        }
+        function lookup(d, s) {
+          if (has.call(d, s)) return d[s];
+          var t = s.trim();
+          if (t && t !== s && has.call(d, t)) {
+            return s.match(/^\s*/)[0] + d[t] + s.match(/\s*$/)[0];
+          }
+          var c = t.replace(/\s+/g, ' ');
+          if (c && c !== t && has.call(d, c)) {
+            return s.match(/^\s*/)[0] + d[c] + s.match(/\s*$/)[0];
+          }
+          return null;
+        }
+        function replacePhrases(s, lang) {
+          var d = dictionaries[lang], idx = indexFor(lang), out = '', i = 0, n = s.length, spaced = lang === 'en';
+          while (i < n) {
+            var list = idx[s.charAt(i)], hit = null;
+            if (list) {
+              var prev = i ? s.charAt(i - 1) : '';
+              for (var j = 0; j < list.length; j++) {
+                var k = list[j];
+                if (!s.startsWith(k, i)) continue;
+                // keys that start with a digit/letter must start a word ("4/10 ทีม" is not "0 ทีม")
+                if (/^[0-9A-Za-z]/.test(k) && /[0-9A-Za-z.,\/]/.test(prev)) continue;
+                // very short Thai keys ("คน", "วัน") only as whole words, not inside other Thai words
+                if (k.length < 3 && THAI.test(k) &&
+                    (THAI.test(prev) || THAI.test(s.charAt(i + k.length)))) continue;
+                hit = k;
+                break;
+              }
+            }
+            if (!hit) { out += s.charAt(i); i++; continue; }
+            var rep = d[hit];
+            if (spaced && out && /[0-9A-Za-z฀-๿)]$/.test(out)) rep = ' ' + rep;
+            i += hit.length;
+            if (spaced && i < n && /[0-9A-Za-z฀-๿(]/.test(s.charAt(i))) rep += ' ';
+            out += rep;
+          }
+          return out;
+        }
+        // "จำนวน VJ / 主播人数" style bilingual labels: keep the part for the chosen language.
+        function splitBilingual(s) {
+          var m = s.search(CJK);
+          if (m <= 0 || !THAI.test(s.slice(0, m)) || THAI.test(s.slice(m))) return null;
+          var lead = s.match(/^\s*/)[0];
+          // "ไทย (中文)" or "ไทย（中文）"
+          var p = s.match(/^([\s\S]*?)\s*[(（]\s*([^()（）\u0E00-\u0E7F]*[\u4e00-\u9fff][^()（）\u0E00-\u0E7F]*)\s*[)）]\s*$/);
+          if (p && THAI.test(p[1])) return { thai: p[1], zh: lead + p[2].trim() };
+          // "ไทย / 中文" (the Chinese side may start with Latin text, e.g. "Diamond 总计")
+          var cut = s.lastIndexOf('/', m);
+          if (cut > 0 && THAI.test(s.slice(0, cut)) && !/\//.test(s.slice(m))) {
+            return { thai: s.slice(0, cut).replace(/\s+$/, ''), zh: lead + s.slice(cut + 1).trim() };
+          }
+          return null;
+        }
+        function translateValue(value, lang) {
+          if (value == null) return value;
+          var s = String(value);
+          if (!ANY.test(s)) return value;
+          var d = dictionaries[lang];
+          if (!d) return value;
+          var cache = caches[lang];
+          if (cache.has(s)) return cache.get(s);
+          var src = s;
+          var out = lookup(d, s);
+          if (out === null && lang !== 'th') {
+            s = s.replace(/(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)\s*น\./g, '$1');
+            out = lookup(d, s);
+          }
+          if (out === null) {
+            var bi = splitBilingual(s);
+            if (bi) {
+              out = lang === 'zh' ? bi.zh : lang === 'th' ? bi.thai : translateValue(bi.thai, lang);
+            } else if (lang === 'th' && !CJK.test(s)) {
+              out = s;
+            } else {
+              out = replacePhrases(s, lang);
+            }
+          }
+          if (cache.size > 20000) cache.clear();
+          cache.set(src, out);
+          return out;
+        }
         var sourceNodes = new WeakMap(),
           sourceAttrs = new WeakMap(),
           applying = false,
-          translationApplied = false,
           activeLanguage = 'th';
+        function normalize(lang) {
+          lang = String(lang || '').toLowerCase();
+          if (lang.indexOf('zh') === 0) return 'zh';
+          if (lang.indexOf('en') === 0) return 'en';
+          return 'th';
+        }
         function preferred() {
           try {
-            return localStorage.getItem('aceAppLanguage') || 'th';
+            return normalize(localStorage.getItem('aceAppLanguage') || 'th');
           } catch (e) {
             return 'th';
           }
-        }
-        function translateValue(value, lang) {
-          if (lang === 'th') return value;
-          var d = dictionaries[lang];
-          if (!d) return value;
-          if (Object.prototype.hasOwnProperty.call(d, value)) return d[value];
-          var trimmed = String(value).trim();
-          if (trimmed && Object.prototype.hasOwnProperty.call(d, trimmed)) {
-            var start = String(value).match(/^\s*/)[0];
-            var end = String(value).match(/\s*$/)[0];
-            return start + d[trimmed] + end;
-          }
-          return value;
         }
         function eachText(root, fn) {
           var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
               acceptNode: function (n) {
                 var p = n.parentElement;
-                if (!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName))
+                if (!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName) || p.closest('[data-no-i18n]'))
                   return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
               },
@@ -11118,74 +11228,53 @@ function featCopyAppLink() {
             n;
           while ((n = walker.nextNode())) fn(n);
         }
+        var ATTRS = ['placeholder', 'title', 'aria-label'];
+        function translateNode(n, lang) {
+          var original = sourceNodes.get(n);
+          if (original === undefined) {
+            if (!ANY.test(n.nodeValue)) return;
+            original = n.nodeValue;
+            sourceNodes.set(n, original);
+          }
+          var next = translateValue(original, lang);
+          if (n.nodeValue !== next) n.nodeValue = next;
+        }
+        function translateAttrs(el, lang) {
+          ATTRS.forEach(function (a) {
+            if (!el.hasAttribute(a)) return;
+            var bag = sourceAttrs.get(el);
+            if (!bag) {
+              bag = {};
+              sourceAttrs.set(el, bag);
+            }
+            if (bag[a] === undefined) bag[a] = el.getAttribute(a);
+            var translated = translateValue(bag[a], lang);
+            if (el.getAttribute(a) !== translated) el.setAttribute(a, translated);
+          });
+        }
         function applyLanguage(lang, root) {
-          lang = String(lang || '').toLowerCase();
-          if (lang === 'zh-cn' || lang === 'zh-tw') lang = 'zh';
-          if (lang === 'en-us' || lang === 'en-gb') lang = 'en';
-          if (!dictionaries[lang] && lang !== 'th') lang = 'th';
+          lang = normalize(lang);
           activeLanguage = lang;
           root = root || document;
-          // Thai is the source language. Avoid walking the whole app DOM on
-          // first paint and on every mutation unless translated text needs restoring.
-          if (lang === 'th' && !translationApplied) {
-            document.querySelectorAll('#appLanguageSelect,#loginLanguageSelect').forEach(function (select) {
-              if (select.value !== lang) select.value = lang;
-            });
-            document.documentElement.lang = 'th';
-            document.documentElement.dataset.appLanguage = 'th';
-            try { localStorage.setItem('aceAppLanguage', 'th'); } catch (e) {}
-            return;
-          }
           applying = true;
           try {
-          if (root.nodeType === Node.TEXT_NODE) {
-            var original = sourceNodes.get(root);
-            if (original === undefined) {
-              original = root.nodeValue;
-              sourceNodes.set(root, original);
+            if (root.nodeType === Node.TEXT_NODE) {
+              translateNode(root, lang);
+            } else if (root.nodeType === Node.ELEMENT_NODE || root === document) {
+              eachText(root, function (n) { translateNode(n, lang); });
+              var sel = '[placeholder],[title],[aria-label]';
+              var elements = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll(sel)) : [];
+              if (root.matches && root.matches(sel)) elements.push(root);
+              elements.forEach(function (el) { translateAttrs(el, lang); });
             }
-            root.nodeValue = translateValue(original, lang);
-          } else if (root.nodeType === Node.ELEMENT_NODE || root === document) {
-            eachText(root, function (n) {
-              var original = sourceNodes.get(n);
-              if (original === undefined) {
-                original = n.nodeValue;
-                sourceNodes.set(n, original);
-              }
-              var next = translateValue(original, lang);
-              if (n.nodeValue !== next) n.nodeValue = next;
-            });
-            var elements = root.querySelectorAll
-              ? root.querySelectorAll('[placeholder],[title],[aria-label]')
-              : [];
-            if (root.matches && root.matches('[placeholder],[title],[aria-label]'))
-              elements = [root];
-            Array.prototype.forEach.call(elements, function (el) {
-              ['placeholder', 'title', 'aria-label'].forEach(function (a) {
-                if (!el.hasAttribute(a)) return;
-                var bag = sourceAttrs.get(el);
-                if (!bag) {
-                  bag = {};
-                  sourceAttrs.set(el, bag);
-                }
-                if (bag[a] === undefined) bag[a] = el.getAttribute(a);
-                var original = bag[a],
-                  translated = translateValue(original, lang);
-                if (el.getAttribute(a) !== translated) el.setAttribute(a, translated);
+            if (root === document) {
+              document.querySelectorAll('[data-language-selector]').forEach(function (select) {
+                if (select.value !== lang) select.value = lang;
               });
-            });
-          }
-          document
-            .querySelectorAll('#appLanguageSelect,#loginLanguageSelect')
-            .forEach(function (select) {
-              if (select.value !== lang) select.value = lang;
-            });
-          document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
-          document.documentElement.dataset.appLanguage = lang;
-          translationApplied = lang !== 'th';
-          try {
-            localStorage.setItem('aceAppLanguage', lang);
-          } catch (e) {}
+              document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+              document.documentElement.dataset.appLanguage = lang;
+              try { localStorage.setItem('aceAppLanguage', lang); } catch (e) {}
+            }
           } catch (error) {
             console.error('Language change failed:', error);
           } finally {
@@ -11194,11 +11283,58 @@ function featCopyAppLink() {
         }
         window.setAppLanguage = function (lang) {
           applyLanguage(lang, document);
+          try {
+            window.dispatchEvent(new CustomEvent('ace:languagechange', { detail: { lang: normalize(lang) } }));
+          } catch (e) {}
         };
         window.getAppLanguage = function () {
           return document.documentElement.dataset.appLanguage || preferred();
         };
+        window.aceT = function (text, lang) {
+          return translateValue(text, normalize(lang || window.getAppLanguage()));
+        };
+        ['confirm', 'prompt'].forEach(function (name) {
+          var native = window[name];
+          if (typeof native !== 'function') return;
+          window[name] = function (message) {
+            var args = Array.prototype.slice.call(arguments);
+            if (typeof message === 'string') args[0] = window.aceT(message);
+            return native.apply(window, args);
+          };
+        });
+        function loadDictionary() {
+          var key = 'aceI18nDict:' + DICT_VERSION;
+          try {
+            var cached = localStorage.getItem(key);
+            if (cached) {
+              mergeDictionary(JSON.parse(cached));
+              return;
+            }
+          } catch (e) {}
+          if (!(window.google && google.script && google.script.run)) return;
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (!res || !res.json) return;
+              try {
+                mergeDictionary(JSON.parse(res.json));
+                try {
+                  Object.keys(localStorage).forEach(function (k) {
+                    if (k.indexOf('aceI18nDict:') === 0) localStorage.removeItem(k);
+                  });
+                  localStorage.setItem('aceI18nDict:' + (res.version || DICT_VERSION), res.json);
+                } catch (e) {}
+                applyLanguage(activeLanguage, document);
+              } catch (e) {
+                console.error('Dictionary parse failed:', e);
+              }
+            })
+            .withFailureHandler(function (err) {
+              console.warn('Dictionary not loaded:', err && err.message);
+            })
+            .getI18nDictionary();
+        }
         function start() {
+          loadDictionary();
           activeLanguage = preferred();
           applyLanguage(activeLanguage, document);
           document.addEventListener('change', function (event) {
@@ -11209,31 +11345,28 @@ function featCopyAppLink() {
           var pendingNodes = new Set();
           var flushScheduled = false;
           function scheduleTranslation(node) {
-            if (!node || activeLanguage === 'th') return;
+            if (!node) return;
             pendingNodes.add(node);
             if (flushScheduled) return;
             flushScheduled = true;
             window.setTimeout(function () {
               flushScheduled = false;
-              if (applying || activeLanguage === 'th') {
-                pendingNodes.clear();
-                return;
-              }
               var batch = pendingNodes;
               pendingNodes = new Set();
+              if (applying) return;
               batch.forEach(function (node) {
                 if (!node.isConnected) return;
-                var parent = node.parentElement;
+                var parent = node.parentNode;
                 while (parent) {
                   if (batch.has(parent)) return;
-                  parent = parent.parentElement;
+                  parent = parent.parentNode;
                 }
                 applyLanguage(activeLanguage, node);
               });
             }, 0);
           }
           var observer = new MutationObserver(function (records) {
-            if (applying || activeLanguage === 'th') return;
+            if (applying) return;
             records.forEach(function (record) {
               if (record.type === 'childList')
                 Array.prototype.forEach.call(record.addedNodes, function (n) {
@@ -11245,7 +11378,14 @@ function featCopyAppLink() {
                 if (prior === undefined || record.target.nodeValue !== translateValue(prior, activeLanguage))
                   sourceNodes.set(record.target, record.target.nodeValue);
                 scheduleTranslation(record.target);
-              } else if (record.type === 'attributes') scheduleTranslation(record.target);
+              } else if (record.type === 'attributes') {
+                var bag = sourceAttrs.get(record.target), a = record.attributeName;
+                if (bag && bag[a] !== undefined) {
+                  var cur = record.target.getAttribute(a);
+                  if (cur !== translateValue(bag[a], activeLanguage)) bag[a] = cur;
+                }
+                scheduleTranslation(record.target);
+              }
             });
           });
           observer.observe(document.documentElement, {
@@ -11253,7 +11393,7 @@ function featCopyAppLink() {
             childList: true,
             characterData: true,
             attributes: true,
-            attributeFilter: ['placeholder', 'title', 'aria-label'],
+            attributeFilter: ATTRS,
           });
           window.addEventListener('storage', function (e) {
             if (e.key === 'aceAppLanguage' && e.newValue) applyLanguage(e.newValue, document);
