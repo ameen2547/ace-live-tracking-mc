@@ -11423,7 +11423,7 @@ function featCopyAppLink() {
     </style>
     <script>
       (function () {
-        if (typeof FEAT_PAGES === 'undefined') return;
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
         var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
         var PAGES = [
           { key: 'dayLock', btn: 'navBtnDayLock', page: 'pageDayLock', icon: 'fa-lock', label: 'ปิดยอดรายวัน', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { dlLoad(); },
@@ -11608,7 +11608,7 @@ function featCopyAppLink() {
     </style>
     <script>
       (function () {
-        if (typeof FEAT_PAGES === 'undefined') return;
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
         var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
         var PAGES = [
           { key: 'opsToday', btn: 'navBtnOpsToday', page: 'pageOpsToday', icon: 'fa-list-check', label: 'งานค้างวันนี้', roles: ['SUPER_ADMIN', 'OP', 'ADMIN'], load: function () { oxTodayLoad(); },
@@ -11779,7 +11779,7 @@ function featCopyAppLink() {
     <script>
       /* ===== McTools: faster entry, live anomaly warning, drafts, shift swaps, MC reminder ===== */
       (function () {
-        if (typeof FEAT_PAGES === 'undefined') return;
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
         var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
         var PAGES = [
           { key: 'shiftSwap', btn: 'navBtnShiftSwap', page: 'pageShiftSwap', icon: 'fa-right-left', label: 'แลกกะ MC', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { mctSwapLoad(); },
@@ -12349,7 +12349,9 @@ function featCopyAppLink() {
           '.calc-note{font-size:11px;color:#a78bfa}@media(max-width:640px){.calc-in{width:64px}.calc-box{padding:10px}}';
         document.head.appendChild(css);
 
-        if (typeof FEAT_PAGES !== 'undefined') {
+        (function reg() {
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') return void setTimeout(reg, 60);
+        {
           FEAT_PAGES.scoreCalc = { btn: 'navBtnScoreCalc', page: 'pageScoreCalc', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { window.calcPageLoad(); } };
           var main = document.getElementById('mainAppContent'), form = document.getElementById('navBtnForm');
           if (main && !document.getElementById('pageScoreCalc')) {
@@ -12368,12 +12370,13 @@ function featCopyAppLink() {
           }
           try { if (typeof loggedUserInfo !== 'undefined' && loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
         }
+        })();
       })();
     </script>
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-calc';
+        var ACE_APP_BUILD = '2026-12-13-calc2';
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
