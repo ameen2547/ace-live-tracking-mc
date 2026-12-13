@@ -17,3 +17,8 @@ jobs:
       - run: cp android/app/build/outputs/apk/release/app-release.apk ACE-LIVE-1.0.0.apk
       - uses: softprops/action-gh-release@v2
         with: { tag_name: android-v1.0.0, name: 'ACE LIVE Android 1.0.0', files: ACE-LIVE-1.0.0.apk }
+      - name: Also attach to latest desktop release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp ACE-LIVE-1.0.0.apk ACE-LIVE-Android-1.0.0.apk
+          gh release upload desktop-v1.1.0 ACE-LIVE-Android-1.0.0.apk --clobber -R ${{ github.repository }}
