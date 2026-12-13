@@ -13085,33 +13085,34 @@ function featCopyAppLink() {
             return window.aceReportPdf(id);
           }
           busy(id, true);
-          var fr = document.createElement('iframe');
-          fr.style.cssText = 'position:fixed;right:0;bottom:0;width:820px;height:1150px;border:0;opacity:0;pointer-events:none;z-index:-1';
-          document.body.appendChild(fr);
+          var old = document.getElementById('arkPrintRoot'); if (old) old.remove();
+          var st = document.getElementById('arkPrintCss');
+          if (!st) { st = document.createElement('style'); st.id = 'arkPrintCss'; document.head.appendChild(st); }
+          st.textContent = '#arkPrintRoot{position:fixed;left:-10000px;top:0;width:794px}' +
+            '@media print{@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important;height:auto!important;overflow:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+            'body>*:not(#arkPrintRoot){display:none!important}#arkPrintRoot{position:static!important;left:0!important;width:210mm!important}' +
+            '#arkPrintRoot .rp-page{box-shadow:none!important;margin:0!important;break-after:page;page-break-after:always}#arkPrintRoot .rp-page:last-child{break-after:auto;page-break-after:auto}}';
+          var root = document.createElement('div'); root.id = 'arkPrintRoot'; document.body.appendChild(root);
+          var opened = false, onB = function () { opened = true; };
+          window.addEventListener('beforeprint', onB);
           try {
-            var d = fr.contentDocument;
-            d.open();
-            d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(x.file) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700;800&display=swap"><style>' + rpCss() +
-              '\n@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rp-page{box-shadow:none!important;margin:0!important;break-after:page;page-break-after:always}.rp-page:last-child{break-after:auto;page-break-after:auto}</style></head><body><div id="r" style="width:794px"></div></body></html>');
-            d.close();
-            var root = d.getElementById('r');
-            if (x.official && x.official.length) Array.prototype.forEach.call(x.official, function (p) { root.appendChild(d.importNode(p, true)); });
+            if (x.official && x.official.length) Array.prototype.forEach.call(x.official, function (p) { root.appendChild(p.cloneNode(true)); });
             else build(root, x);
-            await new Promise(function (ok) { setTimeout(ok, 300); });
-            try { if (d.fonts && d.fonts.ready) await Promise.race([d.fonts.ready, new Promise(function (ok) { setTimeout(ok, 3000); })]); } catch (e) {}
-            await Promise.all(Array.prototype.map.call(d.images, function (im) { return im.complete ? 0 : new Promise(function (ok) { im.onload = im.onerror = ok; setTimeout(ok, 3000); }); }));
+            if (document.fonts && document.fonts.ready) await document.fonts.ready;
             logExport('PRINT', x);
-            fr.contentWindow.focus();
-            fr.contentWindow.print();
+            var t0 = Date.now();
+            window.print();
+            await new Promise(function (ok) { setTimeout(ok, 400); });
+            if (!opened && Date.now() - t0 < 600) throw new Error('blocked');
           } catch (e) {
-            toast('สั่งพิมพ์ไม่ได้ ระบบจะสร้าง PDF ให้แทน', 'warning');
+            toast('เครื่องนี้สั่งพิมพ์ตรงไม่ได้ ระบบจะสร้าง PDF ให้ เปิดไฟล์แล้วกดพิมพ์ได้เลย', 'warning');
             window.aceReportPdf(id);
           } finally {
+            window.removeEventListener('beforeprint', onB);
             busy(id, false);
-            setTimeout(function () { fr.remove(); }, 60000);
+            setTimeout(function () { root.remove(); }, 1500);
           }
         };
-
         /* ---- buttons ---- */
         function bar(id, inline) {
           var w = document.createElement('div'); w.className = inline ? 'ark-inline' : 'ark-bar'; w.setAttribute('data-ark', id);
@@ -13149,7 +13150,7 @@ function featCopyAppLink() {
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-reports1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-13-reports2'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
