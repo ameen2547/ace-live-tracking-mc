@@ -4,7 +4,7 @@
  * then cached in localStorage under its version. Thai remains the source language,
  * so nothing here changes stored data, sheet text or saved reports.
  */
-var I18N_DICT_VERSION_ = '4034c00c20';
+var I18N_DICT_VERSION_ = 'c9d4bfa3db';
 
 /** Public (no session needed): returns UI translations only, no user data. */
 function getI18nDictionary() {
