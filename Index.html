@@ -11148,7 +11148,7 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var DICT_VERSION = '66538d8167';
+        var DICT_VERSION = '0d0d75361b';
         var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
         var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
         var has = Object.prototype.hasOwnProperty;
@@ -12869,10 +12869,287 @@ function featCopyAppLink() {
         })();
       })();
     </script>
+    <script id="aceReportKit">
+      /* ===== Report kit: PDF / Excel / Print (A4, official letterhead) on every report page ===== */
+      (function () {
+        var PAGES = {
+          pageDailyAudit: { cards: '#dailyAuditSummary', inline: true, roles: ['SUPER_ADMIN'] },
+          pageSummary: {}, pageReports: {}, pageKPI: {}, pageRevenue: {}, pageBonus: {}, pageLogs: {}, pageOP: {},
+          pageMyPerf: {}, pageLeaderboard: {}, pageMcSchedule: { hideOld: ['aceMsPdf', 'aceMsXlsx'] }, pageForecast: {},
+          pageAuditLog: {}, pageEditHistory: {}, pageOpsToday: {}, pageExecDash: {}, pageMonthCompare: {}, pageDayLock: {},
+          pageTeamReport: { official: '#featRpPreview' }
+        };
+        var SKIP_HEAD = /^(จัดการ|การจัดการ|action|actions|แก้ไข|ลบ|เครื่องมือ)$/i;
+        var css = document.createElement('style');
+        css.textContent = '.ark-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 10px}' +
+          '.ark-bar small{font-size:11px;color:#7c3aed;font-weight:700;margin-right:2px}' +
+          '.ark-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd6fe;background:#fff;color:#5b21b6;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;line-height:1}' +
+          '.ark-btn:hover{background:#f5f3ff}.ark-btn[disabled]{opacity:.5;cursor:wait}.ark-btn .fa-file-pdf{color:#dc2626}.ark-btn .fa-file-excel{color:#059669}.ark-btn .fa-print{color:#4c1d95}' +
+          '.ark-inline{display:contents}' +
+          '.rp-t.ark-w1 th,.rp-t.ark-w1 td{font-size:8px;padding:4px 5px}' +
+          '.rp-t.ark-w2 th,.rp-t.ark-w2 td{font-size:6.5px;padding:3px 3px}' +
+          '.rp-t.ark-w3 th,.rp-t.ark-w3 td{font-size:5.5px;padding:2px 1px;text-align:center}' +
+          '.rp-t td,.rp-t th{word-break:break-word}' +
+          '.ark-charts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ark-charts div{border:1px solid #e2e8f0;border-radius:10px;padding:6px;text-align:center}' +
+          '.ark-charts img{max-width:100%;max-height:220px}.ark-charts b{display:block;font-size:9px;color:#4c1d95;margin-bottom:4px}' +
+          '.rp-cards.ark-cards{grid-template-columns:repeat(3,1fr)}.rp-card .v{word-break:break-word}' +
+          '@media(max-width:640px){.ark-bar{justify-content:stretch}.ark-bar small{width:100%}.ark-btn{flex:1;justify-content:center;padding:10px 8px}}';
+        document.head.appendChild(css);
+
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function toast(m, t) { try { showToast(m, t || 'info'); } catch (e) { if (t === 'error') alert(m); } }
+        function txt(el) { return String((el && (el.innerText || el.textContent)) || '').replace(/[ \t ]+/g, ' ').replace(/\s*\n\s*/g, ' ').trim(); }
+        function hiddenIn(el, stop) {
+          for (var n = el; n && n !== stop.parentNode; n = n.parentElement) {
+            if (n.classList && n.classList.contains('hidden')) return true;
+            var cs = getComputedStyle(n); if (cs.display === 'none' || cs.visibility === 'hidden') return true;
+          }
+          return false;
+        }
+        function me() { try { return loggedUserInfo || {}; } catch (e) { return {}; } }
+        function stamp(d) { return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' น.'; }
+        function logo() { try { return FEAT_LOGO_DATA; } catch (e) { return ''; } }
+        function isMobileApp() { var u = navigator.userAgent; return /; wv\)/.test(u) || (/Android/.test(u) && /Version\/[\d.]+ Chrome/.test(u)); }
+
+        /* ---- read what the page shows ---- */
+        function collect(id) {
+          var page = document.getElementById(id), cfg = PAGES[id] || {};
+          if (!page) return null;
+          var h2 = page.querySelector('h2'), title = txt(h2) || 'รายงาน';
+          var filters = [];
+          Array.prototype.forEach.call(page.querySelectorAll('select, input[type=date], input[type=month], input[type=search], input[type=text]'), function (el) {
+            if (el.closest('.ark-bar') || el.closest('table') || hiddenIn(el, page)) return;
+            var v = el.tagName === 'SELECT' ? txt(el.options[el.selectedIndex]) : String(el.value || '').trim();
+            if (v && v.length < 60 && filters.indexOf(v) < 0) filters.push(v);
+          });
+          var cards = [];
+          if (cfg.cards) Array.prototype.forEach.call(page.querySelectorAll(cfg.cards + ' > *'), function (c) {
+            var lines = String(c.innerText || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+            if (lines.length) cards.push([lines[0], lines[1] || '-', lines.slice(2).join(' ')]);
+          });
+          var charts = [];
+          Array.prototype.forEach.call(page.querySelectorAll('canvas'), function (cv) {
+            if (charts.length >= 4 || hiddenIn(cv, page) || cv.width < 50 || cv.height < 50) return;
+            try {
+              var c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height;
+              var g = c2.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c2.width, c2.height); g.drawImage(cv, 0, 0);
+              var box = cv.closest('section, .feat-card, div.rounded-2xl') || cv.parentNode, hh = box && box.querySelector('h3, h4');
+              charts.push({ title: txt(hh) || txt(cv.getAttribute('aria-label') ? { textContent: cv.getAttribute('aria-label') } : null), src: c2.toDataURL('image/jpeg', 0.9) });
+            } catch (e) {}
+          });
+          var tables = [];
+          Array.prototype.forEach.call(page.querySelectorAll('table'), function (t) {
+            if (hiddenIn(t, page) || t.closest('.official-sheet') || t.parentElement.closest('table')) return;
+            var headRows = t.tHead ? t.tHead.rows : [];
+            var hr = headRows.length ? headRows[headRows.length - 1] : null;
+            var bodyRows = [];
+            Array.prototype.forEach.call(t.tBodies, function (b) { Array.prototype.forEach.call(b.rows, function (r) { bodyRows.push(r); }); });
+            if (!hr && bodyRows.length && bodyRows[0].querySelector('th')) hr = bodyRows.shift();
+            var head = hr ? Array.prototype.map.call(hr.cells, txt) : [];
+            var keep = head.map(function (h) { return !SKIP_HEAD.test(h); });
+            var rows = [];
+            bodyRows.forEach(function (r) {
+              if (r.style.display === 'none' || r.classList.contains('hidden')) return;
+              var cells = [], ix = [];
+              Array.prototype.forEach.call(r.cells, function (c) { var v = txt(c); for (var k = 0; k < (c.colSpan || 1); k++) { cells.push(k ? '' : v); } });
+              if (!cells.join('').trim()) return;
+              if (r.cells.length === 1 && head.length > 1) return rows.push({ group: cells[0] });
+              rows.push(cells.filter(function (_, i) { return keep[i] !== false; }));
+            });
+            head = head.filter(function (_, i) { return keep[i]; });
+            if (!rows.length) return;
+            var box = t.closest('section, .feat-card, div.rounded-2xl'), hh = box && box.querySelector('h3, h2');
+            var tt = hh && hh !== h2 ? txt(hh) : '';
+            tables.push({ title: tt, head: head, rows: rows });
+          });
+          var official = cfg.official ? page.querySelectorAll(cfg.official + ' .official-sheet') : [];
+          var who = me();
+          return {
+            id: id, title: title, filters: filters, cards: cards, charts: charts, tables: tables, official: official,
+            by: who.name || who.username || '-', printed: new Date(),
+            file: ('ACE LIVE - ' + title + (filters.length ? ' - ' + filters.slice(0, 3).join(' ') : '')).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+          };
+        }
+
+        /* ---- A4 pages with the same letterhead as the team report ---- */
+        function build(root, x) {
+          root.innerHTML = '';
+          var page, body;
+          var newPage = function () {
+            page = document.createElement('div'); page.className = 'official-sheet rp-page';
+            page.innerHTML = '<div class="rp-body"></div><div class="rp-no"></div>'; root.appendChild(page); body = page.querySelector('.rp-body');
+          };
+          var fits = function () { return body.scrollHeight <= body.clientHeight + 1; };
+          var block = function (html) {
+            var w = document.createElement('div'); w.innerHTML = html; var node = w.firstChild; body.appendChild(node);
+            if (!fits() && body.children.length > 1) { body.removeChild(node); newPage(); body.appendChild(node); }
+            return node;
+          };
+          newPage();
+          var lg = logo();
+          block('<div class="rp-head"><div><div class="rp-kicker">ACE Content Entertainment · ACE LIVE Tracking · Official Report</div><div class="rp-title">' + esc(x.title) + '</div>' +
+            '<div class="rp-sub2">' + esc(x.filters.join(' · ') || '-') + '</div></div>' +
+            '<div class="rp-head-r" style="display:flex;align-items:center;gap:12px"><div class="rp-meta" style="font-size:9px;line-height:1.6;text-align:right">วันที่พิมพ์: <b>' + stamp(x.printed) + '</b><br>ผู้ออกรายงาน: <b>' + esc(x.by) + '</b></div>' +
+            (lg ? '<img src="' + lg + '" alt="">' : '') + '</div></div>');
+          if (x.cards.length) block('<div class="rp-cards ark-cards">' + x.cards.map(function (k, i) { return '<div class="rp-card ' + ['g', 'p', 'o', 'b'][i % 4] + '"><div class="k">' + esc(k[0]) + '</div><div class="v">' + esc(k[1]) + '</div>' + (k[2] ? '<div style="font-size:8px;color:#64748b;margin-top:2px">' + esc(k[2]) + '</div>' : '') + '</div>'; }).join('') + '</div>');
+          if (x.charts.length) block('<div class="ark-charts">' + x.charts.map(function (c) { return '<div>' + (c.title ? '<b>' + esc(c.title) + '</b>' : '') + '<img src="' + c.src + '" alt=""></div>'; }).join('') + '</div>');
+          x.tables.forEach(function (t, ti) {
+            var n = Math.max(t.head.length, t.rows.reduce(function (m, r) { return r.group ? m : Math.max(m, r.length); }, 0));
+            var cls = 'rp-t' + (n > 24 ? ' ark-w3' : n > 12 ? ' ark-w2' : n > 8 ? ' ark-w1' : '');
+            var name = (ti + 1) + '. ' + (t.title || 'ตารางข้อมูล');
+            var start = function (cont) {
+              block('<h3 class="rp-h">' + esc(name) + (cont ? ' (ต่อ)' : '') + '</h3>');
+              return block('<table class="' + cls + '"><thead>' + (t.head.length ? '<tr>' + t.head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' : '') + '</thead><tbody></tbody></table>').querySelector('tbody');
+            };
+            var tb = start(false);
+            t.rows.forEach(function (r) {
+              var tmp = document.createElement('tbody');
+              tmp.innerHTML = r.group ? '<tr><td colspan="' + n + '" style="background:#ede9fe;color:#4c1d95;font-weight:800">' + esc(r.group) + '</td></tr>'
+                : '<tr>' + r.map(function (c) { return '<td' + (/^-?[\d,.]+ ?(%|💎)?$/.test(c) ? ' class="r"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>';
+              var tr = tmp.firstChild; tb.appendChild(tr);
+              if (!fits()) { tb.removeChild(tr); newPage(); tb = start(true); tb.appendChild(tr); }
+            });
+          });
+          var sig = function (t) { return '<div class="rp-sig"><b>' + t + '</b><div class="rp-sig-line"></div><div>(...................................................)</div><small>วันที่ ......./......./.......</small></div>'; };
+          block('<div class="rp-sigs" style="grid-template-columns:repeat(3,1fr)">' + sig('ผู้รายงานข้อมูล (Prepared By)') + sig('ผู้ตรวจสอบ (Verified By)') + sig('ผู้อนุมัติ (Approved By)') + '</div>');
+          var pages = root.querySelectorAll('.rp-page');
+          Array.prototype.forEach.call(pages, function (p, i) { p.querySelector('.rp-no').textContent = 'หน้า ' + (i + 1) + ' / ' + pages.length; });
+          return pages.length;
+        }
+        function ready(x) {
+          if (!x) return false;
+          if ((PAGES[x.id] || {}).roles && PAGES[x.id].roles.indexOf(String(me().role || '').toUpperCase()) < 0) { toast('เฉพาะ SUPER_ADMIN เท่านั้นที่ส่งออกรายงานนี้ได้', 'error'); return false; }
+          if (x.official && x.official.length) return true;
+          if (!x.tables.length && !x.charts.length && !x.cards.length) { toast('ยังไม่มีข้อมูลในหน้านี้ กรุณาโหลดข้อมูลก่อน', 'warning'); return false; }
+          return true;
+        }
+        function busy(id, on) { Array.prototype.forEach.call(document.querySelectorAll('[data-ark="' + id + '"] .ark-btn'), function (b) { b.disabled = on; }); }
+        function holder() { var h = document.createElement('div'); h.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px'; document.body.appendChild(h); return h; }
+        function logExport(kind, x) { var r = String(me().role || '').toUpperCase(); if (r !== 'ADMIN' && r !== 'SUPER_ADMIN') return; try { recordExportActivity({ PDF: 'EXPORT_REPORT_PDF', EXCEL: 'EXPORT_REPORT_XLSX', PRINT: 'EXPORT_PDF' }[kind], x.title, x.filters.join(' · ')); } catch (e) {} }
+
+        async function makePdf(x) {
+          await ensureExportAsset('html2pdf');
+          var h = holder();
+          try {
+            var n;
+            if (x.official && x.official.length) { Array.prototype.forEach.call(x.official, function (p) { h.appendChild(p.cloneNode(true)); }); n = x.official.length; }
+            else n = build(h, x);
+            if (document.fonts && document.fonts.ready) await document.fonts.ready;
+            return { pdf: await renderOfficialPDFPages_(window, h, n, function () {}, function () { return true; }), n: n };
+          } finally { h.remove(); }
+        }
+        window.aceReportPdf = async function (id) {
+          var x = collect(id); if (!ready(x)) return;
+          busy(id, true); toast('กำลังสร้าง PDF...', 'info');
+          try { var r = await makePdf(x); r.pdf.save(x.file + '.pdf'); logExport('PDF', x); toast('ดาวน์โหลด PDF แล้ว (' + r.n + ' หน้า A4)', 'success'); }
+          catch (e) { toast('สร้าง PDF ไม่สำเร็จ: ' + ((e && e.message) || e), 'error'); }
+          finally { busy(id, false); }
+        };
+        window.aceReportExcel = async function (id) {
+          if (id === 'pageTeamReport' && typeof featRpExcel === 'function') return featRpExcel();
+          var x = collect(id); if (!ready(x)) return;
+          busy(id, true);
+          try {
+            var sub = 'ตัวกรอง: ' + (x.filters.join(' · ') || '-') + ' · วันที่พิมพ์: ' + stamp(x.printed) + ' · ผู้ออกรายงาน: ' + x.by;
+            var used = {}, specs = [];
+            var sheetName = function (s) { s = String(s || 'ข้อมูล').replace(/[\[\]:*?\/\\]/g, ' ').trim().slice(0, 28) || 'ข้อมูล'; var b = s, i = 2; while (used[s]) s = b.slice(0, 25) + ' ' + i++; used[s] = 1; return s; };
+            var val = function (c) { var s = String(c).replace(/ ?💎$/, ''); return /^-?\d{1,3}(,\d{3})+(\.\d+)?$|^-?\d+(\.\d+)?$/.test(s) && s.length < 16 ? Number(s.replace(/,/g, '')) : c; };
+            if (x.cards.length) specs.push({ name: sheetName('สรุป'), intro: [[x.title], [sub]], header: ['หัวข้อ', 'ค่า', 'รายละเอียด'], rows: x.cards.map(function (k) { return [k[0], val(k[1]), k[2] || '']; }), widths: [28, 22, 44], numCols: [1], pctCols: [] });
+            x.tables.forEach(function (t, i) {
+              var n = Math.max(t.head.length, 1), rows = t.rows.map(function (r) { return r.group ? [r.group] : r.map(val); });
+              rows.forEach(function (r) { n = Math.max(n, r.length); });
+              var head = t.head.slice(); while (head.length < n) head.push('');
+              var widths = head.map(function (h, ci) { var m = String(h).length; rows.forEach(function (r) { m = Math.max(m, String(r[ci] == null ? '' : r[ci]).length); }); return Math.max(6, Math.min(40, m + 2)); });
+              var numCols = head.map(function (_, ci) { return ci; }).filter(function (ci) { return rows.some(function (r) { return typeof r[ci] === 'number'; }); });
+              specs.push({ name: sheetName(t.title || ('ตาราง ' + (i + 1))), intro: [[x.title + (t.title ? ' · ' + t.title : '')], [sub]], header: head, rows: rows, widths: widths, numCols: numCols, pctCols: [] });
+            });
+            if (!specs.length) return toast('หน้านี้ไม่มีตารางให้ส่งออก Excel ใช้ PDF หรือพิมพ์แทน', 'warning');
+            var ok = false;
+            try { ok = await featRpExcelJs(specs, x.file + '.xlsx'); } catch (e) { ok = false; }
+            if (!ok) await featRpExcelPlain(specs, x.file + '.xlsx');
+            logExport('EXCEL', x); toast('ดาวน์โหลด Excel แล้ว', 'success');
+          } catch (e) { toast('สร้าง Excel ไม่สำเร็จ: ' + ((e && e.message) || e), 'error'); }
+          finally { busy(id, false); }
+        };
+        function rpCss() {
+          var out = [];
+          Array.prototype.forEach.call(document.styleSheets, function (s) {
+            try { Array.prototype.forEach.call(s.cssRules, function (r) { if (r.selectorText && /\.(rp-|ark-|official-sheet)/.test(r.selectorText)) out.push(r.cssText); }); } catch (e) {}
+          });
+          return out.join('\n');
+        }
+        window.aceReportPrint = async function (id) {
+          var x = collect(id); if (!ready(x)) return;
+          if (isMobileApp()) {
+            toast('ในแอปมือถือ ระบบจะสร้างไฟล์ PDF ให้ เปิดไฟล์แล้วกดพิมพ์ได้เลย', 'info');
+            return window.aceReportPdf(id);
+          }
+          busy(id, true);
+          var fr = document.createElement('iframe');
+          fr.style.cssText = 'position:fixed;right:0;bottom:0;width:820px;height:1150px;border:0;opacity:0;pointer-events:none;z-index:-1';
+          document.body.appendChild(fr);
+          try {
+            var d = fr.contentDocument;
+            d.open();
+            d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(x.file) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700;800&display=swap"><style>' + rpCss() +
+              '\n@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rp-page{box-shadow:none!important;margin:0!important;break-after:page;page-break-after:always}.rp-page:last-child{break-after:auto;page-break-after:auto}</style></head><body><div id="r" style="width:794px"></div></body></html>');
+            d.close();
+            var root = d.getElementById('r');
+            if (x.official && x.official.length) Array.prototype.forEach.call(x.official, function (p) { root.appendChild(d.importNode(p, true)); });
+            else build(root, x);
+            await new Promise(function (ok) { setTimeout(ok, 300); });
+            try { if (d.fonts && d.fonts.ready) await Promise.race([d.fonts.ready, new Promise(function (ok) { setTimeout(ok, 3000); })]); } catch (e) {}
+            await Promise.all(Array.prototype.map.call(d.images, function (im) { return im.complete ? 0 : new Promise(function (ok) { im.onload = im.onerror = ok; setTimeout(ok, 3000); }); }));
+            logExport('PRINT', x);
+            fr.contentWindow.focus();
+            fr.contentWindow.print();
+          } catch (e) {
+            toast('สั่งพิมพ์ไม่ได้ ระบบจะสร้าง PDF ให้แทน', 'warning');
+            window.aceReportPdf(id);
+          } finally {
+            busy(id, false);
+            setTimeout(function () { fr.remove(); }, 60000);
+          }
+        };
+
+        /* ---- buttons ---- */
+        function bar(id, inline) {
+          var w = document.createElement('div'); w.className = inline ? 'ark-inline' : 'ark-bar'; w.setAttribute('data-ark', id);
+          var b = function (fn, icon, label) { return '<button type="button" class="ark-btn" onclick="' + fn + '(\'' + id + '\')"><i class="fa-solid ' + icon + '"></i> ' + label + '</button>'; };
+          var team = id === 'pageTeamReport';
+          w.innerHTML = (inline || team ? '' : '<small><i class="fa-solid fa-file-export"></i> ส่งออก A4</small>') +
+            (team ? '' : b('aceReportPdf', 'fa-file-pdf', 'PDF') + b('aceReportExcel', 'fa-file-excel', 'Excel')) + b('aceReportPrint', 'fa-print', 'พิมพ์');
+          return w;
+        }
+        function mount() {
+          Object.keys(PAGES).forEach(function (id) {
+            var page = document.getElementById(id), cfg = PAGES[id];
+            if (!page || page.querySelector('[data-ark]')) return;
+            if (cfg.inline) {
+              var anchor = page.querySelector('button[onclick*="exportDailySubmissionAudit"]');
+              if (anchor) anchor.parentNode.appendChild(bar(id, true));
+              return;
+            }
+            if (id === 'pageTeamReport') {
+              var pdfBtn = document.getElementById('featRpPdfBtn');
+              if (pdfBtn) { var bb = bar(id, true); pdfBtn.parentNode.insertBefore(bb, pdfBtn.nextSibling); }
+              return;
+            }
+            page.insertBefore(bar(id, false), page.firstChild);
+            (cfg.hideOld || []).forEach(function (o) { var e = document.getElementById(o); if (e) e.style.display = 'none'; });
+          });
+          Object.keys(PAGES).forEach(function (id) {
+            (PAGES[id].hideOld || []).forEach(function (o) { var e = document.getElementById(o); if (e && e.style.display !== 'none') e.style.display = 'none'; });
+          });
+        }
+        mount();
+        setInterval(mount, 1500);
+      })();
+    </script>
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-devstatus2'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-13-reports1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {

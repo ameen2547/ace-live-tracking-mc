@@ -3,9 +3,10 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-13-devstatus2';
+var APP_BUILD_ = '2026-12-13-reports1';
 
 var APP_CHANGELOG_ = [
+  { build: '2026-12-13-reports1', date: '2026-12-13', time: '23:59', items: ['หน้าตรวจสอบการส่งยอดรายวันส่งออก PDF ได้', 'ทุกหน้ารายงานส่งออก PDF, Excel และสั่งพิมพ์ได้ เป็นกระดาษ A4 พร้อมหัวกระดาษบริษัท'] },
   { build: '2026-12-13-devstatus2', date: '2026-12-13', time: '23:20', items: ['บันทึกและแสดงว่าแต่ละรายการทำผ่านแพลตฟอร์มไหน (เว็บ มือถือ แอป หรืออื่นๆ) ในหน้าบันทึกการใช้งาน'] },
   { build: '2026-12-13-devstatus1', date: '2026-12-13', time: '23:00', items: ['หน้าเวอร์ชันแสดงสถานะอุปกรณ์: CPU, RAM, พื้นที่เก็บข้อมูล, แบตเตอรี่, อินเทอร์เน็ต เป็น %'] },
   { build: '2026-12-13-desktopgate2', date: '2026-12-13', time: '22:30', items: ['แก้ให้บล็อกเบราว์เซอร์บนคอมได้จริง ทดสอบผ่านเบราว์เซอร์ได้ด้วยลิงก์ ?web=1', 'หน้าเวอร์ชันแสดงเวลาที่อัปเดต'] },
