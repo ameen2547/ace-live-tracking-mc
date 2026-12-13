@@ -12175,6 +12175,41 @@ function featCopyAppLink() {
         }
       })();
     </script>
+    <script>
+      /* ===== App update prompt: pops up when a newer deploy is live ===== */
+      (function () {
+        var ACE_APP_BUILD = '2026-12-13-calc';
+        var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
+        var shown = false, snoozeUntil = 0, last = 0;
+        function check() {
+          if (shown || Date.now() < snoozeUntil || Date.now() - last < 60000) return;
+          if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+          last = Date.now();
+          google.script.run.withSuccessHandler(function (res) {
+            if (res && res.build && res.build !== ACE_APP_BUILD) pop(res.url);
+          }).withFailureHandler(function () {}).getAppBuildInfo();
+        }
+        function pop(url) {
+          shown = true;
+          var d = document.createElement('div');
+          d.id = 'aceUpdatePop';
+          d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,10,40,.65);display:flex;align-items:center;justify-content:center;padding:16px';
+          d.innerHTML = '<div style="background:linear-gradient(135deg,#4c1d95,#7c3aed);color:#fff;border-radius:18px;padding:22px;max-width:360px;width:100%;text-align:center;box-shadow:0 10px 40px #0008">' +
+            '<div style="font-size:34px">🔄</div><h3 style="font-size:18px;font-weight:800;margin:6px 0">' + T.title + '</h3><p style="font-size:13px;color:#ede9fe;margin-bottom:16px">' + T.msg + '</p>' +
+            '<button type="button" id="aceUpdNow" style="background:#fff;color:#5b21b6;font-weight:800;border:0;border-radius:12px;padding:10px 18px;margin:4px;cursor:pointer">' + T.btn + '</button>' +
+            '<button type="button" id="aceUpdLater" style="background:transparent;color:#ddd6fe;border:1px solid #c4b5fd;border-radius:12px;padding:10px 18px;margin:4px;cursor:pointer">' + T.later + '</button></div>';
+          document.body.appendChild(d);
+          document.getElementById('aceUpdNow').onclick = function () {
+            try { if (url) { window.open(url, '_top'); return; } } catch (e) {}
+            try { window.top.location.reload(); } catch (e) { location.reload(); }
+          };
+          document.getElementById('aceUpdLater').onclick = function () { d.remove(); shown = false; snoozeUntil = Date.now() + 15 * 60000; };
+        }
+        setTimeout(check, 20000);
+        setInterval(check, 5 * 60000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      })();
+    </script>
   </body>
 </html>
 
