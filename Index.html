@@ -13329,6 +13329,154 @@ function featCopyAppLink() {
         new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
       })();
     </script>
-  </body>
+      <!-- ACE motion pack: micro-interactions (keeps original colors) -->
+    <style id="ace-motion-pack">
+      @keyframes aceUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+      @keyframes aceShimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+      @keyframes aceSpin{to{transform:rotate(360deg)}}
+      @keyframes acePop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+      @keyframes aceDraw{to{stroke-dashoffset:0}}
+      @keyframes aceToastIn{from{opacity:0;transform:translateY(-16px) scale(.96)}to{opacity:1;transform:none}}
+      @keyframes aceGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+      @keyframes aceBump{0%{transform:translateY(0)}40%{transform:translateY(-6px);opacity:.3}41%{transform:translateY(6px)}100%{transform:none;opacity:1}}
+      .ace-in{animation:aceUp .45s cubic-bezier(.2,.8,.2,1) both}
+      button,.feat-btn,.nav-item{transition:transform .12s ease,box-shadow .2s ease,background-color .2s ease,color .2s ease}
+      button:active:not(:disabled),.feat-btn:active,.nav-item:active{transform:scale(.95)}
+      .ace-btn-busy{pointer-events:none;position:relative;color:transparent!important}
+      .ace-btn-busy::after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:aceSpin .7s linear infinite}
+      .ace-btn-done{background:#16a34a!important;color:#fff!important;animation:acePop .4s ease both}
+      .ace-skel{position:relative;overflow:hidden;min-height:60px;border-radius:12px;background:linear-gradient(90deg,rgba(167,139,250,.12) 0,rgba(167,139,250,.28) 50%,rgba(167,139,250,.12) 100%);background-size:800px 100%;animation:aceShimmer 1.2s linear infinite}
+      .ace-check{display:inline-block;vertical-align:middle;margin-right:6px}
+      .ace-check path{stroke-dasharray:24;stroke-dashoffset:24;animation:aceDraw .45s .1s ease forwards}
+      .ace-toast-anim{animation:aceToastIn .35s cubic-bezier(.2,.8,.2,1) both}
+      .ace-grow{transform-origin:bottom;animation:aceGrow .7s cubic-bezier(.2,.8,.2,1) both}
+      .ace-bump{display:inline-block;animation:aceBump .3s ease}
+      .ace-nav-ink{position:fixed;height:3px;border-radius:3px;background:currentColor;opacity:.9;pointer-events:none;z-index:60;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),width .35s cubic-bezier(.2,.8,.2,1)}
+      @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+    </style>
+    <script id="ace-motion-js">
+    (function(){
+      var RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // 2) count-up numbers
+      function countUp(el){
+        if (RM || el.dataset.aceCounting || el.dataset.aceDone === el.textContent) return;
+        var txt = el.textContent.trim(), m = txt.match(/^([^\d\-]*)(-?[\d,]+(?:\.\d+)?)(.*)$/);
+        if (!m) return;
+        var target = parseFloat(m[2].replace(/,/g,'')); if (!isFinite(target) || target === 0) return;
+        var dec = (m[2].split('.')[1]||'').length, t0 = performance.now(), dur = 700;
+        el.dataset.aceCounting = '1';
+        (function step(t){
+          var p = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-p,3), v = target*e;
+          el.textContent = m[1] + v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec}) + m[3];
+          if (p < 1) requestAnimationFrame(step); else { el.dataset.aceDone = txt; el.textContent = txt; setTimeout(function(){ delete el.dataset.aceCounting; }, 0); }
+        })(t0);
+      }
+      var NUM_SEL = '.num,.goal-num,[data-ace-count]';
+      // 4) cards fade/slide in, staggered
+      var CARD_SEL = '.feat-card,.rounded-2xl,table tbody tr';
+      function reveal(root){
+        if (RM || !root.querySelectorAll) return;
+        var i = 0;
+        root.querySelectorAll(CARD_SEL).forEach(function(el){
+          if (el.dataset.aceIn || el.offsetParent === null) return;
+          el.dataset.aceIn = '1'; el.style.animationDelay = Math.min(i++,12)*40 + 'ms'; el.classList.add('ace-in');
+        });
+        root.querySelectorAll(NUM_SEL).forEach(countUp);
+        root.querySelectorAll('.ace-bar,[data-ace-bar]').forEach(function(b){ b.classList.add('ace-grow'); });
+      }
+      // watch for content changes (numbers re-render, new cards)
+      var pending = null;
+      new MutationObserver(function(muts){
+        muts.forEach(function(mu){
+          mu.addedNodes && mu.addedNodes.forEach(function(n){
+            if (n.nodeType !== 1) { if (n.parentElement && n.parentElement.matches && n.parentElement.matches(NUM_SEL)) countUp(n.parentElement); return; }
+            if (n.matches && n.matches(NUM_SEL)) countUp(n);
+            if (n.closest && n.closest('#ace-motion-skip')) return;
+            pending = pending || []; pending.push(n);
+          });
+        });
+        if (pending && !pending._t) { pending._t = requestAnimationFrame(function(){ var p = pending; pending = null; p.forEach(function(n){ if (n.matches && n.matches(CARD_SEL) && !n.dataset.aceIn){ n.dataset.aceIn='1'; if(!RM) n.classList.add('ace-in'); } reveal(n); }); }); }
+      }).observe(document.body, {childList:true, subtree:true});
+      // 3) skeleton for existing loading boxes
+      ['reportLoading','summaryLoading','vjLoading'].forEach(function(id){ var el = document.getElementById(id); if (el) el.classList.add('ace-skel'); });
+      // 5) toast pop + drawn check
+      function hookToast(){
+        if (typeof window.showToast !== 'function' || window.showToast._ace) return;
+        var orig = window.showToast;
+        window.showToast = function(msg, type){
+          var r = orig.apply(this, arguments);
+          setTimeout(function(){
+            var cands = document.querySelectorAll('[id*="oast"],[class*="oast"]');
+            cands.forEach(function(t){
+              if (!t.getClientRects().length || t.dataset.aceT === String(msg)) return;
+              t.dataset.aceT = String(msg); t.classList.remove('ace-toast-anim'); void t.offsetWidth; t.classList.add('ace-toast-anim');
+              if ((type||'success') === 'success' && !t.querySelector('.ace-check')) {
+                var s = document.createElementNS('http://www.w3.org/2000/svg','svg');
+                s.setAttribute('class','ace-check'); s.setAttribute('width','18'); s.setAttribute('height','18'); s.setAttribute('viewBox','0 0 24 24');
+                s.innerHTML = '<path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+                t.insertBefore(s, t.firstChild);
+              }
+            });
+          }, 30);
+          return r;
+        };
+        window.showToast._ace = 1;
+      }
+      // 1) save button: press -> spinner -> green check
+      function hookSave(){
+        if (typeof window.saveData !== 'function' || window.saveData._ace) return;
+        var orig = window.saveData;
+        window.saveData = function(){
+          var btn = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
+          if (btn && !RM) {
+            var html = btn.innerHTML, w = btn.offsetWidth; btn.style.minWidth = w + 'px'; btn.classList.add('ace-btn-busy');
+            var done = false, finish = function(ok){ if (done) return; done = true; btn.classList.remove('ace-btn-busy');
+              if (ok) { btn.classList.add('ace-btn-done'); btn.innerHTML = '<svg class="ace-check" width="18" height="18" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>บันทึกแล้ว';
+                setTimeout(function(){ btn.classList.remove('ace-btn-done'); btn.innerHTML = html; btn.style.minWidth=''; }, 1600); }
+              else { btn.innerHTML = html; btn.style.minWidth=''; } };
+            var ts = window.showToast; window.showToast = function(m, type){ finish((type||'success') === 'success'); window.showToast = ts; return ts.apply(this, arguments); };
+            setTimeout(function(){ if (window.showToast !== ts) window.showToast = ts; finish(false); }, 20000);
+          }
+          return orig.apply(this, arguments);
+        };
+        window.saveData._ace = 1;
+      }
+      // 6) number input bump on change
+      document.addEventListener('input', function(e){
+        var t = e.target; if (RM || !t || t.type !== 'number') return;
+        t.classList.remove('ace-bump'); void t.offsetWidth; t.classList.add('ace-bump');
+      }, true);
+      // 7) sliding nav indicator + page enter
+      var ink = document.createElement('div'); ink.className = 'ace-nav-ink'; ink.style.opacity = '0';
+      document.body.appendChild(ink);
+      function moveInk(btn){
+        if (!btn || btn.offsetParent === null) { ink.style.opacity = '0'; return; }
+        var r = btn.getBoundingClientRect(); if (getComputedStyle(btn).position === 'fixed' || btn.closest('[class*="fixed"]')) { ink.style.position='fixed'; } else { ink.style.position='absolute'; r = {left:r.left+scrollX, top:r.top+scrollY, width:r.width, height:r.height}; }
+        ink.style.left = (r.left + r.width*0.2) + 'px'; ink.style.width = (r.width*0.6) + 'px'; ink.style.top = (r.top + r.height - 4) + 'px';
+        ink.style.color = getComputedStyle(btn).color; ink.style.opacity = '.9';
+      }
+      var lastNav = null;
+      document.addEventListener('click', function(e){ var n = e.target.closest && e.target.closest('.nav-item'); if (n) { lastNav = n; setTimeout(function(){ moveInk(n); }, 0); } }, true);
+      addEventListener('resize', function(){ moveInk(lastNav); });
+      function hookNav(){
+        if (typeof window.switchNavPage !== 'function' || window.switchNavPage._ace) return;
+        var orig = window.switchNavPage;
+        window.switchNavPage = function(){
+          var r = orig.apply(this, arguments);
+          requestAnimationFrame(function(){
+            document.querySelectorAll('[id^="page"]').forEach(function(p){
+              if (p.offsetParent === null) { p.querySelectorAll('[data-ace-in]').forEach(function(c){ delete c.dataset.aceIn; c.classList.remove('ace-in'); }); return; }
+              reveal(p);
+            });
+          });
+          return r;
+        };
+        window.switchNavPage._ace = 1;
+      }
+      function hookAll(){ hookToast(); hookSave(); hookNav(); }
+      hookAll(); addEventListener('load', hookAll); setTimeout(hookAll, 1500);
+    })();
+    </script>
+</body>
 </html>
 
