@@ -3696,6 +3696,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
             ><select
               id="loginLanguageSelect"
               data-language-selector
+              data-no-i18n
               class="bg-white text-slate-800 border border-purple-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-purple-400"
               aria-label="ภาษาของระบบ"
               title="ภาษาของระบบ"
@@ -3941,6 +3942,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           ><select
             id="appLanguageSelect"
             data-language-selector
+              data-no-i18n
             class="bg-slate-900 text-slate-100 border border-purple-500/40 rounded-xl px-2.5 py-2 text-[11px] font-semibold focus:outline-none focus:ring-2 focus:ring-purple-400"
             aria-label="ภาษาของระบบ"
             title="ภาษาของระบบ"
@@ -11073,44 +11075,152 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var dictionaries = { en: Object.create(null), zh: Object.create(null) },
-          reverse = Object.create(null);
+        var DICT_VERSION = 'c4c984e503';
+        var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
+        var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
+        var has = Object.prototype.hasOwnProperty;
         entries.forEach(function (row) {
           dictionaries.en[row[0]] = row[1];
           dictionaries.zh[row[0]] = row[2];
-          reverse[row[1]] = row[0];
-          reverse[row[2]] = row[0];
         });
+        var caches = { en: new Map(), zh: new Map(), th: new Map() },
+          indexes = {},
+          dictLoaded = false;
+        function mergeDictionary(data) {
+          if (!data) return;
+          var th = data.th || {}, zh = data.zh || {}, k;
+          for (k in th) {
+            if (!has.call(th, k)) continue;
+            if (!has.call(dictionaries.en, k)) dictionaries.en[k] = th[k][0];
+            if (!has.call(dictionaries.zh, k)) dictionaries.zh[k] = th[k][1];
+          }
+          for (k in zh) {
+            if (!has.call(zh, k)) continue;
+            if (!has.call(dictionaries.en, k)) dictionaries.en[k] = zh[k][0];
+            if (!has.call(dictionaries.th, k)) dictionaries.th[k] = zh[k][1];
+          }
+          caches = { en: new Map(), zh: new Map(), th: new Map() };
+          indexes = {};
+          dictLoaded = true;
+        }
+        // first character -> keys (longest first) for phrase-level replacement inside
+        // dynamic text such as "ขาดอีก 1,234 Diamond".
+        function indexFor(lang) {
+          if (indexes[lang]) return indexes[lang];
+          var d = dictionaries[lang], idx = Object.create(null);
+          Object.keys(d).forEach(function (k) {
+            if (!ANY.test(k) || k.length < 2) return;
+            (idx[k.charAt(0)] = idx[k.charAt(0)] || []).push(k);
+          });
+          Object.keys(idx).forEach(function (c) {
+            idx[c].sort(function (a, b) { return b.length - a.length; });
+          });
+          return (indexes[lang] = idx);
+        }
+        function lookup(d, s) {
+          if (has.call(d, s)) return d[s];
+          var t = s.trim();
+          if (t && t !== s && has.call(d, t)) {
+            return s.match(/^\s*/)[0] + d[t] + s.match(/\s*$/)[0];
+          }
+          var c = t.replace(/\s+/g, ' ');
+          if (c && c !== t && has.call(d, c)) {
+            return s.match(/^\s*/)[0] + d[c] + s.match(/\s*$/)[0];
+          }
+          return null;
+        }
+        function replacePhrases(s, lang) {
+          var d = dictionaries[lang], idx = indexFor(lang), out = '', i = 0, n = s.length, spaced = lang === 'en';
+          while (i < n) {
+            var list = idx[s.charAt(i)], hit = null;
+            if (list) {
+              var prev = i ? s.charAt(i - 1) : '';
+              for (var j = 0; j < list.length; j++) {
+                var k = list[j];
+                if (!s.startsWith(k, i)) continue;
+                // keys that start with a digit/letter must start a word ("4/10 ทีม" is not "0 ทีม")
+                if (/^[0-9A-Za-z]/.test(k) && /[0-9A-Za-z.,\/]/.test(prev)) continue;
+                // very short Thai keys ("คน", "วัน") only as whole words, not inside other Thai words
+                if (k.length < 3 && THAI.test(k) &&
+                    (THAI.test(prev) || THAI.test(s.charAt(i + k.length)))) continue;
+                hit = k;
+                break;
+              }
+            }
+            if (!hit) { out += s.charAt(i); i++; continue; }
+            var rep = d[hit];
+            if (spaced && out && /[0-9A-Za-z฀-๿)]$/.test(out)) rep = ' ' + rep;
+            i += hit.length;
+            if (spaced && i < n && /[0-9A-Za-z฀-๿(]/.test(s.charAt(i))) rep += ' ';
+            out += rep;
+          }
+          return out;
+        }
+        // "จำนวน VJ / 主播人数" style bilingual labels: keep the part for the chosen language.
+        function splitBilingual(s) {
+          var m = s.search(CJK);
+          if (m <= 0 || !THAI.test(s.slice(0, m)) || THAI.test(s.slice(m))) return null;
+          var lead = s.match(/^\s*/)[0];
+          // "ไทย (中文)" or "ไทย（中文）"
+          var p = s.match(/^([\s\S]*?)\s*[(（]\s*([^()（）\u0E00-\u0E7F]*[\u4e00-\u9fff][^()（）\u0E00-\u0E7F]*)\s*[)）]\s*$/);
+          if (p && THAI.test(p[1])) return { thai: p[1], zh: lead + p[2].trim() };
+          // "ไทย / 中文" (the Chinese side may start with Latin text, e.g. "Diamond 总计")
+          var cut = s.lastIndexOf('/', m);
+          if (cut > 0 && THAI.test(s.slice(0, cut)) && !/\//.test(s.slice(m))) {
+            return { thai: s.slice(0, cut).replace(/\s+$/, ''), zh: lead + s.slice(cut + 1).trim() };
+          }
+          return null;
+        }
+        function translateValue(value, lang) {
+          if (value == null) return value;
+          var s = String(value);
+          if (!ANY.test(s)) return value;
+          var d = dictionaries[lang];
+          if (!d) return value;
+          var cache = caches[lang];
+          if (cache.has(s)) return cache.get(s);
+          var src = s;
+          var out = lookup(d, s);
+          if (out === null && lang !== 'th') {
+            s = s.replace(/(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)\s*น\./g, '$1');
+            out = lookup(d, s);
+          }
+          if (out === null) {
+            var bi = splitBilingual(s);
+            if (bi) {
+              out = lang === 'zh' ? bi.zh : lang === 'th' ? bi.thai : translateValue(bi.thai, lang);
+            } else if (lang === 'th' && !CJK.test(s)) {
+              out = s;
+            } else {
+              out = replacePhrases(s, lang);
+            }
+          }
+          if (cache.size > 20000) cache.clear();
+          cache.set(src, out);
+          return out;
+        }
         var sourceNodes = new WeakMap(),
           sourceAttrs = new WeakMap(),
           applying = false,
-          translationApplied = false,
           activeLanguage = 'th';
+        function normalize(lang) {
+          lang = String(lang || '').toLowerCase();
+          if (lang.indexOf('zh') === 0) return 'zh';
+          if (lang.indexOf('en') === 0) return 'en';
+          return 'th';
+        }
         function preferred() {
           try {
-            return localStorage.getItem('aceAppLanguage') || 'th';
+            return normalize(localStorage.getItem('aceAppLanguage') || 'th');
           } catch (e) {
             return 'th';
           }
-        }
-        function translateValue(value, lang) {
-          if (lang === 'th') return value;
-          var d = dictionaries[lang];
-          if (!d) return value;
-          if (Object.prototype.hasOwnProperty.call(d, value)) return d[value];
-          var trimmed = String(value).trim();
-          if (trimmed && Object.prototype.hasOwnProperty.call(d, trimmed)) {
-            var start = String(value).match(/^\s*/)[0];
-            var end = String(value).match(/\s*$/)[0];
-            return start + d[trimmed] + end;
-          }
-          return value;
         }
         function eachText(root, fn) {
           var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
               acceptNode: function (n) {
                 var p = n.parentElement;
-                if (!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName))
+                if (!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.tagName) || p.closest('[data-no-i18n]'))
                   return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
               },
@@ -11118,74 +11228,53 @@ function featCopyAppLink() {
             n;
           while ((n = walker.nextNode())) fn(n);
         }
+        var ATTRS = ['placeholder', 'title', 'aria-label'];
+        function translateNode(n, lang) {
+          var original = sourceNodes.get(n);
+          if (original === undefined) {
+            if (!ANY.test(n.nodeValue)) return;
+            original = n.nodeValue;
+            sourceNodes.set(n, original);
+          }
+          var next = translateValue(original, lang);
+          if (n.nodeValue !== next) n.nodeValue = next;
+        }
+        function translateAttrs(el, lang) {
+          ATTRS.forEach(function (a) {
+            if (!el.hasAttribute(a)) return;
+            var bag = sourceAttrs.get(el);
+            if (!bag) {
+              bag = {};
+              sourceAttrs.set(el, bag);
+            }
+            if (bag[a] === undefined) bag[a] = el.getAttribute(a);
+            var translated = translateValue(bag[a], lang);
+            if (el.getAttribute(a) !== translated) el.setAttribute(a, translated);
+          });
+        }
         function applyLanguage(lang, root) {
-          lang = String(lang || '').toLowerCase();
-          if (lang === 'zh-cn' || lang === 'zh-tw') lang = 'zh';
-          if (lang === 'en-us' || lang === 'en-gb') lang = 'en';
-          if (!dictionaries[lang] && lang !== 'th') lang = 'th';
+          lang = normalize(lang);
           activeLanguage = lang;
           root = root || document;
-          // Thai is the source language. Avoid walking the whole app DOM on
-          // first paint and on every mutation unless translated text needs restoring.
-          if (lang === 'th' && !translationApplied) {
-            document.querySelectorAll('#appLanguageSelect,#loginLanguageSelect').forEach(function (select) {
-              if (select.value !== lang) select.value = lang;
-            });
-            document.documentElement.lang = 'th';
-            document.documentElement.dataset.appLanguage = 'th';
-            try { localStorage.setItem('aceAppLanguage', 'th'); } catch (e) {}
-            return;
-          }
           applying = true;
           try {
-          if (root.nodeType === Node.TEXT_NODE) {
-            var original = sourceNodes.get(root);
-            if (original === undefined) {
-              original = root.nodeValue;
-              sourceNodes.set(root, original);
+            if (root.nodeType === Node.TEXT_NODE) {
+              translateNode(root, lang);
+            } else if (root.nodeType === Node.ELEMENT_NODE || root === document) {
+              eachText(root, function (n) { translateNode(n, lang); });
+              var sel = '[placeholder],[title],[aria-label]';
+              var elements = root.querySelectorAll ? Array.prototype.slice.call(root.querySelectorAll(sel)) : [];
+              if (root.matches && root.matches(sel)) elements.push(root);
+              elements.forEach(function (el) { translateAttrs(el, lang); });
             }
-            root.nodeValue = translateValue(original, lang);
-          } else if (root.nodeType === Node.ELEMENT_NODE || root === document) {
-            eachText(root, function (n) {
-              var original = sourceNodes.get(n);
-              if (original === undefined) {
-                original = n.nodeValue;
-                sourceNodes.set(n, original);
-              }
-              var next = translateValue(original, lang);
-              if (n.nodeValue !== next) n.nodeValue = next;
-            });
-            var elements = root.querySelectorAll
-              ? root.querySelectorAll('[placeholder],[title],[aria-label]')
-              : [];
-            if (root.matches && root.matches('[placeholder],[title],[aria-label]'))
-              elements = [root];
-            Array.prototype.forEach.call(elements, function (el) {
-              ['placeholder', 'title', 'aria-label'].forEach(function (a) {
-                if (!el.hasAttribute(a)) return;
-                var bag = sourceAttrs.get(el);
-                if (!bag) {
-                  bag = {};
-                  sourceAttrs.set(el, bag);
-                }
-                if (bag[a] === undefined) bag[a] = el.getAttribute(a);
-                var original = bag[a],
-                  translated = translateValue(original, lang);
-                if (el.getAttribute(a) !== translated) el.setAttribute(a, translated);
+            if (root === document) {
+              document.querySelectorAll('[data-language-selector]').forEach(function (select) {
+                if (select.value !== lang) select.value = lang;
               });
-            });
-          }
-          document
-            .querySelectorAll('#appLanguageSelect,#loginLanguageSelect')
-            .forEach(function (select) {
-              if (select.value !== lang) select.value = lang;
-            });
-          document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
-          document.documentElement.dataset.appLanguage = lang;
-          translationApplied = lang !== 'th';
-          try {
-            localStorage.setItem('aceAppLanguage', lang);
-          } catch (e) {}
+              document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+              document.documentElement.dataset.appLanguage = lang;
+              try { localStorage.setItem('aceAppLanguage', lang); } catch (e) {}
+            }
           } catch (error) {
             console.error('Language change failed:', error);
           } finally {
@@ -11194,11 +11283,58 @@ function featCopyAppLink() {
         }
         window.setAppLanguage = function (lang) {
           applyLanguage(lang, document);
+          try {
+            window.dispatchEvent(new CustomEvent('ace:languagechange', { detail: { lang: normalize(lang) } }));
+          } catch (e) {}
         };
         window.getAppLanguage = function () {
           return document.documentElement.dataset.appLanguage || preferred();
         };
+        window.aceT = function (text, lang) {
+          return translateValue(text, normalize(lang || window.getAppLanguage()));
+        };
+        ['confirm', 'prompt'].forEach(function (name) {
+          var native = window[name];
+          if (typeof native !== 'function') return;
+          window[name] = function (message) {
+            var args = Array.prototype.slice.call(arguments);
+            if (typeof message === 'string') args[0] = window.aceT(message);
+            return native.apply(window, args);
+          };
+        });
+        function loadDictionary() {
+          var key = 'aceI18nDict:' + DICT_VERSION;
+          try {
+            var cached = localStorage.getItem(key);
+            if (cached) {
+              mergeDictionary(JSON.parse(cached));
+              return;
+            }
+          } catch (e) {}
+          if (!(window.google && google.script && google.script.run)) return;
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (!res || !res.json) return;
+              try {
+                mergeDictionary(JSON.parse(res.json));
+                try {
+                  Object.keys(localStorage).forEach(function (k) {
+                    if (k.indexOf('aceI18nDict:') === 0) localStorage.removeItem(k);
+                  });
+                  localStorage.setItem('aceI18nDict:' + (res.version || DICT_VERSION), res.json);
+                } catch (e) {}
+                applyLanguage(activeLanguage, document);
+              } catch (e) {
+                console.error('Dictionary parse failed:', e);
+              }
+            })
+            .withFailureHandler(function (err) {
+              console.warn('Dictionary not loaded:', err && err.message);
+            })
+            .getI18nDictionary();
+        }
         function start() {
+          loadDictionary();
           activeLanguage = preferred();
           applyLanguage(activeLanguage, document);
           document.addEventListener('change', function (event) {
@@ -11209,31 +11345,28 @@ function featCopyAppLink() {
           var pendingNodes = new Set();
           var flushScheduled = false;
           function scheduleTranslation(node) {
-            if (!node || activeLanguage === 'th') return;
+            if (!node) return;
             pendingNodes.add(node);
             if (flushScheduled) return;
             flushScheduled = true;
             window.setTimeout(function () {
               flushScheduled = false;
-              if (applying || activeLanguage === 'th') {
-                pendingNodes.clear();
-                return;
-              }
               var batch = pendingNodes;
               pendingNodes = new Set();
+              if (applying) return;
               batch.forEach(function (node) {
                 if (!node.isConnected) return;
-                var parent = node.parentElement;
+                var parent = node.parentNode;
                 while (parent) {
                   if (batch.has(parent)) return;
-                  parent = parent.parentElement;
+                  parent = parent.parentNode;
                 }
                 applyLanguage(activeLanguage, node);
               });
             }, 0);
           }
           var observer = new MutationObserver(function (records) {
-            if (applying || activeLanguage === 'th') return;
+            if (applying) return;
             records.forEach(function (record) {
               if (record.type === 'childList')
                 Array.prototype.forEach.call(record.addedNodes, function (n) {
@@ -11245,7 +11378,14 @@ function featCopyAppLink() {
                 if (prior === undefined || record.target.nodeValue !== translateValue(prior, activeLanguage))
                   sourceNodes.set(record.target, record.target.nodeValue);
                 scheduleTranslation(record.target);
-              } else if (record.type === 'attributes') scheduleTranslation(record.target);
+              } else if (record.type === 'attributes') {
+                var bag = sourceAttrs.get(record.target), a = record.attributeName;
+                if (bag && bag[a] !== undefined) {
+                  var cur = record.target.getAttribute(a);
+                  if (cur !== translateValue(bag[a], activeLanguage)) bag[a] = cur;
+                }
+                scheduleTranslation(record.target);
+              }
             });
           });
           observer.observe(document.documentElement, {
@@ -11253,7 +11393,7 @@ function featCopyAppLink() {
             childList: true,
             characterData: true,
             attributes: true,
-            attributeFilter: ['placeholder', 'title', 'aria-label'],
+            attributeFilter: ATTRS,
           });
           window.addEventListener('storage', function (e) {
             if (e.key === 'aceAppLanguage' && e.newValue) applyLanguage(e.newValue, document);
@@ -11283,7 +11423,7 @@ function featCopyAppLink() {
     </style>
     <script>
       (function () {
-        if (typeof FEAT_PAGES === 'undefined') return;
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
         var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
         var PAGES = [
           { key: 'dayLock', btn: 'navBtnDayLock', page: 'pageDayLock', icon: 'fa-lock', label: 'ปิดยอดรายวัน', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { dlLoad(); },
@@ -11468,7 +11608,7 @@ function featCopyAppLink() {
     </style>
     <script>
       (function () {
-        if (typeof FEAT_PAGES === 'undefined') return;
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
         var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
         var PAGES = [
           { key: 'opsToday', btn: 'navBtnOpsToday', page: 'pageOpsToday', icon: 'fa-list-check', label: 'งานค้างวันนี้', roles: ['SUPER_ADMIN', 'OP', 'ADMIN'], load: function () { oxTodayLoad(); },
@@ -11639,7 +11779,7 @@ function featCopyAppLink() {
     <script>
       /* ===== McTools: faster entry, live anomaly warning, drafts, shift swaps, MC reminder ===== */
       (function () {
-        if (typeof FEAT_PAGES === 'undefined') return;
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
         var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
         var PAGES = [
           { key: 'shiftSwap', btn: 'navBtnShiftSwap', page: 'pageShiftSwap', icon: 'fa-right-left', label: 'แลกกะ MC', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { mctSwapLoad(); },
@@ -12009,6 +12149,263 @@ function featCopyAppLink() {
         });
         document.addEventListener('DOMContentLoaded', function () { mo.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] }); });
         if (document.readyState !== 'loading') mo.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+      })();
+    </script>
+    <script>
+      /* ===== MC score calculator: separate page (per game / break) -> sends totals to the entry page ===== */
+      (function () {
+        /* All UI text in one place so it can be translated. */
+        var T = {
+          navLabel: 'คำนวณยอดเกม', pickTeam: '-- เลือกทีม --', date: 'วันที่', load: 'โหลดรายชื่อ', loading: 'กำลังโหลดรายชื่อ...',
+          title: 'เครื่องคิดเลขยอด',
+          sub: 'กรอกยอดแต่ละเกม/เบรค ระบบรวมให้ แล้วกดส่งไปช่องบันทึกยอด',
+          team: 'ทีม', members: 'คน', start: 'ยอดตั้งต้น', total: 'รวม', grand: 'รวมทั้งทีม',
+          game: 'เกม', brk: 'เบรค', addGame: '+ เกม', addBreak: '+ เบรค', summary: 'สรุป',
+          delRound: 'ลบรอบนี้', renameRound: 'ชื่อรอบ', cats: 'หมวดยอด (คั่นด้วย ,)', saveCats: 'ใช้หมวดนี้',
+          fillStart: 'ใช้ยอดที่บันทึกไว้แล้วเป็นยอดตั้งต้น', clearAll: 'ล้างทั้งหมด',
+          send: 'ส่งไปหน้าบันทึกยอด', close: 'ปิด', vj: 'VJ', round: 'รอบ',
+          needTeam: 'เลือกทีมและวันที่ก่อน', goingForm: 'กำลังเปิดหน้าบันทึกยอดและใส่ยอด...', formFail: 'โหลดหน้าบันทึกยอดไม่ทัน ลองกดส่งอีกครั้ง', noVj: 'ไม่พบรายชื่อ VJ ของทีมนี้',
+          noRound: 'ยังไม่มีรอบ กด + เกม หรือ + เบรค', confirmDel: 'ลบรอบนี้?', confirmClear: 'ล้างยอดทั้งหมดในเครื่องคิดเลขของทีม/วันนี้?',
+          confirmSend: 'ส่งยอดรวม {n} คน ไปที่ช่องบันทึกยอด? (ยังต้องกดบันทึกในหน้าบันทึกยอดอีกครั้ง)',
+          sent: 'ใส่ยอดรวม {n} คนในหน้าบันทึกยอดแล้ว ตรวจแล้วกดบันทึก', nothing: 'ยังไม่มียอดให้ส่ง',
+          offNote: 'คนที่สถานะ OFF/ข้อความ และไม่มียอดในเครื่องคิดเลข จะไม่ถูกเปลี่ยน'
+        };
+        var DEFAULT_CATS = ['Sticker', 'Center', 'PK', 'MVP'];
+        function store() { return window.aceLocalStorage || window.localStorage; }
+        function g(id) { return (document.getElementById(id) || {}).value || ''; }
+        function ctx() { return { sheet: g('headerSheetSelect'), team: g('calcTeam'), day: g('calcDate'), user: (typeof loggedUserInfo !== 'undefined' && loggedUserInfo && loggedUserInfo.username) || '' }; }
+        function key(c) { return 'ace_calc|' + c.user + '|' + c.sheet + '|' + c.team + '|' + c.day; }
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+        function num(v) { var t = String(v == null ? '' : v).normalize('NFKC').replace(/[,\s]/g, ''); if (!/^-?\d+(\.\d+)?$/.test(t)) return 0; return Number(t); }
+        function isNum(v) { return /^-?\d+(\.\d+)?$/.test(String(v == null ? '' : v).normalize('NFKC').replace(/[,\s]/g, '')); }
+        function fmt(n) { return Math.round(n * 100) / 100 === Math.round(n) ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 100) / 100).toLocaleString('en-US'); }
+        function tr(s, o) { return s.replace(/\{(\w+)\}/g, function (_, k) { return o[k]; }); }
+        function getCats() { try { var c = JSON.parse(store().getItem('ace_calc_cats') || 'null'); if (Array.isArray(c) && c.length) return c; } catch (e) {} return DEFAULT_CATS.slice(); }
+
+        var S = { c: null, st: null, active: 'sum', list: [], req: 0 };
+        function vjs() { return S.list; }
+        function vjKey(v) { return String(v.vjName || '').trim().toLowerCase(); }
+        function load() {
+          S.c = ctx(); var st = null;
+          try { st = JSON.parse(store().getItem(key(S.c)) || 'null'); } catch (e) {}
+          if (!st || !Array.isArray(st.rounds)) st = { cats: getCats(), start: {}, rounds: [] };
+          if (!Array.isArray(st.cats) || !st.cats.length) st.cats = getCats();
+          S.st = st;
+          if (S.active !== 'sum' && !st.rounds.some(function (r) { return r.id === S.active; })) S.active = 'sum';
+        }
+        function save() { try { store().setItem(key(S.c), JSON.stringify(S.st)); } catch (e) {} }
+        function roundSum(r, k) { var a = r.v[k] || {}; return S.st.cats.reduce(function (s, c) { return s + num(a[c]); }, 0); }
+        function vjTotal(k) { return num(S.st.start[k]) + S.st.rounds.reduce(function (s, r) { return s + roundSum(r, k); }, 0); }
+        function hasCalc(k) { return isNum(S.st.start[k]) || S.st.rounds.some(function (r) { var a = r.v[k] || {}; return S.st.cats.some(function (c) { return String(a[c] || '').trim() !== ''; }); }); }
+
+        window.calcPageLoad = function () {
+          var team = document.getElementById('calcTeam'), date = document.getElementById('calcDate');
+          if (!team) return;
+          var teams = (typeof availableTeams !== 'undefined' && availableTeams) || [], prevT = team.value || g('teamSelect');
+          team.innerHTML = '<option value="">' + esc(T.pickTeam) + '</option>' + teams.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('');
+          if (teams.indexOf(prevT) >= 0) team.value = prevT;
+          var src = document.getElementById('dateSelect'), prevD = date.value || g('dateSelect');
+          date.innerHTML = src ? src.innerHTML : '';
+          if (prevD) date.value = prevD;
+          window.calcFetch();
+        };
+        window.calcFetch = function () {
+          var c = ctx(), body = document.getElementById('calcBody'); if (!body) return;
+          S.list = [];
+          if (!c.team || !c.day) { body.innerHTML = '<p class="calc-note">' + esc(T.needTeam) + '</p>'; return; }
+          body.innerHTML = '<p class="calc-note"><i class="fa-solid fa-spinner animate-spin"></i> ' + esc(T.loading) + '</p>';
+          var id = ++S.req;
+          serverRun().withSuccessHandler(function (res) {
+            if (id !== S.req) return;
+            if (!res || !res.success) { body.innerHTML = '<p class="calc-note">' + esc(res && res.message || T.noVj) + '</p>'; return; }
+            S.list = (res.vjs || []).map(function (v) { return { vjName: v.vjName, value: v.value }; });
+            if (!S.list.length) { body.innerHTML = '<p class="calc-note">' + esc(T.noVj) + '</p>'; return; }
+            load(); render();
+          }).withFailureHandler(function (e) { if (id === S.req) body.innerHTML = '<p class="calc-note">' + esc(e && e.message || e) + '</p>'; })
+            .getDailyEntryVJs(c.team, c.day, c.sheet);
+        };
+
+        function render() {
+          var m = document.getElementById('calcBody'); if (!m) return;
+          var st = S.st, list = vjs(), games = 0, breaks = 0;
+          var tabs = '<button type="button" class="calc-tab' + (S.active === 'sum' ? ' on' : '') + '" onclick="calcTab(\'sum\')">' + esc(T.summary) + '</button>' +
+            st.rounds.map(function (r) { return '<button type="button" class="calc-tab' + (S.active === r.id ? ' on' : '') + (r.type === 'break' ? ' brk' : '') + '" onclick="calcTab(\'' + r.id + '\')">' + esc(r.name) + '</button>'; }).join('') +
+            '<button type="button" class="calc-tab add" onclick="calcAdd(\'game\')">' + esc(T.addGame) + '</button><button type="button" class="calc-tab add" onclick="calcAdd(\'break\')">' + esc(T.addBreak) + '</button>';
+          var body = '';
+          var grand = list.reduce(function (s, v) { return s + vjTotal(vjKey(v)); }, 0);
+          if (S.active === 'sum') {
+            body = '<div class="calc-wrap"><table class="calc-table"><thead><tr><th>' + esc(T.vj) + '</th><th class="n">' + esc(T.start) + '</th>' +
+              st.rounds.map(function (r) { return '<th class="n">' + esc(r.name) + '</th>'; }).join('') + '<th class="n">' + esc(T.total) + '</th></tr></thead><tbody>' +
+              list.map(function (v) {
+                var k = vjKey(v);
+                return '<tr><td class="nm">' + esc(v.vjName) + (isNum(v.value) || !String(v.value || '').trim() ? '' : ' <span class="calc-st">' + esc(v.value) + '</span>') + '</td>' +
+                  '<td class="n"><input class="calc-in" inputmode="decimal" data-k="' + esc(k) + '" data-f="start" value="' + esc(st.start[k] || '') + '" placeholder="0"></td>' +
+                  st.rounds.map(function (r) { return '<td class="n">' + fmt(roundSum(r, k)) + '</td>'; }).join('') +
+                  '<td class="n tot" data-tot="' + esc(k) + '">' + fmt(vjTotal(k)) + '</td></tr>';
+              }).join('') +
+              '</tbody><tfoot><tr><td>' + esc(T.grand) + '</td><td class="n" data-col="start">' + fmt(list.reduce(function (s, v) { return s + num(st.start[vjKey(v)]); }, 0)) + '</td>' +
+              st.rounds.map(function (r) { return '<td class="n">' + fmt(list.reduce(function (s, v) { return s + roundSum(r, vjKey(v)); }, 0)) + '</td>'; }).join('') +
+              '<td class="n tot" data-grand="1">' + fmt(grand) + '</td></tr></tfoot></table></div>' +
+              (st.rounds.length ? '' : '<p class="calc-note">' + esc(T.noRound) + '</p>') +
+              '<div class="calc-row"><button type="button" class="calc-btn ghost" onclick="calcFillStart()">' + esc(T.fillStart) + '</button>' +
+              '<label class="calc-lbl">' + esc(T.cats) + ' <input id="calcCats" class="calc-in wide" value="' + esc(st.cats.join(', ')) + '"></label><button type="button" class="calc-btn ghost" onclick="calcSetCats()">' + esc(T.saveCats) + '</button>' +
+              '<button type="button" class="calc-btn ghost danger" onclick="calcClear()">' + esc(T.clearAll) + '</button></div>';
+          } else {
+            var r = st.rounds.filter(function (x) { return x.id === S.active; })[0];
+            body = '<div class="calc-row"><label class="calc-lbl">' + esc(T.renameRound) + ' <input class="calc-in wide" value="' + esc(r.name) + '" onchange="calcRename(this.value)"></label>' +
+              '<button type="button" class="calc-btn ghost danger" onclick="calcDel()">' + esc(T.delRound) + '</button></div>' +
+              '<div class="calc-wrap"><table class="calc-table"><thead><tr><th>' + esc(T.vj) + '</th>' + st.cats.map(function (c) { return '<th class="n">' + esc(c) + '</th>'; }).join('') + '<th class="n">' + esc(r.name) + '</th><th class="n">' + esc(T.total) + '</th></tr></thead><tbody>' +
+              list.map(function (v) {
+                var k = vjKey(v), a = r.v[k] || {};
+                return '<tr><td class="nm">' + esc(v.vjName) + '</td>' + st.cats.map(function (c) { return '<td class="n"><input class="calc-in" inputmode="decimal" data-k="' + esc(k) + '" data-f="' + esc(c) + '" value="' + esc(a[c] || '') + '"></td>'; }).join('') +
+                  '<td class="n" data-rs="' + esc(k) + '">' + fmt(roundSum(r, k)) + '</td><td class="n tot" data-tot="' + esc(k) + '">' + fmt(vjTotal(k)) + '</td></tr>';
+              }).join('') +
+              '</tbody><tfoot><tr><td>' + esc(T.grand) + '</td>' + st.cats.map(function (c) { return '<td class="n" data-col="' + esc(c) + '">' + fmt(list.reduce(function (s, v) { return s + num((r.v[vjKey(v)] || {})[c]); }, 0)) + '</td>'; }).join('') +
+              '<td class="n" data-rgrand="1">' + fmt(list.reduce(function (s, v) { return s + roundSum(r, vjKey(v)); }, 0)) + '</td><td class="n tot" data-grand="1">' + fmt(grand) + '</td></tr></tfoot></table></div>';
+          }
+          m.innerHTML = '<div class="calc-box"><div class="calc-head"><div><h3><i class="fa-solid fa-calculator"></i> ' + esc(T.title) + '</h3>' +
+            '<p>' + esc(T.team) + ' <b>' + esc(S.c.team) + '</b> · ' + esc(S.c.day) + ' · ' + list.length + ' ' + esc(T.members) + '</p><p class="calc-sub">' + esc(T.sub) + '</p></div>' +
+            '</div>' +
+            '<div class="calc-tabs">' + tabs + '</div>' + body +
+            '<div class="calc-foot"><span>' + esc(T.grand) + ': <b data-grand="1">' + fmt(grand) + '</b></span><span class="calc-note">' + esc(T.offNote) + '</span>' +
+            '<button type="button" class="calc-btn" onclick="calcSend()"><i class="fa-solid fa-paper-plane"></i> ' + esc(T.send) + '</button></div></div>';
+          m.querySelectorAll('input.calc-in[data-k]').forEach(function (inp) { inp.addEventListener('input', onInput); });
+        }
+        function onInput(e) {
+          var inp = e.target, k = inp.getAttribute('data-k'), f = inp.getAttribute('data-f'), st = S.st;
+          if (f === 'start') st.start[k] = inp.value.trim();
+          else { var r = st.rounds.filter(function (x) { return x.id === S.active; })[0]; if (!r) return; (r.v[k] = r.v[k] || {})[f] = inp.value.trim(); }
+          save(); refreshNumbers();
+        }
+        function refreshNumbers() {
+          var m = document.getElementById('calcBody'), st = S.st, list = vjs();
+          var r = st.rounds.filter(function (x) { return x.id === S.active; })[0];
+          var grand = list.reduce(function (s, v) { return s + vjTotal(vjKey(v)); }, 0);
+          m.querySelectorAll('[data-tot]').forEach(function (el) { el.textContent = fmt(vjTotal(el.getAttribute('data-tot'))); });
+          m.querySelectorAll('[data-grand]').forEach(function (el) { el.textContent = fmt(grand); });
+          if (r) {
+            m.querySelectorAll('[data-rs]').forEach(function (el) { el.textContent = fmt(roundSum(r, el.getAttribute('data-rs'))); });
+            m.querySelectorAll('[data-col]').forEach(function (el) { var c = el.getAttribute('data-col'); el.textContent = fmt(list.reduce(function (s, v) { return s + num((r.v[vjKey(v)] || {})[c]); }, 0)); });
+            m.querySelectorAll('[data-rgrand]').forEach(function (el) { el.textContent = fmt(list.reduce(function (s, v) { return s + roundSum(r, vjKey(v)); }, 0)); });
+          } else {
+            m.querySelectorAll('[data-col="start"]').forEach(function (el) { el.textContent = fmt(list.reduce(function (s, v) { return s + num(st.start[vjKey(v)]); }, 0)); });
+          }
+        }
+        window.calcTab = function (id) { S.active = id; render(); };
+        window.calcAdd = function (type) {
+          var n = S.st.rounds.filter(function (r) { return r.type === type; }).length + 1;
+          var r = { id: 'r' + Date.now().toString(36), type: type, name: (type === 'break' ? T.brk : T.game) + ' ' + n, v: {} };
+          S.st.rounds.push(r); S.active = r.id; save(); render();
+        };
+        window.calcRename = function (v) { var r = S.st.rounds.filter(function (x) { return x.id === S.active; })[0]; if (r && v.trim()) { r.name = v.trim().slice(0, 40); save(); render(); } };
+        window.calcDel = function () { if (!confirm(T.confirmDel)) return; S.st.rounds = S.st.rounds.filter(function (x) { return x.id !== S.active; }); S.active = 'sum'; save(); render(); };
+        window.calcClear = function () { if (!confirm(T.confirmClear)) return; S.st = { cats: S.st.cats, start: {}, rounds: [] }; S.active = 'sum'; save(); render(); };
+        window.calcSetCats = function () {
+          var cats = String(g('calcCats')).split(',').map(function (s) { return s.trim().slice(0, 30); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; });
+          if (!cats.length) return; S.st.cats = cats; try { store().setItem('ace_calc_cats', JSON.stringify(cats)); } catch (e) {} save(); render();
+        };
+        window.calcFillStart = function () { vjs().forEach(function (v) { if (isNum(v.value)) S.st.start[vjKey(v)] = String(v.value).replace(/[,\s]/g, ''); }); save(); render(); };
+        window.calcSend = function () {
+          var c = S.c, list = vjs(), picks = {}, n = 0;
+          list.forEach(function (v) { var k = vjKey(v); if (hasCalc(k)) { picks[k] = String(Math.round(vjTotal(k) * 100) / 100); n++; } });
+          if (!n) return showToast(T.nothing, 'error');
+          if (!confirm(tr(T.confirmSend, { n: n }))) return;
+          showToast(T.goingForm, 'info');
+          switchNavPage('form');
+          var ts = document.getElementById('teamSelect'), ds = document.getElementById('dateSelect');
+          var same = ts.value === c.team && ds.value === c.day && (currentVJs || []).length;
+          if (!same) { ds.value = c.day; ts.value = c.team; onTeamOrDateChange(); }
+          var tries = 0;
+          (function fill() {
+            var inputs = (currentVJs || []).length && document.getElementById('vj_input_0');
+            if (!inputs || ts.value !== c.team || ds.value !== c.day) { if (++tries > 60) return showToast(T.formFail, 'error'); return setTimeout(fill, 500); }
+            var done = 0, first = null;
+            currentVJs.forEach(function (v, i) {
+              var val = picks[vjKey(v)]; if (val == null) return;
+              var inp = document.getElementById('vj_input_' + i); if (!inp) return;
+              inp.value = val; inp.dispatchEvent(new Event('input', { bubbles: true })); done++; first = first || inp;
+            });
+            if (typeof updateReportText === 'function') updateReportText();
+            showToast(tr(T.sent, { n: done }), 'success');
+            if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          })();
+        };
+
+        var css = document.createElement('style'); css.id = 'ace-calc';
+        css.textContent = '.calc-box{background:#1e1b4b;color:#ede9fe;border:1px solid #6d28d9;border-radius:18px;width:100%;max-height:82vh;display:flex;flex-direction:column;padding:14px;gap:10px;overflow:hidden}' +
+          '.calc-head{display:flex;justify-content:space-between;gap:8px}.calc-head h3{font-size:17px;font-weight:800;color:#fff}.calc-head p{font-size:12px;color:#c4b5fd}.calc-sub{color:#a78bfa!important}' +
+          '.calc-x{background:none;border:0;color:#c4b5fd;font-size:28px;line-height:1;cursor:pointer}' +
+          '.calc-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.calc-tab{white-space:nowrap;padding:6px 12px;border-radius:999px;border:1px solid #6d28d9;background:#2e1065;color:#ddd6fe;font-size:12px;font-weight:700;cursor:pointer}' +
+          '.calc-tab.on{background:#7c3aed;color:#fff}.calc-tab.brk{border-color:#db2777}.calc-tab.brk.on{background:#db2777}.calc-tab.add{background:transparent;border-style:dashed}' +
+          '.calc-wrap{overflow:auto;flex:1;min-height:120px;border-radius:12px;border:1px solid #4c1d95}.calc-table{width:100%;border-collapse:collapse;font-size:12px}' +
+          '.calc-table th,.calc-table td{padding:5px 6px;border-bottom:1px solid #312e81;text-align:left}.calc-table th{position:sticky;top:0;background:#2e1065;color:#c4b5fd;font-weight:700;z-index:1}' +
+          '.calc-table .n{text-align:right;white-space:nowrap}.calc-table .nm{font-weight:600;color:#fff;white-space:nowrap}.calc-table tfoot td{font-weight:800;background:#2e1065;position:sticky;bottom:0}' +
+          '.calc-table .tot{color:#6ee7b7;font-weight:800}.calc-st{font-size:10px;color:#fbbf24}' +
+          '.calc-in{width:84px;background:#0f0a2e;border:1px solid #4c1d95;color:#fff;border-radius:8px;padding:4px 6px;text-align:right;font-weight:600}.calc-in:focus{outline:2px solid #a855f7}.calc-in.wide{width:200px;text-align:left}' +
+          '.calc-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.calc-lbl{font-size:12px;color:#c4b5fd;display:flex;gap:6px;align-items:center}' +
+          '.calc-btn{padding:8px 14px;border-radius:10px;border:0;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-weight:700;font-size:13px;cursor:pointer}' +
+          '.calc-btn.ghost{background:#2e1065;border:1px solid #6d28d9;font-size:12px;padding:6px 10px}.calc-btn.danger{border-color:#be123c;color:#fda4af}' +
+          '.calc-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #4c1d95;padding-top:10px;font-size:14px}.calc-foot b{color:#6ee7b7;font-size:18px}' +
+          '.calc-note{font-size:11px;color:#a78bfa}@media(max-width:640px){.calc-in{width:64px}.calc-box{padding:10px}}';
+        document.head.appendChild(css);
+
+        (function reg() {
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') return void setTimeout(reg, 60);
+        {
+          FEAT_PAGES.scoreCalc = { btn: 'navBtnScoreCalc', page: 'pageScoreCalc', roles: ['SUPER_ADMIN', 'ADMIN'], load: function () { window.calcPageLoad(); } };
+          var main = document.getElementById('mainAppContent'), form = document.getElementById('navBtnForm');
+          if (main && !document.getElementById('pageScoreCalc')) {
+            var div = document.createElement('div'); div.id = 'pageScoreCalc'; div.className = 'hidden space-y-6';
+            div.innerHTML = '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-calculator"></i> ' + esc(T.title) + '</h2><p class="feat-sub">' + esc(T.sub) + '</p></div>' +
+              '<div class="feat-row"><select id="calcTeam" class="feat-input" onchange="calcFetch()"></select><select id="calcDate" class="feat-input" onchange="calcFetch()" aria-label="' + esc(T.date) + '"></select>' +
+              '<button type="button" class="feat-btn" onclick="calcFetch()"><i class="fa-solid fa-rotate"></i> ' + esc(T.load) + '</button></div></div></section><div id="calcBody"></div>';
+            main.appendChild(div);
+          }
+          if (form && !document.getElementById('navBtnScoreCalc')) {
+            var b = document.createElement('button'); b.id = 'navBtnScoreCalc'; b.type = 'button';
+            b.className = 'hidden nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+            b.setAttribute('onclick', "switchNavPage('scoreCalc')");
+            b.innerHTML = '<i class="fa-solid fa-calculator text-base"></i><span>' + esc(T.navLabel) + '</span>';
+            form.parentNode.insertBefore(b, form.nextSibling);
+          }
+          try { if (typeof loggedUserInfo !== 'undefined' && loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+        }
+        })();
+      })();
+    </script>
+    <script>
+      /* ===== App update prompt: pops up when a newer deploy is live ===== */
+      (function () {
+        var ACE_APP_BUILD = '2026-12-13-i18n1';
+        var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
+        var shown = false, snoozeUntil = 0, last = 0;
+        function check() {
+          if (shown || Date.now() < snoozeUntil || Date.now() - last < 60000) return;
+          if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+          last = Date.now();
+          google.script.run.withSuccessHandler(function (res) {
+            if (res && res.build && res.build !== ACE_APP_BUILD) pop(res.url);
+          }).withFailureHandler(function () {}).getAppBuildInfo();
+        }
+        function pop(url) {
+          shown = true;
+          var d = document.createElement('div');
+          d.id = 'aceUpdatePop';
+          d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,10,40,.65);display:flex;align-items:center;justify-content:center;padding:16px';
+          d.innerHTML = '<div style="background:linear-gradient(135deg,#4c1d95,#7c3aed);color:#fff;border-radius:18px;padding:22px;max-width:360px;width:100%;text-align:center;box-shadow:0 10px 40px #0008">' +
+            '<div style="font-size:34px">🔄</div><h3 style="font-size:18px;font-weight:800;margin:6px 0">' + T.title + '</h3><p style="font-size:13px;color:#ede9fe;margin-bottom:16px">' + T.msg + '</p>' +
+            '<button type="button" id="aceUpdNow" style="background:#fff;color:#5b21b6;font-weight:800;border:0;border-radius:12px;padding:10px 18px;margin:4px;cursor:pointer">' + T.btn + '</button>' +
+            '<button type="button" id="aceUpdLater" style="background:transparent;color:#ddd6fe;border:1px solid #c4b5fd;border-radius:12px;padding:10px 18px;margin:4px;cursor:pointer">' + T.later + '</button></div>';
+          document.body.appendChild(d);
+          document.getElementById('aceUpdNow').onclick = function () {
+            try { if (url) { window.open(url, '_top'); return; } } catch (e) {}
+            try { window.top.location.reload(); } catch (e) { location.reload(); }
+          };
+          document.getElementById('aceUpdLater').onclick = function () { d.remove(); shown = false; snoozeUntil = Date.now() + 15 * 60000; };
+        }
+        setTimeout(check, 20000);
+        setInterval(check, 5 * 60000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
       })();
     </script>
   </body>
