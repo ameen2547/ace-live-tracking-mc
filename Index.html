@@ -3637,10 +3637,11 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
   var DL_MAC='https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.1.0/ACE-LIVE-Tracking-1.1.0.dmg';
   try{
     var ua=navigator.userAgent||'';
-    var isApp=/ACELiveDesktop\/|Electron\//.test(ua)||/ACELiveDesktop|Electron/.test(String((navigator.userAgentData&&navigator.userAgentData.brands||[]).map(function(b){return b.brand}))));
+    var isApp=/ACELiveDesktop\/|Electron\//.test(ua)||/ACELiveDesktop|Electron/.test(String((navigator.userAgentData&&navigator.userAgentData.brands||[]).map(function(b){return b.brand})));
     var isMobile=/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
-    if(isApp||isMobile)return;
-    var lang=(localStorage.getItem('aceAppLanguage')||'th');
+    var isDev=/\/dev(?:[?#]|$)/.test(document.referrer||"");
+    if(isApp||isMobile||isDev)return;
+    var lang='th';try{lang=localStorage.getItem('aceAppLanguage')||'th';}catch(e){}
     var T={
       th:{t:'กำลังเปิดแอป ACE LIVE Tracking…',o:'เปิดแอป',h:'ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง',d:'บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)',pc:'ดาวน์โหลดสำหรับ Windows',mac:'ดาวน์โหลดสำหรับ Mac',n:'Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด"'},
       en:{t:'Opening the ACE LIVE Tracking app…',o:'Open app',h:'If the app does not open, it is not installed yet (or is an old version). Download it below.',d:'On computers, the system can only be used through the desktop app. (Phones can still use the browser.)',pc:'Download for Windows',mac:'Download for Mac',n:'Mac: if it will not open, right-click the app and choose "Open".'},
@@ -3662,7 +3663,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
     /* Company logo: reuse the embedded login logo (data URL) once the page is parsed. */
     document.addEventListener('DOMContentLoaded',function(){var im=document.querySelector('img[src^="data:image/jpeg;base64"]');var l=document.getElementById('aceGateLogo');if(im&&l)l.src=im.src;else if(l)l.style.display='none';});
     /* Try to launch the installed app once automatically; the button retries on click. */
-    setTimeout(function(){try{document.getElementById('aceGateOpen').click();}catch(e){}},600);
+    setTimeout(function(){try{if(window.ACE_DESKTOP_GATED)document.getElementById('aceGateOpen').click();}catch(e){}},1500);
   }catch(e){}
 })();
 </script>

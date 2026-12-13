@@ -166,13 +166,17 @@ function saveWelcomeAnimationSettings(payload, sessionToken) {
 
 var SPREADSHEET_ID = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 
-function doGet() {
+function doGet(e) {
   // Index is a static HTML file with no Apps Script template tags.
   // Serve it directly to avoid template evaluation rewriting the large client script.
   var output = HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('ACE LIVE Tracking - ระบบบันทึกและจัดการยอด Diamond & KPI')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   // Features.gs: home-screen meta tags and optional app icon (App_Config app_icon_url).
+  // Desktop gate test link: <url>?web=1 lifts the computer-browser gate (Index.html #aceDesktopGate).
+  if (e && e.parameter && e.parameter.web === '1') {
+    output.append('<script>(function(){var g=document.getElementById("aceDesktopGate");if(g&&g.parentNode)g.parentNode.removeChild(g);document.documentElement.style.overflow="";window.ACE_DESKTOP_GATED=false;})();</script>');
+  }
   return typeof featuresDecorateOutput_ === 'function' ? featuresDecorateOutput_(output) : output;
 }
 
