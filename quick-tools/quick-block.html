@@ -1,0 +1,346 @@
+    <style id="ace-quick-tools">
+      #aqkOverlay{position:fixed;inset:0;z-index:2147483000;background:rgba(20,8,40,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:10vh 12px 12px}
+      #aqkOverlay.hidden{display:none}
+      #aqkBox{width:100%;max-width:620px;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(76,29,149,.35);overflow:hidden;border:1px solid #e9d5ff;font-family:inherit}
+      #aqkInputWrap{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #f3e8ff;background:linear-gradient(90deg,#faf5ff,#fdf4ff)}
+      #aqkInputWrap i{color:#7c3aed}
+      #aqkInput{flex:1;border:0;outline:0;background:transparent;font-size:16px;color:#3b0764}
+      #aqkInput::placeholder{color:#a78bfa}
+      .aqk-kbd{font-size:11px;color:#6b21a8;background:#f3e8ff;border:1px solid #e9d5ff;border-radius:6px;padding:1px 6px;font-weight:600;white-space:nowrap}
+      #aqkList{max-height:56vh;overflow:auto;padding:6px}
+      .aqk-sec{font-size:11px;font-weight:700;color:#7e22ce;padding:8px 10px 4px;text-transform:uppercase;letter-spacing:.03em}
+      .aqk-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;cursor:pointer;color:#3b0764;font-size:14px}
+      .aqk-item .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#f3e8ff;color:#7c3aed;flex:none}
+      .aqk-item .sub{font-size:12px;color:#8b5cf6;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+      .aqk-item.on{background:linear-gradient(90deg,#7c3aed,#c026d3);color:#fff}
+      .aqk-item.on .ic{background:rgba(255,255,255,.2);color:#fff}.aqk-item.on .sub{color:#f5d0fe}
+      .aqk-item mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}.aqk-item.on mark{background:rgba(255,255,255,.3)}
+      .aqk-empty{padding:22px;text-align:center;color:#8b5cf6;font-size:14px}
+      #aqkFoot{display:flex;gap:14px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid #f3e8ff;font-size:12px;color:#6b21a8;background:#faf5ff}
+      .aqk-flash{animation:aqkFlash 1.6s ease 2}
+      @keyframes aqkFlash{0%,100%{box-shadow:0 0 0 0 rgba(192,38,211,0)}50%{box-shadow:0 0 0 4px rgba(192,38,211,.55)}}
+      #aqkHelp{position:fixed;inset:0;z-index:2147483000;background:rgba(20,8,40,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+      #aqkHelp.hidden{display:none}
+      #aqkHelp .box{background:#fff;border-radius:18px;max-width:440px;width:100%;padding:18px 20px;box-shadow:0 24px 60px rgba(76,29,149,.35);color:#3b0764}
+      #aqkHelp h3{font-weight:800;margin-bottom:10px;color:#6b21a8}
+      #aqkHelp table{width:100%;font-size:14px}#aqkHelp td{padding:5px 0;vertical-align:top}#aqkHelp td:first-child{width:46%}
+      .aqk-tip{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:#d8b4fe;margin:0 0 10px}
+      .aqk-tip .aqk-kbd{background:rgba(147,51,234,.25);border-color:rgba(192,132,252,.4);color:#f3e8ff}
+      @media (pointer:coarse){.aqk-tip{display:none}}
+      #aqkOutbox{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147482000;display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#c026d3);color:#fff;font-size:13px;font-weight:700;box-shadow:0 10px 30px rgba(124,58,237,.45);cursor:pointer;border:0}
+      #aqkOutbox.hidden{display:none}#aqkOutbox.err{background:linear-gradient(90deg,#be123c,#c026d3)}
+      @media (max-width:1023px){#aqkOutbox{bottom:calc(84px + env(safe-area-inset-bottom))}}
+      #aqkOutPanel .row{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #f3e8ff;border-radius:12px;margin-bottom:8px;font-size:13px}
+      #aqkOutPanel .row .err{color:#be123c;font-size:12px}
+      #aqkOutPanel button{border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700}
+      #aqkHealth{margin:0 0 14px;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;font-size:13px;border:1px solid #fcd34d;background:#fffbeb;color:#78350f}
+      #aqkHealth.bad{border-color:#fda4af;background:#fff1f2;color:#881337}
+      #aqkHealth ul{margin:4px 0 0 16px;list-style:disc}#aqkHealth .acts{margin-left:auto;display:flex;gap:6px;flex:none}
+      #aqkHealth button{border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;background:#7c3aed;color:#fff}
+      #aqkHealth button.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+      @media (max-width:640px){#aqkHealth{flex-wrap:wrap}#aqkHealth .acts{margin-left:0}}
+    </style>
+    <script id="ace-quick-tools-js">
+    /* ===== Quick tools: Ctrl+K search, entry shortcuts, offline outbox, health banner ===== */
+    (function () {
+      if (typeof switchNavPage !== 'function' || typeof serverRun !== 'function' || typeof featCall !== 'function') { var again = arguments.callee; return void setTimeout(again, 80); }
+      if (window.__aqk) return; window.__aqk = 1;
+      var $ = function (id) { return document.getElementById(id); };
+      var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+      var store = function () { try { return window.aceLocalStorage || window.localStorage; } catch (e) { return null; } };
+      var sget = function (k) { try { return JSON.parse(store().getItem(k) || 'null'); } catch (e) { return null; } };
+      var sset = function (k, v) { try { if (v == null) store().removeItem(k); else store().setItem(k, JSON.stringify(v)); } catch (e) {} };
+      var LU = function () { return typeof loggedUserInfo !== 'undefined' && loggedUserInfo ? loggedUserInfo : null; };
+      var VJS = function () { return (typeof currentVJs !== 'undefined' && currentVJs) || []; };
+      var role = function () { return String((LU() && LU().role) || '').toUpperCase(); };
+      var user = function () { return (LU() && LU().username) || ''; };
+      var loggedIn = function () { return !!(LU() && LU().sessionToken); };
+      var toast = function (m, t) { try { showToast(m, t || 'info'); } catch (e) {} };
+      var canEnter = function () { return ['ADMIN', 'SUPER_ADMIN'].indexOf(role()) >= 0; };
+      var isTyping = function (t) { return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); };
+      var visible = function (el) { return !!(el && el.offsetParent !== null); };
+
+      /* ---------------- 1. Quick search (Ctrl+K) ---------------- */
+      var Q = { idx: null, idxAt: 0, items: [], sel: 0 };
+      function loadIndex(cb) {
+        if (Q.idx && Date.now() - Q.idxAt < 10 * 60000) return cb && cb();
+        var cached = sget('ace_qk_idx|' + user());
+        if (cached && cached.vjs) { Q.idx = cached; if (cb) cb(); cb = null; }
+        featCall('getQuickSearchIndex', [], function (res) {
+          Q.idx = { vjs: res.vjs || [] }; Q.idxAt = Date.now(); sset('ace_qk_idx|' + user(), Q.idx);
+          if (cb) cb(); else if (!$('aqkOverlay').classList.contains('hidden')) render();
+        }, function () { if (cb) cb(); });
+      }
+      function norm(s) { return String(s || '').toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim(); }
+      function score(text, q) {
+        var t = norm(text); if (!q) return 1;
+        var i = t.indexOf(q); if (i === 0) return 100; if (i > 0) return 60 - Math.min(i, 30);
+        var p = 0; for (var k = 0; k < t.length && p < q.length; k++) if (t[k] === q[p]) p++;
+        return p === q.length ? 10 : 0;
+      }
+      function hl(text, q) {
+        var t = String(text), i = norm(t).indexOf(q);
+        return q && i >= 0 && norm(t) === t.toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim() ? esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)) : esc(t);
+      }
+      function menuItems() {
+        var out = [], seen = {};
+        document.querySelectorAll('button[onclick*="switchNavPage("]').forEach(function (b) {
+          var m = String(b.getAttribute('onclick')).match(/switchNavPage\('([^']+)'\)/); if (!m || seen[m[1]]) return;
+          if (b.classList.contains('hidden') || b.style.display === 'none' || b.closest('.hidden:not(#mobileMenuSheet):not([id^="aceMenu"])')) return;
+          var label = (b.querySelector('span') || b).textContent.replace(/\s+/g, ' ').trim(); if (!label) return;
+          var ic = b.querySelector('i'); seen[m[1]] = 1;
+          out.push({ type: 'menu', label: label, sub: 'เมนู', icon: ic ? ic.className.replace(/text-\S+/g, '') : 'fa-solid fa-bars', key: m[1] });
+        });
+        return out;
+      }
+      function teamItems() {
+        var s = $('teamSelect'); if (!s || !canEnter()) return [];
+        return Array.prototype.filter.call(s.options, function (o) { return o.value; }).map(function (o) { return { type: 'team', label: o.textContent.trim(), sub: 'ทีม · เปิดหน้ากรอกยอด', icon: 'fa-solid fa-users', key: o.value }; });
+      }
+      function vjItems() {
+        return ((Q.idx && Q.idx.vjs) || []).map(function (v) { return { type: 'vj', label: v.n, sub: (v.t ? 'ทีม ' + v.t : 'VJ') + (v.id ? ' · @' + v.id : ''), icon: 'fa-solid fa-user', key: v.n, team: v.t, alt: v.id }; });
+      }
+      function render() {
+        var q = norm($('aqkInput').value), groups = [['vj', 'VJ', vjItems()], ['team', 'ทีม', teamItems()], ['menu', 'เมนู', menuItems()]];
+        var html = '', flat = [], limit = q ? 8 : 5;
+        groups.forEach(function (g) {
+          var list = g[2].map(function (it) { return { it: it, s: Math.max(score(it.label, q), it.alt ? score(it.alt, q) - 5 : 0, g[0] === 'vj' && it.team ? score(it.team, q) - 40 : 0) }; })
+            .filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, g[0] === 'menu' && !q ? 8 : limit);
+          if (!list.length) return;
+          html += '<div class="aqk-sec">' + g[1] + '</div>';
+          list.forEach(function (x) { flat.push(x.it); html += '<div class="aqk-item" data-i="' + (flat.length - 1) + '"><span class="ic"><i class="' + esc(x.it.icon) + '"></i></span><span>' + hl(x.it.label, q) + '</span><span class="sub">' + esc(x.it.sub) + '</span></div>'; });
+        });
+        if (!flat.length) html = '<div class="aqk-empty">' + (Q.idx ? 'ไม่พบ "' + esc($('aqkInput').value) + '"' : 'กำลังโหลดรายชื่อ VJ…') + '</div>';
+        Q.items = flat; Q.sel = Math.min(Q.sel, Math.max(flat.length - 1, 0));
+        $('aqkList').innerHTML = html; mark();
+      }
+      function mark() {
+        document.querySelectorAll('#aqkList .aqk-item').forEach(function (el) {
+          var on = Number(el.dataset.i) === Q.sel; el.classList.toggle('on', on);
+          if (on) el.scrollIntoView({ block: 'nearest' });
+        });
+      }
+      function openSearch() {
+        if (!loggedIn()) return;
+        build(); var o = $('aqkOverlay'); o.classList.remove('hidden');
+        $('aqkInput').value = ''; Q.sel = 0; render(); setTimeout(function () { $('aqkInput').focus(); }, 10);
+        loadIndex(render);
+      }
+      function closeSearch() { var o = $('aqkOverlay'); if (o) o.classList.add('hidden'); }
+      window.aceQuickSearch = openSearch;
+      function waitFor(test, fn, ms) { var t0 = Date.now(); (function loop() { if (test()) return fn(); if (Date.now() - t0 < (ms || 8000)) setTimeout(loop, 120); })(); }
+      function openTeam(team, then) {
+        switchNavPage('form');
+        var s = $('teamSelect');
+        if (!s || !Array.prototype.some.call(s.options, function (o) { return o.value === team; })) return toast('ไม่พบทีม ' + team + ' ในเดือนที่เลือก', 'warning');
+        if (s.value !== team) {
+          s.value = team; try { currentVJs = []; } catch (e) {}
+          s.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        s.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        if (then) waitFor(function () { return VJS().length && $('vj_input_0'); }, then);
+      }
+      function choose(it) {
+        closeSearch(); if (!it) return;
+        if (it.type === 'menu') return switchNavPage(it.key);
+        if (it.type === 'team') return openTeam(it.key, function () { if (typeof mctFocusInput === 'function') { var f = VJS().findIndex(function (x) { return x.value === undefined || String(x.value) === ''; }); mctFocusInput(f < 0 ? 0 : f); } });
+        if (it.type === 'vj') {
+          if (!canEnter() || !it.team) { switchNavPage(menuItems().some(function (m) { return m.key === 'profiles'; }) ? 'profiles' : 'summary'); return; }
+          openTeam(it.team, function () {
+            var i = VJS().findIndex(function (x) { return norm(x.vjName) === norm(it.key); });
+            if (i < 0) return toast(it.key + ' ไม่อยู่ในทีม ' + it.team + ' วันนี้', 'warning');
+            var inp = $('vj_input_' + i); if (!inp) return;
+            inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); inp.focus(); try { inp.select(); } catch (e) {}
+            var card = inp.closest('.vj-entry-card') || inp; card.classList.remove('aqk-flash'); void card.offsetWidth; card.classList.add('aqk-flash');
+          });
+        }
+      }
+      function build() {
+        if ($('aqkOverlay')) return;
+        var o = document.createElement('div'); o.id = 'aqkOverlay'; o.className = 'hidden';
+        o.innerHTML = '<div id="aqkBox" role="dialog" aria-label="ค้นหารวดเร็ว"><div id="aqkInputWrap"><i class="fa-solid fa-magnifying-glass"></i><input id="aqkInput" autocomplete="off" placeholder="พิมพ์ชื่อ VJ ทีม หรือเมนู…"><span class="aqk-kbd">Esc</span></div><div id="aqkList"></div>' +
+          '<div id="aqkFoot"><span><span class="aqk-kbd">↑</span> <span class="aqk-kbd">↓</span> เลือก</span><span><span class="aqk-kbd">Enter</span> ไป</span><span><span class="aqk-kbd">Ctrl</span>+<span class="aqk-kbd">K</span> เปิด/ปิด</span><span><span class="aqk-kbd">?</span> ทางลัดทั้งหมด</span></div></div>';
+        document.body.appendChild(o);
+        o.addEventListener('mousedown', function (e) { if (e.target === o) closeSearch(); });
+        $('aqkInput').addEventListener('input', function () { Q.sel = 0; render(); });
+        $('aqkInput').addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowDown') { e.preventDefault(); Q.sel = Math.min(Q.sel + 1, Q.items.length - 1); mark(); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); Q.sel = Math.max(Q.sel - 1, 0); mark(); }
+          else if (e.key === 'Enter') { e.preventDefault(); choose(Q.items[Q.sel]); }
+          else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
+        });
+        $('aqkList').addEventListener('click', function (e) { var el = e.target.closest('.aqk-item'); if (el) choose(Q.items[Number(el.dataset.i)]); });
+      }
+
+      /* ---------------- 2. Keyboard shortcuts ---------------- */
+      function onForm() { return visible($('pageForm')); }
+      function showHelp() {
+        var h = $('aqkHelp');
+        if (!h) {
+          h = document.createElement('div'); h.id = 'aqkHelp'; h.className = 'hidden';
+          var k = function (s) { return s.split('+').map(function (x) { return '<span class="aqk-kbd">' + x + '</span>'; }).join(' + '); };
+          h.innerHTML = '<div class="box"><h3><i class="fa-solid fa-keyboard"></i> ทางลัดคีย์บอร์ด</h3><table>' +
+            [['Ctrl+K', 'ค้นหา VJ ทีม หรือเมนู แล้วกระโดดไปทันที'], ['/', 'เปิดช่องค้นหา (ตอนไม่ได้พิมพ์อยู่)'], ['Enter', 'ไปช่องถัดไป (ช่องสุดท้ายไปปุ่มบันทึก)'], ['Shift+Enter', 'กลับช่องก่อนหน้า'], ['↓', 'เลื่อนลงช่องถัดไป'], ['↑', 'เลื่อนขึ้นช่องก่อนหน้า'], ['Ctrl+S', 'บันทึกยอด (หน้ากรอกยอด)'], ['Esc', 'ปิดหน้าต่าง / ออกจากช่อง'], ['?', 'เปิดหน้านี้']]
+              .map(function (r) { return '<tr><td>' + k(r[0]) + '</td><td>' + r[1] + '</td></tr>'; }).join('') +
+            '</table><div style="text-align:right;margin-top:12px"><button type="button" class="feat-btn primary" onclick="document.getElementById(\'aqkHelp\').classList.add(\'hidden\')">เข้าใจแล้ว</button></div></div>';
+          h.addEventListener('mousedown', function (e) { if (e.target === h) h.classList.add('hidden'); });
+          document.body.appendChild(h);
+        }
+        h.classList.remove('hidden');
+      }
+      window.aceShortcutHelp = showHelp;
+      function fields() {
+        var page = $('pageForm'); if (!page) return [];
+        return Array.prototype.filter.call(page.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),select'), function (el) { return !el.disabled && !el.readOnly && visible(el); });
+      }
+      document.addEventListener('keydown', function (e) {
+        var t = e.target, k = e.key;
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'k' || k === 'K')) { e.preventDefault(); var o = $('aqkOverlay'); if (o && !o.classList.contains('hidden')) closeSearch(); else openSearch(); return; }
+        if (!loggedIn()) return;
+        if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'S') && onForm() && canEnter()) { e.preventDefault(); var b = $('saveBtn'); if (b && !b.disabled) saveData(); return; }
+        if (k === 'Escape') { var h = $('aqkHelp'); if (h && !h.classList.contains('hidden')) { h.classList.add('hidden'); return; } if (t && /^vj_input_/.test(t.id || '')) t.blur(); return; }
+        if (!isTyping(t) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (k === '/') { e.preventDefault(); openSearch(); return; }
+          if (k === '?') { e.preventDefault(); showHelp(); return; }
+        }
+        // Enter / Shift+Enter between every field of the entry form (score boxes keep their own Enter/arrows handler).
+        if (k === 'Enter' && onForm() && t && (t.tagName === 'INPUT' || t.tagName === 'SELECT') && $('pageForm').contains(t) && !e.isComposing) {
+          var isVj = /^vj_input_\d+$/.test(t.id || '');
+          if (isVj && !e.shiftKey) return;
+          var list = fields(), i = list.indexOf(t); if (i < 0) return;
+          e.preventDefault(); e.stopPropagation();
+          var nx = list[i + (e.shiftKey ? -1 : 1)];
+          if (nx) { nx.focus(); try { nx.select && nx.select(); } catch (x) {} } else if (!e.shiftKey) { var s = $('saveBtn'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } }
+        }
+      }, true);
+      function addTip() {
+        var c = $('vjContainer'); if (!c || $('aqkTip')) return;
+        var d = document.createElement('div'); d.id = 'aqkTip'; d.className = 'aqk-tip';
+        d.innerHTML = '<span><span class="aqk-kbd">Enter</span> / <span class="aqk-kbd">↓</span> ช่องถัดไป</span><span><span class="aqk-kbd">↑</span> ช่องก่อนหน้า</span><span><span class="aqk-kbd">Ctrl</span>+<span class="aqk-kbd">S</span> บันทึก</span><span><span class="aqk-kbd">Ctrl</span>+<span class="aqk-kbd">K</span> ค้นหา</span><a href="javascript:void 0" onclick="aceShortcutHelp()" style="text-decoration:underline">ดูทั้งหมด</a>';
+        c.parentNode.insertBefore(d, c);
+      }
+
+      /* ---------------- 3. Offline outbox: save while offline, send automatically ---------------- */
+      var OB = { sending: false };
+      var obKey = function () { return 'ace_outbox|' + user(); };
+      var obList = function () { return sget(obKey()) || []; };
+      var obSet = function (l) { sset(obKey(), l.length ? l : null); obBadge(); };
+      var netErr = function (e) { var m = String((e && e.message) || e || ''); if (!navigator.onLine) return true; return /network|failed to fetch|connection|timed? ?out|เครือข่าย|NetworkError/i.test(m) && !/session|สิทธิ์|permission/i.test(m); };
+      function resetSaveBtn() { var b = $('saveBtn'); if (b) { b.disabled = false; b.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-lg"></i> <span>บันทึกและกดส่งยอด (Save & Submit Status)</span>'; } }
+      function enqueue(payload) {
+        var l = obList().filter(function (x) { return !(x.p.targetSheetName === payload.targetSheetName && x.p.teamName === payload.teamName && String(x.p.date) === String(payload.date)); });
+        l.push({ id: Date.now().toString(36), at: Date.now(), p: payload, tries: 0 });
+        obSet(l); resetSaveBtn();
+        if (typeof mctClearDraft === 'function') { mctClearDraft(); VJS().forEach(function (x) { x.mctLoaded = x.value; }); }
+        try { StatusModal.show({ type: 'info', title: 'เก็บยอดไว้ในเครื่องแล้ว', message: 'ตอนนี้ไม่มีอินเทอร์เน็ต ยอดทีม ' + payload.teamName + ' วันที่ ' + payload.date + ' ถูกเก็บไว้ในเครื่องนี้\nระบบจะส่งให้เองทันทีที่เน็ตกลับมา (อย่าปิดหน้านี้หรือออกจากระบบ)' }); } catch (e) { toast('เก็บยอดไว้ในเครื่อง จะส่งให้เองเมื่อเน็ตกลับมา', 'info'); }
+      }
+      // Every saveDailyData call from the page goes through here: offline -> keep in this device, network error -> keep and resend.
+      var realRun = serverRun;
+      function wrapRunner(r) {
+        var ok = null, fail = null;
+        var px = new Proxy(r, {
+          get: function (t, name) {
+            if (name === 'withSuccessHandler') return function (f) { ok = f; r = r.withSuccessHandler(f); return px; };
+            if (name === 'withFailureHandler') return function (f) { fail = f; r = r.withFailureHandler(f); return px; };
+            if (name === 'saveDailyData') return function (payload) {
+              if (!navigator.onLine) return enqueue(payload);
+              return r.withSuccessHandler(function (res) { if (ok) ok(res); setTimeout(flush, 500); })
+                .withFailureHandler(function (err) { if (netErr(err)) enqueue(payload); else if (fail) fail(err); })
+                .saveDailyData(payload);
+            };
+            var v = r[name];
+            return typeof v === 'function' ? function () { var out = v.apply(r, arguments); return out && typeof out === 'object' ? wrapRunner(out) : out; } : v;
+          }
+        });
+        return px;
+      }
+      if (!serverRun._aqk) { serverRun = function () { return wrapRunner(realRun.apply(this, arguments)); }; serverRun._aqk = 1; }
+      function flush() {
+        var l = obList(); if (OB.sending || !l.length || !navigator.onLine || !loggedIn()) return;
+        var item = l.find(function (x) { return !x.err; }); if (!item) return;
+        OB.sending = true; obBadge();
+        realRun({ status: false }).withSuccessHandler(function (res) {
+          OB.sending = false;
+          var cur = obList();
+          if (res && res.success) {
+            obSet(cur.filter(function (x) { return x.id !== item.id; }));
+            toast('ส่งยอดที่ค้างไว้แล้ว: ทีม ' + item.p.teamName + ' วันที่ ' + item.p.date, 'success');
+            if (res.submissionId) realRun({ status: false }).withSuccessHandler(function (pr) { try { pr && pr.revenueSnapshot && pr.revenueSnapshot.success && RevenueModule.accept(pr.revenueSnapshot); } catch (e) {} }).withFailureHandler(function () {}).completeDailySaveProcessing(item.p, res.submissionId);
+            setTimeout(flush, 400);
+          } else {
+            cur.forEach(function (x) { if (x.id === item.id) x.err = (res && res.message) || 'ระบบไม่รับยอดนี้'; }); obSet(cur);
+            toast('ส่งยอดทีม ' + item.p.teamName + ' ไม่สำเร็จ: ' + ((res && res.message) || ''), 'error');
+            setTimeout(flush, 400);
+          }
+        }).withFailureHandler(function (err) {
+          OB.sending = false;
+          var cur = obList();
+          cur.forEach(function (x) { if (x.id === item.id) { x.tries = (x.tries || 0) + 1; if (!netErr(err) && x.tries >= 3) x.err = String((err && err.message) || err); } });
+          obSet(cur);
+        }).saveDailyData(item.p);
+      }
+      function obBadge() {
+        var l = obList(), b = $('aqkOutbox');
+        if (!b) { b = document.createElement('button'); b.id = 'aqkOutbox'; b.type = 'button'; b.className = 'hidden'; b.onclick = obPanel; document.body.appendChild(b); }
+        var errs = l.filter(function (x) { return x.err; }).length;
+        b.classList.toggle('hidden', !l.length || !loggedIn()); b.classList.toggle('err', !!errs);
+        b.innerHTML = OB.sending ? '<i class="fa-solid fa-spinner animate-spin"></i> กำลังส่งยอดที่ค้าง…' : errs ? '<i class="fa-solid fa-triangle-exclamation"></i> ส่งยอดไม่สำเร็จ ' + errs + ' รายการ' : '<i class="fa-solid fa-cloud-arrow-up"></i> รอส่งยอด ' + l.length + ' รายการ' + (navigator.onLine ? '' : ' (ออฟไลน์)');
+      }
+      function obPanel() {
+        var l = obList();
+        var rows = l.map(function (x) {
+          var t = new Date(x.at), filled = (x.p.vjs || []).filter(function (v) { return v.value !== undefined && String(v.value) !== ''; }).length;
+          return '<div class="row"><div style="flex:1"><b>ทีม ' + esc(x.p.teamName) + '</b> · วันที่ ' + esc(x.p.date) + ' · ' + esc(x.p.targetSheetName) + '<br><span style="color:#7e22ce">VJ ' + filled + ' คน · บันทึกในเครื่องเมื่อ ' + t.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + '</span>' + (x.err ? '<div class="err">' + esc(x.err) + '</div>' : '') + '</div>' +
+            '<button type="button" style="background:#7c3aed;color:#fff" onclick="aceOutbox(\'retry\',\'' + x.id + '\')">ส่งอีกครั้ง</button><button type="button" style="background:#fff1f2;color:#be123c" onclick="aceOutbox(\'drop\',\'' + x.id + '\')">ลบ</button></div>';
+        }).join('') || '<p>ไม่มียอดค้างส่ง</p>';
+        try { StatusModal.show({ type: 'info', title: 'ยอดที่รอส่ง', message: ' ' }); } catch (e) {}
+        setTimeout(function () {
+          var host = $('systemStatusMessage');
+          if (host) host.innerHTML = '<div id="aqkOutPanel">' + (navigator.onLine ? '' : '<p style="margin-bottom:8px;color:#be123c">ตอนนี้ออฟไลน์ ระบบจะส่งให้เองเมื่อเน็ตกลับมา</p>') + rows + '</div>';
+        }, 30);
+      }
+      window.aceOutbox = function (act, id) {
+        var l = obList();
+        if (act === 'drop') { if (!confirm('ลบยอดที่ค้างส่งนี้ออกจากเครื่อง? (ยอดนี้จะไม่ถูกส่ง)')) return; l = l.filter(function (x) { return x.id !== id; }); }
+        if (act === 'retry') l.forEach(function (x) { if (x.id === id) { delete x.err; x.tries = 0; } });
+        obSet(l); try { StatusModal.close(); } catch (e) {} flush();
+      };
+      window.addEventListener('online', function () { obBadge(); setTimeout(flush, 1500); });
+      window.addEventListener('offline', obBadge);
+      setInterval(function () { obBadge(); flush(); }, 30000);
+      window.addEventListener('beforeunload', function (e) { if (obList().some(function (x) { return !x.err; })) { e.preventDefault(); e.returnValue = 'ยังมียอดที่รอส่ง'; } });
+      if (typeof mctDraftBar === 'function' && !mctDraftBar._aqk) {
+        var origBar = mctDraftBar;
+        mctDraftBar = function (html, cls) { return origBar.call(this, String(html).replace(/แล้วกดบันทึกเมื่อเน็ตกลับมา/g, 'กดบันทึกได้เลย ระบบจะเก็บไว้แล้วส่งให้เองเมื่อเน็ตกลับมา'), cls); };
+        mctDraftBar._aqk = 1;
+      }
+
+      /* ---------------- 4. Health banner (SUPER_ADMIN) ---------------- */
+      var H = { for: '' };
+      function healthCheck(force) {
+        if (role() !== 'SUPER_ADMIN') return;
+        featCall('getHealthPulse', [!!force], function (p) {
+          var old = $('aqkHealth'); if (old) old.remove();
+          if (!p.issues || !p.issues.length) { if (force) toast('ระบบปกติดี ไม่มีอะไรต้องแก้', 'success'); return; }
+          var sig = p.issues.map(function (i) { return i.key; }).sort().join(',');
+          var hid = sget('ace_health_hide');
+          if (!force && hid && hid.sig === sig && hid.day === new Date().toDateString()) return;
+          var box = document.createElement('div'); box.id = 'aqkHealth'; box.className = p.level === 'bad' ? 'bad' : '';
+          box.innerHTML = '<i class="fa-solid ' + (p.level === 'bad' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation') + '" style="font-size:20px;margin-top:2px"></i><div><b>ตรวจสุขภาพระบบ: พบ ' + p.issues.length + ' เรื่องที่ควรดู</b> <span style="opacity:.7">(ตรวจเมื่อ ' + esc(p.checkedAt) + ')</span><ul>' +
+            p.issues.map(function (i) { return '<li>' + esc(i.text) + '</li>'; }).join('') + '</ul></div><div class="acts"><button type="button" onclick="switchNavPage(\'health\')">ดูรายละเอียด</button><button type="button" class="ghost" id="aqkHealthHide">ซ่อนวันนี้</button></div>';
+          var main = $('mainAppContent'); if (!main) return;
+          main.insertBefore(box, main.firstChild);
+          $('aqkHealthHide').onclick = function () { sset('ace_health_hide', { sig: sig, day: new Date().toDateString() }); box.remove(); };
+        }, function () {});
+      }
+      window.aceHealthCheck = healthCheck;
+
+      /* ---------------- boot / login watcher ---------------- */
+      setInterval(function () {
+        var tok = loggedIn() ? LU().sessionToken : '';
+        if (tok && H.for !== tok) { H.for = tok; setTimeout(function () { healthCheck(false); }, 6000); setTimeout(function () { loadIndex(); }, 4000); obBadge(); setTimeout(flush, 3000); }
+        if (!tok) { H.for = ''; var b = $('aqkOutbox'); if (b) b.classList.add('hidden'); var hb = $('aqkHealth'); if (hb) hb.remove(); }
+        addTip();
+      }, 1500);
+    })();
+    </script>
