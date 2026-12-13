@@ -11956,6 +11956,61 @@ function featCopyAppLink() {
         featCall('runMcReminderNow', [true], function (res) { showToast(res.message, 'success'); mctSetLoad(); });
       }
     </script>
+    <script>
+      /* LINE OA: link my account + webhook info (LineOA.gs) */
+      (function () {
+        function q(id) { return document.getElementById(id); }
+        function card() {
+          if (q('loaCard')) return q('loaCard');
+          var anchor = q('featAcc2faCard');
+          if (!anchor) return null;
+          var c = document.createElement('section');
+          c.className = 'feat-card'; c.id = 'loaCard'; c.style.maxWidth = '560px';
+          c.innerHTML = '<h2 class="feat-title"><i class="fa-brands fa-line"></i> LINE OA</h2>' +
+            '<p class="feat-sub">ผูก LINE ของคุณกับบัญชีนี้ เพื่อรับแจ้งเตือนส่วนตัวจาก LINE Official Account ของบริษัท</p>' +
+            '<div id="loaBody" style="margin-top:12px"></div><div id="loaAdmin" style="margin-top:12px"></div>';
+          anchor.parentNode.insertBefore(c, anchor);
+          return c;
+        }
+        window.loaLoad = function () {
+          if (!card()) return;
+          featCall('getLineOaStatus', [], function (r) {
+            var b = q('loaBody');
+            if (!r.tokenSet) { b.innerHTML = '<div class="feat-note">ผู้ดูแลยังไม่ได้ตั้งค่า LINE OA</div>'; }
+            else if (r.linked) {
+              b.innerHTML = '<div class="feat-note">✅ ผูก LINE แล้ว (' + featEsc(String(r.linkedAt).slice(0, 10)) + ')</div>' +
+                '<button type="button" class="feat-btn" style="margin-top:8px" onclick="loaUnlink(\'\', this)">ยกเลิกการผูก</button>';
+            } else {
+              b.innerHTML = '<button type="button" class="feat-btn" onclick="loaCode(this)">สร้างรหัสผูกบัญชี</button><div id="loaCodeOut" style="margin-top:10px"></div>';
+            }
+            var a = q('loaAdmin');
+            if (r.webhookUrl === undefined) { a.innerHTML = ''; return; }
+            a.innerHTML = '<div class="feat-label">Webhook URL (ใส่ใน LINE Developers Console > Messaging API)</div>' +
+              '<input class="feat-input" readonly style="width:100%" value="' + featEsc(r.webhookUrl) + '" onclick="this.select()">' +
+              '<div class="feat-note" style="margin-top:6px">ผูกแล้ว ' + r.links.length + ' บัญชี · กลุ่มรับแจ้งเตือน ' + r.groups + ' กลุ่ม. เชิญ OA เข้ากลุ่มแล้วพิมพ์ "ใช้กลุ่มนี้"</div>' +
+              (r.links.length ? '<div class="feat-table-wrap" style="margin-top:8px"><table class="feat-table"><thead><tr><th>ชื่อ</th><th>สิทธิ์</th><th></th></tr></thead><tbody>' +
+                r.links.map(function (l) { return '<tr><td>' + featEsc(l.name) + '</td><td>' + featEsc(l.role) + '</td><td><button type="button" class="feat-btn" data-u="' + featEsc(l.username) + '" onclick="loaUnlink(this.dataset.u, this)">ยกเลิก</button></td></tr>'; }).join('') +
+                '</tbody></table></div>' : '');
+          }, function (m) { q('loaBody').innerHTML = '<div class="feat-note">' + featEsc(m) + '</div>'; });
+        };
+        window.loaCode = function (btn) {
+          featCall('createLineLinkCode', [], function (r) {
+            q('loaCodeOut').innerHTML = '<div class="feat-note">พิมพ์ข้อความนี้ในแชท LINE OA ของบริษัท ภายใน 10 นาที:<br><b style="font-size:22px;letter-spacing:2px">ผูก ' + featEsc(r.code) + '</b></div>' +
+              '<button type="button" class="feat-btn" style="margin-top:8px" onclick="loaLoad()">ผูกแล้ว ตรวจสอบ</button>';
+          }, null, btn);
+        };
+        window.loaUnlink = function (u, btn) {
+          if (!confirm('ยกเลิกการผูก LINE?')) return;
+          featCall('unlinkLine', [u], function (r) { showToast(r.message, 'success'); loaLoad(); }, null, btn);
+        };
+        var mo = new MutationObserver(function () {
+          var a = q('featAcc2faCard');
+          if (a && a.offsetParent !== null && !q('loaCard') && window.loggedUserInfo !== null) loaLoad();
+        });
+        document.addEventListener('DOMContentLoaded', function () { mo.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] }); });
+        if (document.readyState !== 'loading') mo.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+      })();
+    </script>
   </body>
 </html>
 
