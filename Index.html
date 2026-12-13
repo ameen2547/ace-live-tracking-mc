@@ -11075,7 +11075,7 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var DICT_VERSION = '331b48da3c';
+        var DICT_VERSION = '06833b82ea';
         var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
         var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
         var has = Object.prototype.hasOwnProperty;
@@ -12382,10 +12382,137 @@ function featCopyAppLink() {
         })();
       })();
     </script>
+    <style id="ace-mobile-v2">
+/* ===== ACE mobile redesign v2 (phones <768px): compact header, roomy cards, thumb-friendly inputs; original colors kept ===== */
+@media (max-width: 767px) {
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader { padding: 6px 0 8px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div { gap: 6px 8px !important; flex-wrap: wrap !important; padding: 0 10px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:first-child { flex: 1 1 0 !important; min-width: 0 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:first-child img { height: 30px !important; width: 30px !important; border-radius: 8px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:first-child > div { min-width: 0 !important; overflow: hidden !important; flex: 1 1 auto; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader h1 { display: block !important; font-size: 15px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader h1 > span,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader h1 > small { display: none !important; }
+  /* clock: small pill next to the title */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(2) { flex: 0 0 auto !important; width: auto !important; padding: 3px 8px !important; gap: 6px !important; border-radius: 999px !important; min-height: 0 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(2) > div:first-child { padding-right: 6px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #headerLiveClock { font-size: 11px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #headerResetCountdown { font-size: 10px !important; padding: 1px 5px !important; }
+  /* controls: one swipeable row */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3) { flex: 1 1 100% !important; width: 100% !important; overflow-x: auto !important; flex-wrap: nowrap !important; gap: 6px !important; padding-bottom: 2px; scrollbar-width: none; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3)::-webkit-scrollbar { display: none; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3) > * { flex: 0 0 auto !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appLanguageSelect,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3) > div,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #notifBellBtn,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #installHelpButton { height: 34px !important; min-height: 34px !important; padding-top: 0 !important; padding-bottom: 0 !important; border-radius: 999px !important; display: flex !important; align-items: center !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #notifBellBtn,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #installHelpButton { width: 34px !important; justify-content: center !important; padding: 0 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appLanguageSelect { font-size: 12px !important; padding: 0 26px 0 12px !important; }
+  /* content */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent { padding: 10px 10px calc(92px + env(safe-area-inset-bottom)) !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #featCopyLinkBtn { padding: 5px 12px !important; font-size: 12px !important; min-height: 0 !important; margin: 0 0 8px auto !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent section,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent .feat-card { padding: 14px !important; border-radius: 18px !important; margin-bottom: 12px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent .space-y-6 > * + * { margin-top: 12px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #pageForm .record-filter-grid { gap: 10px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #pageForm .record-filter-grid > div { padding: 10px 12px 12px !important; border-radius: 14px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent label { font-size: 13px !important; margin-bottom: 6px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent select { min-height: 46px !important; font-size: 16px !important; border-radius: 12px !important; padding-top: 8px !important; padding-bottom: 8px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent button { min-height: 40px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent h2 { font-size: 18px !important; line-height: 1.3 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent table { font-size: 12px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+  /* bottom nav: floating rounded bar with icons */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs { left: 8px !important; right: 8px !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; border-radius: 22px !important; border: 1px solid rgba(168, 85, 247, .35) !important; padding: 6px !important; box-shadow: 0 10px 30px rgba(30, 10, 60, .45) !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs .nav-item { font-size: 11px !important; line-height: 1.15 !important; padding: 7px 2px !important; border-radius: 16px !important; gap: 3px !important; min-height: 52px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs .nav-item i { font-size: 17px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer { left: 8px !important; right: 8px !important; bottom: calc(86px + env(safe-area-inset-bottom)) !important; max-height: 70vh !important; border-radius: 22px !important; padding: 14px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item { flex-direction: column !important; justify-content: center !important; text-align: center !important; gap: 6px !important; min-height: 78px !important; padding: 10px 6px !important; font-size: 12px !important; line-height: 1.25 !important; border-radius: 16px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item i { font-size: 20px !important; }
+  /* dialogs use the full width */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .fixed.inset-0 > div[class*="max-w"] { max-width: calc(100vw - 20px) !important; max-height: calc(100vh - 40px); overflow-y: auto; }
+  /* version page on light cards */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .vr-grid { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .vr-box b { font-size: 14px !important; }
+}
+    </style>
+    <script id="aceVersionPage">
+      /* ===== Version check page: current vs latest build, changelog, update now ===== */
+      (function () {
+        var T = { nav: 'เวอร์ชัน', title: 'ตรวจสอบเวอร์ชัน', sub: 'ดูเวอร์ชันที่ใช้อยู่ เวอร์ชันล่าสุด และสิ่งที่เปลี่ยนแปลง',
+          mine: 'เวอร์ชันที่ใช้อยู่', latest: 'เวอร์ชันล่าสุดบนเซิร์ฟเวอร์', checking: 'กำลังตรวจสอบ...', uptodate: 'ใช้เวอร์ชันล่าสุดแล้ว',
+          newer: 'มีเวอร์ชันใหม่ กดอัปเดตเพื่อโหลดหน้าใหม่', fail: 'ตรวจสอบไม่สำเร็จ ลองใหม่อีกครั้ง', check: 'ตรวจสอบอีกครั้ง', update: 'อัปเดตเลย',
+          log: 'มีอะไรใหม่', lastCheck: 'ตรวจสอบล่าสุด', cur: 'ที่ใช้อยู่' };
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        var css = document.createElement('style');
+        css.textContent = '.vr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vr-box{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:16px;padding:14px}' +
+          '.vr-box small{display:block;font-size:12px;color:#7c3aed;font-weight:600}.vr-box b{display:block;font-size:18px;color:#3b0764;margin-top:4px;word-break:break-all}' +
+          '.vr-status{display:flex;align-items:center;gap:10px;border-radius:16px;padding:12px 14px;font-weight:700;margin-top:12px;border:1px solid #ddd6fe;background:#faf5ff;color:#5b21b6}' +
+          '.vr-status.ok{border-color:#10b981;color:#047857;background:#ecfdf5}.vr-status.new{border-color:#f59e0b;color:#b45309;background:#fffbeb}.vr-status.err{border-color:#be123c;color:#be123c;background:#fff1f2}' +
+          '.vr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.vr-upd{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border:0;border-radius:12px;padding:11px 18px;font-weight:800;cursor:pointer}' +
+          '.vr-log{margin-top:4px}.vr-item{border-left:3px solid #7c3aed;padding:8px 12px;margin:10px 0;background:#f5f3ff;border-radius:0 12px 12px 0}' +
+          '.vr-item h4{color:#3b0764;font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vr-item h4 span{font-size:11px;color:#7c3aed;font-weight:600}' +
+          '.vr-tag{background:#10b981;color:#fff;font-style:normal;border-radius:999px;padding:1px 8px;font-size:11px}.vr-item ul{margin:6px 0 0 18px;list-style:disc;color:#4c1d95;font-size:13px}' +
+          '@media(max-width:640px){.vr-grid{grid-template-columns:1fr}.vr-actions button{flex:1}}';
+        document.head.appendChild(css);
+        var lastInfo = null;
+        function render(info, err) {
+          var body = document.getElementById('verBody'); if (!body) return;
+          var mine = window.ACE_APP_BUILD || '-', latest = info ? info.build : '-';
+          var st = err ? ['err', 'fa-triangle-exclamation', T.fail] : !info ? ['', 'fa-spinner fa-spin', T.checking] :
+            latest === mine ? ['ok', 'fa-circle-check', T.uptodate] : ['new', 'fa-circle-up', T.newer];
+          var h = '<div class="vr-grid"><div class="vr-box"><small>' + esc(T.mine) + '</small><b>' + esc(mine) + '</b></div>' +
+            '<div class="vr-box"><small>' + esc(T.latest) + '</small><b>' + esc(latest) + '</b></div></div>' +
+            '<div class="vr-status ' + st[0] + '"><i class="fa-solid ' + st[1] + '"></i><span>' + esc(st[2]) + '</span></div>' +
+            '<div class="vr-actions"><button type="button" class="feat-btn" onclick="aceVersionCheck()"><i class="fa-solid fa-rotate"></i> ' + esc(T.check) + '</button>' +
+            (info && latest !== mine ? '<button type="button" class="vr-upd" onclick="aceVersionUpdate()"><i class="fa-solid fa-download"></i> ' + esc(T.update) + '</button>' : '') + '</div>' +
+            '<p class="feat-sub" style="margin-top:8px">' + esc(T.lastCheck) + ': ' + esc(new Date().toLocaleString()) + '</p>';
+          var log = (info && info.changelog) || [];
+          if (log.length) {
+            h += '<h3 class="feat-title" style="margin-top:18px"><i class="fa-solid fa-sparkles"></i> ' + esc(T.log) + '</h3><div class="vr-log">' + log.map(function (v) {
+              return '<div class="vr-item"><h4>' + esc(v.build) + ' <span>' + esc(v.date || '') + '</span>' + (v.build === mine ? '<em class="vr-tag">' + esc(T.cur) + '</em>' : '') + '</h4><ul>' +
+                (v.items || []).map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
+            }).join('') + '</div>';
+          }
+          body.innerHTML = h;
+        }
+        window.aceVersionCheck = function () {
+          render(null);
+          if (typeof google === 'undefined' || !google.script || !google.script.run) return render(null, true);
+          google.script.run.withSuccessHandler(function (r) { lastInfo = r; render(r); }).withFailureHandler(function () { render(null, true); }).getAppBuildInfo();
+        };
+        window.aceVersionUpdate = function () {
+          var url = lastInfo && lastInfo.url;
+          try { if (url) { window.open(url, '_top'); return; } } catch (e) {}
+          try { window.top.location.reload(); } catch (e) { location.reload(); }
+        };
+        (function reg() {
+          if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') return void setTimeout(reg, 60);
+          FEAT_PAGES.appVersion = { btn: 'navBtnAppVersion', page: 'pageAppVersion', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { window.aceVersionCheck(); } };
+          var main = document.getElementById('mainAppContent'), anchor = document.getElementById('navBtnProfiles') || document.getElementById('navBtnForm');
+          if (main && !document.getElementById('pageAppVersion')) {
+            var div = document.createElement('div'); div.id = 'pageAppVersion'; div.className = 'hidden space-y-6';
+            div.innerHTML = '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-code-branch"></i> ' + esc(T.title) + '</h2><p class="feat-sub">' + esc(T.sub) + '</p></div></div><div id="verBody"></div></section>';
+            main.appendChild(div);
+          }
+          if (anchor && !document.getElementById('navBtnAppVersion')) {
+            var b = document.createElement('button'); b.id = 'navBtnAppVersion'; b.type = 'button';
+            b.className = 'hidden nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+            b.setAttribute('onclick', "switchNavPage('appVersion')");
+            b.innerHTML = '<i class="fa-solid fa-code-branch text-base"></i><span>' + esc(T.nav) + '</span>';
+            anchor.parentNode.appendChild(b);
+          }
+          try { if (typeof loggedUserInfo !== 'undefined' && loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+        })();
+      })();
+    </script>
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-calc3';
+        var ACE_APP_BUILD = '2026-12-13-ver1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {

@@ -1,11 +1,19 @@
 /**
- * App update prompt: the page asks which build the server is running.
- * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy.
+ * App update prompt + version page: the page asks which build the server is running.
+ * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
+ * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-13-calc3';
+var APP_BUILD_ = '2026-12-13-ver1';
+
+var APP_CHANGELOG_ = [
+  { build: '2026-12-13-ver1', date: '2026-12-13', items: ['เพิ่มหน้าตรวจสอบเวอร์ชัน', 'ปรับดีไซน์หน้าจอมือถือใหม่ทั้งระบบ'] },
+  { build: '2026-12-13-calc3', date: '2026-12-13', items: ['ปรับดีไซน์เครื่องคิดเลขคะแนน MC ใหม่'] },
+  { build: '2026-12-13-i18n1', date: '2026-12-13', items: ['รองรับ 3 ภาษา ไทย อังกฤษ จีน', 'ผูกบัญชี LINE OA ผ่านแชท'] },
+  { build: '2026-12-13-calc2', date: '2026-12-13', items: ['เพิ่มเครื่องคิดเลขคะแนน MC', 'แจ้งเตือนเมื่อมีระบบเวอร์ชันใหม่'] }
+];
 
 function getAppBuildInfo() {
   var url = '';
   try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
-  return { success: true, build: APP_BUILD_, url: url };
+  return { success: true, build: APP_BUILD_, url: url, changelog: APP_CHANGELOG_, serverTime: new Date().toISOString() };
 }
