@@ -3,9 +3,10 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-13-avatar1';
+var APP_BUILD_ = '2026-12-13-desktopgate1';
 
 var APP_CHANGELOG_ = [
+  { build: '2026-12-13-desktopgate1', date: '2026-12-13', items: ['บนคอมพิวเตอร์ต้องใช้งานผ่านแอป ACE LIVE Tracking เท่านั้น (มือถือใช้เบราว์เซอร์ได้ตามปกติ)'] },
   { build: '2026-12-13-avatar1', date: '2026-12-13', items: ['แสดงรูปโปรไฟล์ TikTok ข้างชื่อทุกหน้า (ไม่มีรูปใช้โลโก้บริษัท)'] },
   { build: '2026-12-13-ver1', date: '2026-12-13', items: ['เพิ่มหน้าตรวจสอบเวอร์ชัน', 'ปรับดีไซน์หน้าจอมือถือใหม่ทั้งระบบ', 'จัดเมนูเป็นกลุ่มทั้งมือถือและคอมพิวเตอร์', 'ตารางงาน MC ส่งออกเป็น PDF, Excel และ Word ได้'] },
   { build: '2026-12-13-calc3', date: '2026-12-13', items: ['ปรับดีไซน์เครื่องคิดเลขคะแนน MC ใหม่'] },

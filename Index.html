@@ -3626,6 +3626,42 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
 </style>
 </head>
   <body class="text-slate-100 min-h-screen flex flex-col justify-between login-screen">
+<div id="aceDesktopGate" style="display:none"></div>
+<script>
+/* Desktop gate: on a computer, the web app must be opened from the ACE LIVE Tracking desktop app.
+   Phones/tablets keep the browser. The Electron app's user agent contains "Electron/".
+   Convenience gate only (client side); it is not a security boundary. */
+(function(){
+  var DL_PC='https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.0.1/ACE-LIVE-Tracking-Setup-1.0.1.exe';
+  var DL_MAC='https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.0.1/ACE-LIVE-Tracking-1.0.1.dmg';
+  try{
+    var ua=navigator.userAgent||'';
+    var isApp=/Electron\/|ACELiveDesktop/i.test(ua);
+    var isMobile=/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+    if(isApp||isMobile)return;
+    var lang=(localStorage.getItem('aceAppLanguage')||'th');
+    var T={
+      th:{t:'กรุณาใช้งานผ่านแอป ACE LIVE Tracking',d:'บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น ดาวน์โหลดและติดตั้งแอป แล้วเข้าสู่ระบบจากแอป (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)',pc:'ดาวน์โหลดสำหรับ Windows',mac:'ดาวน์โหลดสำหรับ Mac',n:'Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด"'},
+      en:{t:'Please use the ACE LIVE Tracking app',d:'On computers, the system can only be used through the desktop app. Download and install it, then sign in from the app. (Phones can still use the browser.)',pc:'Download for Windows',mac:'Download for Mac',n:'Mac: if it will not open, right-click the app and choose "Open".'},
+      zh:{t:'请使用 ACE LIVE Tracking 应用',d:'在电脑上，本系统只能通过桌面应用使用。请下载并安装应用，然后在应用中登录。（手机仍可使用浏览器。）',pc:'下载 Windows 版',mac:'下载 Mac 版',n:'Mac：如无法打开，请右键点击应用并选择“打开”。'}
+    };
+    var s=T[lang]||(String(lang).indexOf('zh')===0?T.zh:T.th);
+    var isMac=/Macintosh|Mac OS X/.test(ua);
+    var btn=function(href,label,icon,primary){return '<a href="'+href+'" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:10px;padding:14px 18px;border-radius:14px;font-weight:700;text-decoration:none;'+(primary?'background:linear-gradient(135deg,#7e22ce,#a855f7);color:#fff;box-shadow:0 8px 24px rgba(126,34,206,.45)':'background:rgba(255,255,255,.08);color:#f3e8ff;border:1px solid rgba(216,180,254,.35)')+'"><i class="fa-brands '+icon+'"></i>'+label+'</a>';};
+    var g=document.getElementById('aceDesktopGate');
+    g.setAttribute('style','position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 30% 20%,#4c1d95,#1e0b3a 60%,#12061f);font-family:"IBM Plex Sans Thai",sans-serif;color:#f3e8ff');
+    g.innerHTML='<div style="max-width:480px;width:100%;text-align:center;background:rgba(30,11,58,.75);border:1px solid rgba(216,180,254,.3);border-radius:24px;padding:36px 28px;box-shadow:0 20px 60px rgba(0,0,0,.5)">'+
+      '<div style="font-size:44px;margin-bottom:8px;color:#d8b4fe"><i class="fa-solid fa-desktop"></i></div>'+
+      '<h1 style="font-size:22px;font-weight:800;margin:0 0 10px;color:#fff">'+s.t+'</h1>'+
+      '<p style="margin:0 0 22px;line-height:1.6;color:#e9d5ff;font-size:15px">'+s.d+'</p>'+
+      '<div style="display:grid;gap:10px">'+btn(DL_PC,s.pc,'fa-windows',!isMac)+btn(DL_MAC,s.mac,'fa-apple',isMac)+'</div>'+
+      '<p style="margin:16px 0 0;font-size:12px;color:#c4b5fd">'+s.n+'</p></div>';
+    document.documentElement.style.overflow='hidden';
+    window.ACE_DESKTOP_GATED=true;
+  }catch(e){}
+})();
+</script>
+
     <div
       id="loginOverlay"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md"
@@ -12743,7 +12779,7 @@ function featCopyAppLink() {
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-avatar1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-13-desktopgate1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
