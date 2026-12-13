@@ -12797,13 +12797,19 @@ function featCopyAppLink() {
             (has ? '<div style="height:8px;border-radius:6px;background:rgba(148,163,184,.2);margin-top:6px;overflow:hidden"><div style="height:100%;width:' + p + '%;background:' + color(p) + ';transition:width .4s"></div></div>' : '') +
             '<div style="font-size:12px;opacity:.65;margin-top:4px">' + detail + '</div></div>';
         }
+        function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
         function mb(b) { return (b / 1048576).toFixed(0) + ' MB'; }
         function render(store) {
           var box = document.getElementById('devStatusBody'); if (!box) return stop();
           var now = performance.now(), span = lastTick ? now - lastTick : 2000; lastTick = now;
           var cpu = pc(busy / span * 100); busy = 0;
           var cores = navigator.hardwareConcurrency, ram = navigator.deviceMemory, m = performance.memory;
-          var h = bar('fa-microchip', 'CPU (หน้าแอปนี้)', cpu, (cores ? cores + ' คอร์' : '') + ' · ความลื่น ' + fps + ' FPS');
+          var sx = window.__aceSys, h = '';
+          if (sx && Date.now() - sx.t < 6000) {
+            h += bar('fa-microchip', 'CPU ทั้งเครื่อง', typeof sx.cpu === 'number' ? pc(sx.cpu) : null, sx.cores + ' คอร์' + (sx.cpuModel ? ' · ' + esc(sx.cpuModel) : '') + ' · แอปนี้ใช้ ' + sx.appCpu + '%');
+            h += bar('fa-memory', 'RAM ทั้งเครื่อง', pc(sx.memUsed / sx.memTotal * 100), (sx.memUsed / 1073741824).toFixed(1) + ' GB จาก ' + (sx.memTotal / 1073741824).toFixed(1) + ' GB · แอปนี้ใช้ ' + mb(sx.appMem));
+          }
+          h += bar('fa-microchip', 'CPU (หน้าแอปนี้)', cpu, (cores ? cores + ' คอร์' : '') + ' · ความลื่น ' + fps + ' FPS');
           h += m ? bar('fa-memory', 'RAM ที่แอปใช้', pc(m.usedJSHeapSize / m.jsHeapSizeLimit * 100), mb(m.usedJSHeapSize) + ' จาก ' + mb(m.jsHeapSizeLimit) + (ram ? ' · เครื่องมี RAM ~' + ram + ' GB' : '')) : bar('fa-memory', 'RAM', null, ram ? 'เครื่องมี RAM ~' + ram + ' GB (เบราว์เซอร์นี้ไม่บอก %)' : 'เบราว์เซอร์นี้ไม่ให้ข้อมูล');
           h += store ? bar('fa-hard-drive', 'พื้นที่เก็บข้อมูลของแอป', pc(store.usage / store.quota * 100), mb(store.usage) + ' จาก ' + mb(store.quota)) : '';
           h += battery ? bar(battery.charging ? 'fa-plug' : 'fa-battery-half', 'แบตเตอรี่', pc(battery.level * 100), battery.charging ? 'กำลังชาร์จ' : 'ใช้แบต') : '';

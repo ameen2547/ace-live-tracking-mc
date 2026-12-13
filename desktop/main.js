@@ -1,6 +1,7 @@
 // ACE LIVE Tracking desktop wrapper: opens the deployed Apps Script web app in its own window.
 const { app, BrowserWindow, shell, Menu } = require('electron');
 const path = require('path');
+const os = require('os');
 const updater = require('./updater');
 
 const APP_URL = 'https://script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec';
@@ -34,6 +35,25 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!inside(url)) { e.preventDefault(); shell.openExternal(url); } });
   win.loadURL(APP_URL);
 }
+
+// Whole-machine resource usage, pushed every 2 s into every frame as window.__aceSys (read by the web app's device status card).
+let lastCpu = null;
+function cpuTimes() { return os.cpus().reduce((a, c) => { const t = c.times; a.idle += t.idle; a.total += t.user + t.nice + t.sys + t.idle + t.irq; return a; }, { idle: 0, total: 0 }); }
+function sysStats() {
+  const now = cpuTimes(); let cpu = null;
+  if (lastCpu && now.total > lastCpu.total) cpu = Math.round((1 - (now.idle - lastCpu.idle) / (now.total - lastCpu.total)) * 100);
+  lastCpu = now;
+  const total = os.totalmem(), free = os.freemem();
+  let appMem = 0, appCpu = 0;
+  try { app.getAppMetrics().forEach(m => { appCpu += (m.cpu && m.cpu.percentCPUUsage) || 0; appMem += ((m.memory && m.memory.workingSetSize) || 0) * 1024; }); } catch (e) {}
+  return { t: Date.now(), cpu, cores: os.cpus().length, cpuModel: (os.cpus()[0] || {}).model || '', memTotal: total, memUsed: total - free,
+    appMem, appCpu: Math.round(appCpu / Math.max(1, os.cpus().length)), platform: process.platform, ver: app.getVersion() };
+}
+setInterval(() => {
+  if (!win || win.isDestroyed()) return;
+  const js = 'window.__aceSys=' + JSON.stringify(sysStats()) + ';';
+  try { win.webContents.mainFrame.framesInSubtree.forEach(f => { try { f.executeJavaScript(js).catch(() => {}); } catch (e) {} }); } catch (e) {}
+}, 2000);
 
 app.on('open-url', (e) => { e.preventDefault(); if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
