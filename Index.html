@@ -11075,7 +11075,7 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var DICT_VERSION = '331b48da3c';
+        var DICT_VERSION = '532f186c13';
         var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
         var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
         var has = Object.prototype.hasOwnProperty;
@@ -12382,10 +12382,368 @@ function featCopyAppLink() {
         })();
       })();
     </script>
+    <style id="ace-mobile-v2">
+/* ===== ACE mobile redesign v2 (phones <768px): compact header, roomy cards, thumb-friendly inputs; original colors kept ===== */
+@media (max-width: 767px) {
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader { padding: 6px 0 8px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div { gap: 6px 8px !important; flex-wrap: wrap !important; padding: 0 10px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:first-child { flex: 1 1 0 !important; min-width: 0 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:first-child img { height: 30px !important; width: 30px !important; border-radius: 8px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:first-child > div { min-width: 0 !important; overflow: hidden !important; flex: 1 1 auto; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader h1 { display: block !important; font-size: 15px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader h1 > span,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader h1 > small { display: none !important; }
+  /* clock: small pill next to the title */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(2) { flex: 0 0 auto !important; width: auto !important; padding: 3px 8px !important; gap: 6px !important; border-radius: 999px !important; min-height: 0 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(2) > div:first-child { padding-right: 6px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #headerLiveClock { font-size: 11px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #headerResetCountdown { font-size: 10px !important; padding: 1px 5px !important; }
+  /* controls: one swipeable row */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3) { flex: 1 1 100% !important; width: 100% !important; overflow-x: auto !important; flex-wrap: nowrap !important; gap: 6px !important; padding-bottom: 2px; scrollbar-width: none; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3)::-webkit-scrollbar { display: none; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3) > * { flex: 0 0 auto !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appLanguageSelect,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appHeader > div > div:nth-child(3) > div,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #notifBellBtn,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #installHelpButton { height: 34px !important; min-height: 34px !important; padding-top: 0 !important; padding-bottom: 0 !important; border-radius: 999px !important; display: flex !important; align-items: center !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #notifBellBtn,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #installHelpButton { width: 34px !important; justify-content: center !important; padding: 0 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #appLanguageSelect { font-size: 12px !important; padding: 0 26px 0 12px !important; }
+  /* content */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent { padding: 10px 10px calc(92px + env(safe-area-inset-bottom)) !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #featCopyLinkBtn { padding: 5px 12px !important; font-size: 12px !important; min-height: 0 !important; margin: 0 0 8px auto !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent section,
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent .feat-card { padding: 14px !important; border-radius: 18px !important; margin-bottom: 12px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent .space-y-6 > * + * { margin-top: 12px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #pageForm .record-filter-grid { gap: 10px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #pageForm .record-filter-grid > div { padding: 10px 12px 12px !important; border-radius: 14px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent label { font-size: 13px !important; margin-bottom: 6px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent select { min-height: 46px !important; font-size: 16px !important; border-radius: 12px !important; padding-top: 8px !important; padding-bottom: 8px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent button { min-height: 40px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent h2 { font-size: 18px !important; line-height: 1.3 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent table { font-size: 12px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mainAppContent .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+  /* bottom nav: floating rounded bar with icons */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs { left: 8px !important; right: 8px !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; border-radius: 22px !important; border: 1px solid rgba(168, 85, 247, .35) !important; padding: 6px !important; box-shadow: 0 10px 30px rgba(30, 10, 60, .45) !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs .nav-item { font-size: 11px !important; line-height: 1.15 !important; padding: 7px 2px !important; border-radius: 16px !important; gap: 3px !important; min-height: 52px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #navTabs .nav-item i { font-size: 17px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer { left: 0 !important; right: 0 !important; bottom: 0 !important; max-height: 82vh !important; border-radius: 26px 26px 0 0 !important; padding: 8px 14px calc(18px + env(safe-area-inset-bottom)) !important; z-index: 60 !important; background: linear-gradient(180deg,#faf5ff,#ffffff) !important; border: 0 !important; box-shadow: 0 -12px 40px rgba(46,16,101,.35) !important; animation: aceSheetUp .22s ease-out; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 99px; background: #c4b5fd; margin: 2px auto 10px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer > div:first-child { position: sticky; top: -8px; z-index: 2; background: #faf5ff; margin: 0 -14px 6px !important; padding: 4px 14px 8px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuDrawer h2 { font-size: 18px !important; color: #3b0764 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuUser { display: flex; align-items: center; gap: 10px; background: linear-gradient(135deg,#6d28d9,#a855f7); color: #fff; border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(109,40,217,.35); }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuUser .av { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.22); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; flex: 0 0 auto; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuUser b { display: block; font-size: 15px; line-height: 1.2; } #aceMenuUser small { font-size: 11px; opacity: .85; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuSearch { width: 100%; height: 44px; border-radius: 14px; border: 1px solid #ddd6fe; background: #fff; padding: 0 14px 0 40px; font-size: 15px; color: #3b0764; margin-bottom: 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%238b5cf6' viewBox='0 0 16 16'%3E%3Cpath d='M11.7 10.3a6.5 6.5 0 1 0-1.4 1.4l3.5 3.5 1.4-1.4-3.5-3.5zM6.5 11a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 14px center; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuSearch:focus { outline: none; border-color: #a855f7; box-shadow: 0 0 0 3px #a855f733; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item { flex-direction: column !important; justify-content: flex-start !important; text-align: center !important; gap: 8px !important; min-height: 92px !important; padding: 12px 4px 10px !important; font-size: 12px !important; line-height: 1.25 !important; border-radius: 18px !important; background: #fff !important; border: 1px solid #ede9fe !important; box-shadow: 0 2px 8px rgba(91,33,182,.07) !important; color: #3b0764 !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item:active { transform: scale(.96); }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .mobile-menu-item i { font-size: 18px !important; width: 42px; height: 42px; border-radius: 14px; display: flex !important; align-items: center; justify-content: center; background: linear-gradient(135deg,#ede9fe,#f5f3ff); flex: 0 0 auto; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #aceMenuEmpty { grid-column: 1 / -1; text-align: center; color: #7c3aed; font-size: 13px; padding: 18px 0; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .ace-mgroup { grid-column: 1 / -1; font-size: 13px; font-weight: 800; color: #6d28d9; margin: 8px 2px -2px; display: flex; align-items: center; gap: 8px; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) #mobileMenuItems .ace-mgroup::after { content: ''; flex: 1; height: 1px; background: #ddd6fe; }
+  @keyframes aceSheetUp { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+  /* dialogs use the full width */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .fixed.inset-0 > div[class*="max-w"] { max-width: calc(100vw - 20px) !important; max-height: calc(100vh - 40px); overflow-y: auto; }
+  /* version page on light cards */
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .vr-grid { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5) .vr-box b { font-size: 14px !important; }
+}
+    </style>
+    <script id="aceMenuSheet">
+      /* ===== Mobile "more" menu: user card + search on top of the sheet ===== */
+      (function () {
+        function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+        function setup() {
+          var dr = document.getElementById('mobileMenuDrawer'), items = document.getElementById('mobileMenuItems');
+          if (!dr || !items) return void setTimeout(setup, 300);
+          var head = dr.firstElementChild;
+          if (!document.getElementById('aceMenuSearch')) {
+            var u = document.createElement('div'); u.id = 'aceMenuUser';
+            var q = document.createElement('input'); q.id = 'aceMenuSearch'; q.type = 'search'; q.placeholder = 'ค้นหาเมนู'; q.autocomplete = 'off';
+            q.addEventListener('input', filter);
+            head.parentNode.insertBefore(u, head.nextSibling); u.parentNode.insertBefore(q, u.nextSibling);
+          }
+          function fill() {
+            var info = (typeof loggedUserInfo !== 'undefined' && loggedUserInfo) || {}, nm = info.name || info.username || '';
+            document.getElementById('aceMenuUser').innerHTML = '<div class="av">' + esc((nm || '?').charAt(0).toUpperCase()) + '</div><div><b>' + esc(nm) + '</b><small>' + esc(info.role || '') + '</small></div>';
+          }
+          function filter() {
+            var v = document.getElementById('aceMenuSearch').value.trim().toLowerCase(), any = false;
+            Array.prototype.forEach.call(items.querySelectorAll('.mobile-menu-item'), function (b) {
+              var ok = !v || b.textContent.toLowerCase().indexOf(v) >= 0; b.style.display = ok ? '' : 'none'; if (ok) any = true;
+            });
+            Array.prototype.forEach.call(items.querySelectorAll('.ace-mgroup'), function (h) {
+              var n = h.nextElementSibling, vis = false;
+              while (n && !n.classList.contains('ace-mgroup')) { if (n.classList.contains('mobile-menu-item') && n.style.display !== 'none') vis = true; n = n.nextElementSibling; }
+              h.style.display = vis ? '' : 'none';
+            });
+            var e = document.getElementById('aceMenuEmpty');
+            if (!any) { if (!e) { e = document.createElement('div'); e.id = 'aceMenuEmpty'; e.textContent = 'ไม่พบเมนู'; items.appendChild(e); } } else if (e) e.remove();
+          }
+          new MutationObserver(function () {
+            if (!dr.classList.contains('hidden')) { fill(); var q = document.getElementById('aceMenuSearch'); if (q.value) { q.value = ''; filter(); } }
+          }).observe(dr, { attributes: true, attributeFilter: ['class'] });
+        }
+        setup();
+      })();
+    </script>
+    <script id="aceMenuGroups">
+      /* ===== One menu grouping for desktop sidebar + mobile sheet ===== */
+      (function () {
+        var G = [
+          ['daily', 'งานประจำวัน', ['form', 'scoreCalc', 'opsToday', 'audit', 'dayLock']],
+          ['reports', 'ยอดและรายงาน', ['summary', 'reports', 'kpi', 'forecast', 'revenue', 'leaderboard', 'myPerf', 'op', 'execDash', 'monthCompare', 'teamReport', 'downloads']],
+          ['team', 'MC และทีม', ['mcSchedule', 'shiftSwap', 'bonus', 'mcTools', 'teamManagement', 'profiles', 'users', 'opAccess']],
+          ['tracking', 'แจ้งเตือนและประวัติ', ['notificationCenter', 'sendUser', 'notifications', 'chatSettings', 'editHistory', 'auditLog', 'logs']],
+          ['settings', 'ตั้งค่าและระบบ', ['studioSettings', 'animation', 'automation', 'health', 'restore', 'changePassword', 'desktop', 'appVersion']]
+        ];
+        var byKey = {};
+        G.forEach(function (g) { g[2].forEach(function (k, i) { byKey[k.toLowerCase()] = { g: g[0], i: i }; }); });
+        function keyOf(el) {
+          var m = String(el.getAttribute('onclick') || '').match(/switchNavPage\('([^']+)'\)/);
+          if (m) return m[1].toLowerCase();
+          return el.id ? el.id.replace(/^navBtn/, '').toLowerCase() : '';
+        }
+        var busy = false;
+        function sidebar() {
+          var box = document.getElementById('sidebarMenuScroll'); if (!box || busy) return;
+          busy = true;
+          try {
+            var toggle = document.getElementById('mobileMenuToggle');
+            var btns = Array.prototype.filter.call(box.children, function (c) { return !c.hasAttribute('data-sidebar-group-toggle') && c !== toggle; });
+            var heads = {};
+            Array.prototype.forEach.call(box.querySelectorAll('[data-sidebar-group-toggle]'), function (h) { heads[h.dataset.sidebarGroupToggle] = h; });
+            var proto = heads.daily;
+            var frag = document.createDocumentFragment(), lost = [];
+            G.forEach(function (g) {
+              var h = heads[g[0]];
+              if (!h && proto) {
+                h = proto.cloneNode(true); h.dataset.sidebarGroupToggle = g[0];
+                h.setAttribute('onclick', "toggleSidebarGroup('" + g[0] + "')");
+              }
+              if (h) { h.querySelector('span').textContent = g[1]; frag.appendChild(h); }
+              btns.filter(function (b) { var x = byKey[keyOf(b)]; return x && x.g === g[0]; })
+                .sort(function (a, b) { return byKey[keyOf(a)].i - byKey[keyOf(b)].i; })
+                .forEach(function (b) { b.dataset.sidebarGroup = g[0]; frag.appendChild(b); });
+            });
+            btns.forEach(function (b) { if (!byKey[keyOf(b)]) { b.dataset.sidebarGroup = b.dataset.sidebarGroup || 'settings'; lost.push(b); } });
+            lost.forEach(function (b) { frag.appendChild(b); });
+            if (toggle) frag.appendChild(toggle);
+            box.appendChild(frag);
+            if (typeof updateDesktopSidebar === 'function') updateDesktopSidebar();
+          } catch (e) {} finally { busy = false; }
+        }
+        function mobile() {
+          var items = document.getElementById('mobileMenuItems'); if (!items) return;
+          var tiles = Array.prototype.slice.call(items.querySelectorAll('.mobile-menu-item'));
+          Array.prototype.forEach.call(items.querySelectorAll('.ace-mgroup'), function (h) { h.remove(); });
+          var frag = document.createDocumentFragment();
+          G.concat([['other', 'อื่นๆ', []]]).forEach(function (g) {
+            var mine = tiles.filter(function (t) { var x = byKey[keyOf(t)]; return g[0] === 'other' ? !x : x && x.g === g[0]; })
+              .sort(function (a, b) { return ((byKey[keyOf(a)] || {}).i || 0) - ((byKey[keyOf(b)] || {}).i || 0); });
+            if (!mine.length) return;
+            var h = document.createElement('div'); h.className = 'ace-mgroup'; h.textContent = g[1]; frag.appendChild(h);
+            mine.forEach(function (t) { frag.appendChild(t); });
+          });
+          var empty = document.getElementById('aceMenuEmpty');
+          items.appendChild(frag); if (empty) items.appendChild(empty);
+        }
+        function relabel() {
+          var b = document.getElementById('navBtnBonus'), sp = b && b.querySelector('span');
+          if (sp && sp.textContent.trim() !== 'โบนัส MC / VJ') sp.textContent = 'โบนัส MC / VJ';
+        }
+        window.aceMenuGroupsMobile = mobile;
+        (function hook() {
+          if (typeof refreshMobileMenuItems !== 'function' || typeof updateDesktopSidebar !== 'function') return void setTimeout(hook, 150);
+          var orig = refreshMobileMenuItems;
+          refreshMobileMenuItems = window.refreshMobileMenuItems = function () { relabel(); sidebar(); var r = orig.apply(this, arguments); mobile(); return r; };
+          sidebar(); mobile();
+          var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clearInterval(t); }, 1000);
+        })();
+      })();
+    </script>
+    <script id="aceMcScheduleExport">
+      /* ===== MC schedule: export PDF / Excel / Word ===== */
+      (function () {
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+        function data() {
+          var r = (typeof featState !== 'undefined' && featState.mcSchedule) || null;
+          if (!r) { alert('กรุณาโหลดตารางงาน MC ก่อน'); return null; }
+          var q = ((document.getElementById('featMsSearch') || {}).value || '').trim().toLowerCase();
+          var list = (r.mcs || []).filter(function (m) { return !q || String(m.name).toLowerCase().indexOf(q) >= 0; });
+          var dows = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'], days = [];
+          for (var d = 1; d <= r.daysInMonth; d++) days.push({ d: d, w: r.year == null ? '' : dows[new Date(r.year, r.month, d).getDay()], fut: d > r.countedDays });
+          var rows = list.map(function (m) {
+            var on = {}; m.days.forEach(function (x) { on[x.day] = 1; });
+            return { name: m.name, teams: m.teams.join(', '), worked: m.worked, off: m.off, cells: days.map(function (x) { return on[x.d] ? '✓' : x.fut ? '' : '–'; }) };
+          });
+          return { title: 'ตารางงาน MC · ' + r.sheetName, sub: 'นับแล้ว ' + r.countedDays + '/' + r.daysInMonth + ' วัน · ✓ = ทำงาน · – = หยุด', file: 'mc-schedule-' + String(r.sheetName || '').replace(/[^\w฀-๿-]+/g, '_'), days: days, rows: rows };
+        }
+        function tableHtml(x, forWord) {
+          var fs = forWord ? '8pt' : '9px';
+          var th = 'border:1px solid #c4b5fd;background:#ede9fe;color:#3b0764;padding:3px;font-size:' + fs + ';text-align:center';
+          var td = 'border:1px solid #ddd6fe;padding:3px;font-size:' + fs + ';text-align:center';
+          var h = '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><colgroup><col style="width:' + (forWord ? '90pt' : '120px') + '"><col style="width:' + (forWord ? '60pt' : '80px') + '"><col style="width:' + (forWord ? '34pt' : '44px') + '"><col style="width:' + (forWord ? '30pt' : '36px') + '">' + x.days.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th style="' + th + ';text-align:left">MC</th><th style="' + th + '">ทีม</th><th style="' + th + '">ทำงาน</th><th style="' + th + '">หยุด</th>' +
+            x.days.map(function (d) { return '<th style="' + th + '">' + d.d + '<br>' + d.w + '</th>'; }).join('') + '</tr></thead><tbody>';
+          h += x.rows.map(function (r, i) {
+            var bg = i % 2 ? ';background:#faf5ff' : '';
+            return '<tr><td style="' + td + bg + ';text-align:left;font-weight:bold">' + esc(r.name) + '</td><td style="' + td + bg + '">' + esc(r.teams) + '</td><td style="' + td + bg + ';font-weight:bold">' + r.worked + '</td><td style="' + td + bg + '">' + r.off + '</td>' +
+              r.cells.map(function (c) { return '<td style="' + td + bg + (c === '✓' ? ';color:#047857;font-weight:bold' : ';color:#9ca3af') + '">' + c + '</td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody></table>';
+          return h;
+        }
+        function download(blob, name) {
+          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+        }
+        window.aceMsExportWord = function () {
+          var x = data(); if (!x) return;
+          var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + esc(x.title) + '</title>' +
+            '<style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28pt}div.Section1{page:Section1}body{font-family:"TH Sarabun New","Tahoma",sans-serif}</style></head>' +
+            '<body><div class="Section1"><h2 style="color:#4c1d95">' + esc(x.title) + '</h2><p style="color:#6d28d9;font-size:10pt">' + esc(x.sub) + '</p>' + tableHtml(x, true) + '</div></body></html>';
+          download(new Blob(['﻿' + html], { type: 'application/msword' }), x.file + '.doc');
+        };
+        window.aceMsExportPdf = function () {
+          var x = data(); if (!x) return;
+          var fr = document.createElement('iframe');
+          fr.style.cssText = 'position:fixed;left:0;top:0;width:1120px;height:800px;border:0;opacity:0;pointer-events:none;z-index:-1';
+          document.body.appendChild(fr);
+          var doc = fr.contentDocument;
+          doc.open();
+          doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;700&display=swap"></head>' +
+            '<body style="margin:0;background:#fff"><div id="h" style="box-sizing:border-box;width:1060px;padding:14px;font-family:\'IBM Plex Sans Thai\',Tahoma,sans-serif;color:#1f1147">' +
+            '<h2 style="font-size:20px;font-weight:800;color:#4c1d95;margin:0 0 4px">' + esc(x.title) + '</h2><p style="font-size:12px;color:#6d28d9;margin:0 0 12px">' + esc(x.sub) + '</p>' + tableHtml(x, false) + '</div></body></html>');
+          doc.close();
+          var done = function () { setTimeout(function () { fr.remove(); }, 1500); };
+          new Promise(function (ok, bad) {
+            var sc = doc.createElement('script');
+            sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+            sc.onload = ok; sc.onerror = function () { bad(new Error('html2pdf')); };
+            doc.head.appendChild(sc);
+          }).then(function () {
+            return new Promise(function (ok) { setTimeout(ok, 500); });
+          }).then(function () {
+            var w = fr.contentWindow, holder = doc.getElementById('h');
+            return w.html2pdf().set({ margin: 6, filename: x.file + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } }).from(holder).save();
+          }).then(done, function (e) { done(); alert('สร้าง PDF ไม่สำเร็จ: ' + ((e && e.message) || e)); });
+        };
+        window.aceMsExportExcel = function () {
+          var x = data(); if (!x) return;
+          var load = typeof featLoadScript === 'function' && typeof FEAT_EXCELJS_URL !== 'undefined' ? featLoadScript(FEAT_EXCELJS_URL, function () { return !!window.ExcelJS; }) : Promise.reject(new Error('ExcelJS'));
+          Promise.resolve(load).then(function () {
+            var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet('MC Schedule', { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+            var n = 4 + x.days.length;
+            ws.mergeCells(1, 1, 1, n); ws.getCell(1, 1).value = x.title; ws.getCell(1, 1).font = { bold: true, size: 16, color: { argb: 'FF4C1D95' } };
+            ws.mergeCells(2, 1, 2, n); ws.getCell(2, 1).value = x.sub; ws.getCell(2, 1).font = { size: 10, color: { argb: 'FF6D28D9' } };
+            var head = ['MC', 'ทีม', 'ทำงาน', 'หยุด'].concat(x.days.map(function (d) { return d.d + '\n' + d.w; }));
+            var hr = ws.getRow(4); hr.values = head; hr.height = 30;
+            hr.eachCell(function (c) { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF6D28D9' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+            x.rows.forEach(function (r, i) {
+              var row = ws.getRow(5 + i); row.values = [r.name, r.teams, r.worked, r.off].concat(r.cells);
+              row.eachCell({ includeEmpty: true }, function (c, col) {
+                c.alignment = { horizontal: col <= 2 ? 'left' : 'center', vertical: 'middle' };
+                c.border = { top: { style: 'thin', color: { argb: 'FFDDD6FE' } }, bottom: { style: 'thin', color: { argb: 'FFDDD6FE' } }, left: { style: 'thin', color: { argb: 'FFDDD6FE' } }, right: { style: 'thin', color: { argb: 'FFDDD6FE' } } };
+                if (i % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF5FF' } };
+                if (c.value === '✓') c.font = { bold: true, color: { argb: 'FF047857' } };
+              });
+              row.getCell(1).font = { bold: true };
+            });
+            ws.getColumn(1).width = 22; ws.getColumn(2).width = 18; ws.getColumn(3).width = 8; ws.getColumn(4).width = 7;
+            for (var c = 5; c <= n; c++) ws.getColumn(c).width = 4.5;
+            ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 4 }];
+            return wb.xlsx.writeBuffer();
+          }).then(function (buf) {
+            download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.file + '.xlsx');
+          }, function (e) { alert('สร้าง Excel ไม่สำเร็จ: ' + ((e && e.message) || e)); });
+        };
+        (function addButtons() {
+          var csv = document.querySelector('#pageMcSchedule button[onclick*="featTableCsv"]');
+          if (!csv) return void setTimeout(addButtons, 300);
+          if (document.getElementById('aceMsPdf')) return;
+          [['aceMsPdf', 'aceMsExportPdf()', 'fa-file-pdf', 'PDF'], ['aceMsXlsx', 'aceMsExportExcel()', 'fa-file-excel', 'Excel'], ['aceMsDoc', 'aceMsExportWord()', 'fa-file-word', 'Word']].forEach(function (b) {
+            var el = document.createElement('button'); el.type = 'button'; el.id = b[0]; el.className = 'feat-btn'; el.setAttribute('onclick', b[1]);
+            el.innerHTML = '<i class="fa-solid ' + b[2] + '"></i> ' + b[3]; csv.parentNode.insertBefore(el, csv);
+          });
+        })();
+      })();
+    </script>
+    <script id="aceVersionPage">
+      /* ===== Version check page: current vs latest build, changelog, update now ===== */
+      (function () {
+        var T = { nav: 'เวอร์ชัน', title: 'ตรวจสอบเวอร์ชัน', sub: 'ดูเวอร์ชันที่ใช้อยู่ เวอร์ชันล่าสุด และสิ่งที่เปลี่ยนแปลง',
+          mine: 'เวอร์ชันที่ใช้อยู่', latest: 'เวอร์ชันล่าสุดบนเซิร์ฟเวอร์', checking: 'กำลังตรวจสอบ...', uptodate: 'ใช้เวอร์ชันล่าสุดแล้ว',
+          newer: 'มีเวอร์ชันใหม่ กดอัปเดตเพื่อโหลดหน้าใหม่', fail: 'ตรวจสอบไม่สำเร็จ ลองใหม่อีกครั้ง', check: 'ตรวจสอบอีกครั้ง', update: 'อัปเดตเลย',
+          log: 'มีอะไรใหม่', lastCheck: 'ตรวจสอบล่าสุด', cur: 'ที่ใช้อยู่' };
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        var css = document.createElement('style');
+        css.textContent = '.vr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vr-box{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:16px;padding:14px}' +
+          '.vr-box small{display:block;font-size:12px;color:#7c3aed;font-weight:600}.vr-box b{display:block;font-size:18px;color:#3b0764;margin-top:4px;word-break:break-all}' +
+          '.vr-status{display:flex;align-items:center;gap:10px;border-radius:16px;padding:12px 14px;font-weight:700;margin-top:12px;border:1px solid #ddd6fe;background:#faf5ff;color:#5b21b6}' +
+          '.vr-status.ok{border-color:#10b981;color:#047857;background:#ecfdf5}.vr-status.new{border-color:#f59e0b;color:#b45309;background:#fffbeb}.vr-status.err{border-color:#be123c;color:#be123c;background:#fff1f2}' +
+          '.vr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.vr-upd{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border:0;border-radius:12px;padding:11px 18px;font-weight:800;cursor:pointer}' +
+          '.vr-log{margin-top:4px}.vr-item{border-left:3px solid #7c3aed;padding:8px 12px;margin:10px 0;background:#f5f3ff;border-radius:0 12px 12px 0}' +
+          '.vr-item h4{color:#3b0764;font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vr-item h4 span{font-size:11px;color:#7c3aed;font-weight:600}' +
+          '.vr-tag{background:#10b981;color:#fff;font-style:normal;border-radius:999px;padding:1px 8px;font-size:11px}.vr-item ul{margin:6px 0 0 18px;list-style:disc;color:#4c1d95;font-size:13px}' +
+          '@media(max-width:640px){.vr-grid{grid-template-columns:1fr}.vr-actions button{flex:1}}';
+        document.head.appendChild(css);
+        var lastInfo = null;
+        function render(info, err) {
+          var body = document.getElementById('verBody'); if (!body) return;
+          var mine = window.ACE_APP_BUILD || '-', latest = info ? info.build : '-';
+          var st = err ? ['err', 'fa-triangle-exclamation', T.fail] : !info ? ['', 'fa-spinner fa-spin', T.checking] :
+            latest === mine ? ['ok', 'fa-circle-check', T.uptodate] : ['new', 'fa-circle-up', T.newer];
+          var h = '<div class="vr-grid"><div class="vr-box"><small>' + esc(T.mine) + '</small><b>' + esc(mine) + '</b></div>' +
+            '<div class="vr-box"><small>' + esc(T.latest) + '</small><b>' + esc(latest) + '</b></div></div>' +
+            '<div class="vr-status ' + st[0] + '"><i class="fa-solid ' + st[1] + '"></i><span>' + esc(st[2]) + '</span></div>' +
+            '<div class="vr-actions"><button type="button" class="feat-btn" onclick="aceVersionCheck()"><i class="fa-solid fa-rotate"></i> ' + esc(T.check) + '</button>' +
+            (info && latest !== mine ? '<button type="button" class="vr-upd" onclick="aceVersionUpdate()"><i class="fa-solid fa-download"></i> ' + esc(T.update) + '</button>' : '') + '</div>' +
+            '<p class="feat-sub" style="margin-top:8px">' + esc(T.lastCheck) + ': ' + esc(new Date().toLocaleString()) + '</p>';
+          var log = (info && info.changelog) || [];
+          if (log.length) {
+            h += '<h3 class="feat-title" style="margin-top:18px"><i class="fa-solid fa-sparkles"></i> ' + esc(T.log) + '</h3><div class="vr-log">' + log.map(function (v) {
+              return '<div class="vr-item"><h4>' + esc(v.build) + ' <span>' + esc(v.date || '') + '</span>' + (v.build === mine ? '<em class="vr-tag">' + esc(T.cur) + '</em>' : '') + '</h4><ul>' +
+                (v.items || []).map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
+            }).join('') + '</div>';
+          }
+          body.innerHTML = h;
+        }
+        window.aceVersionCheck = function () {
+          render(null);
+          if (typeof google === 'undefined' || !google.script || !google.script.run) return render(null, true);
+          google.script.run.withSuccessHandler(function (r) { lastInfo = r; render(r); }).withFailureHandler(function () { render(null, true); }).getAppBuildInfo();
+        };
+        window.aceVersionUpdate = function () {
+          var url = lastInfo && lastInfo.url;
+          try { if (url) { window.open(url, '_top'); return; } } catch (e) {}
+          try { window.top.location.reload(); } catch (e) { location.reload(); }
+        };
+        (function reg() {
+          if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') return void setTimeout(reg, 60);
+          FEAT_PAGES.appVersion = { btn: 'navBtnAppVersion', page: 'pageAppVersion', roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: function () { window.aceVersionCheck(); } };
+          var main = document.getElementById('mainAppContent'), anchor = document.getElementById('navBtnProfiles') || document.getElementById('navBtnForm');
+          if (main && !document.getElementById('pageAppVersion')) {
+            var div = document.createElement('div'); div.id = 'pageAppVersion'; div.className = 'hidden space-y-6';
+            div.innerHTML = '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-code-branch"></i> ' + esc(T.title) + '</h2><p class="feat-sub">' + esc(T.sub) + '</p></div></div><div id="verBody"></div></section>';
+            main.appendChild(div);
+          }
+          if (anchor && !document.getElementById('navBtnAppVersion')) {
+            var b = document.createElement('button'); b.id = 'navBtnAppVersion'; b.type = 'button';
+            b.className = 'hidden nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+            b.setAttribute('onclick', "switchNavPage('appVersion')");
+            b.innerHTML = '<i class="fa-solid fa-code-branch text-base"></i><span>' + esc(T.nav) + '</span>';
+            anchor.parentNode.appendChild(b);
+          }
+          try { if (typeof loggedUserInfo !== 'undefined' && loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+        })();
+      })();
+    </script>
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-calc3';
+        var ACE_APP_BUILD = '2026-12-13-ver1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
