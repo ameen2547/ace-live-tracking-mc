@@ -3637,7 +3637,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
   var DL_MAC='https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.1.0/ACE-LIVE-Tracking-1.1.0.dmg';
   try{
     var ua=navigator.userAgent||'';
-    var isApp=/ACELiveDesktop\//.test(ua);
+    var isApp=/ACELiveDesktop\/|Electron\//.test(ua)||/ACELiveDesktop|Electron/.test(String((navigator.userAgentData&&navigator.userAgentData.brands||[]).map(function(b){return b.brand}))));
     var isMobile=/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
     if(isApp||isMobile)return;
     var lang=(localStorage.getItem('aceAppLanguage')||'th');
