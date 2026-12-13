@@ -3652,13 +3652,15 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
     var g=document.getElementById('aceDesktopGate');
     g.setAttribute('style','position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 30% 20%,#4c1d95,#1e0b3a 60%,#12061f);font-family:"IBM Plex Sans Thai",sans-serif;color:#f3e8ff');
     g.innerHTML='<div style="max-width:480px;width:100%;text-align:center;background:rgba(30,11,58,.75);border:1px solid rgba(216,180,254,.3);border-radius:24px;padding:36px 28px;box-shadow:0 20px 60px rgba(0,0,0,.5)">'+
-      '<div style="font-size:44px;margin-bottom:8px;color:#d8b4fe"><i class="fa-solid fa-desktop"></i></div>'+
+      '<img id="aceGateLogo" alt="ACE LIVE" style="width:96px;height:96px;border-radius:24px;object-fit:cover;margin:0 auto 14px;display:block;box-shadow:0 0 0 3px rgba(216,180,254,.45),0 10px 30px rgba(126,34,206,.5);background:#2a1150">'+
       '<h1 style="font-size:22px;font-weight:800;margin:0 0 10px;color:#fff">'+s.t+'</h1>'+
       '<p style="margin:0 0 22px;line-height:1.6;color:#e9d5ff;font-size:15px">'+s.d+'</p>'+
       '<a id="aceGateOpen" href="acelive://open" target="_top" style="display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 18px;border-radius:14px;font-weight:800;font-size:17px;text-decoration:none;background:linear-gradient(135deg,#7e22ce,#a855f7);color:#fff;box-shadow:0 8px 24px rgba(126,34,206,.45);margin-bottom:14px"><i class="fa-solid fa-arrow-up-right-from-square"></i>'+s.o+'</a>'+'<p style="margin:0 0 12px;font-size:13px;color:#d8b4fe">'+s.h+'</p>'+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+btn(DL_PC,s.pc,'fa-windows',false)+btn(DL_MAC,s.mac,'fa-apple',false)+'</div>'+
       '<p style="margin:16px 0 0;font-size:12px;color:#c4b5fd">'+s.n+'</p></div>';
     document.documentElement.style.overflow='hidden';
     window.ACE_DESKTOP_GATED=true;
+    /* Company logo: reuse the embedded login logo (data URL) once the page is parsed. */
+    document.addEventListener('DOMContentLoaded',function(){var im=document.querySelector('img[src^="data:image/jpeg;base64"]');var l=document.getElementById('aceGateLogo');if(im&&l)l.src=im.src;else if(l)l.style.display='none';});
     /* Try to launch the installed app once automatically; the button retries on click. */
     setTimeout(function(){try{document.getElementById('aceGateOpen').click();}catch(e){}},600);
   }catch(e){}
