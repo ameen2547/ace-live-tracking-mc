@@ -11075,7 +11075,7 @@ function featCopyAppLink() {
           ['ไม่สามารถโหลดข้อมูลได้', 'Unable to load data', '无法加载数据'],
           ['ไม่สามารถบันทึกข้อมูลได้', 'Unable to save data', '无法保存数据']
         ];
-        var DICT_VERSION = 'c9d4bfa3db';
+        var DICT_VERSION = '532f186c13';
         var THAI = /[฀-๿]/, CJK = /[一-鿿]/, ANY = /[฀-๿一-鿿]/;
         var dictionaries = { en: Object.create(null), zh: Object.create(null), th: Object.create(null) };
         var has = Object.prototype.hasOwnProperty;
@@ -12494,12 +12494,11 @@ function featCopyAppLink() {
       /* ===== One menu grouping for desktop sidebar + mobile sheet ===== */
       (function () {
         var G = [
-          ['daily', 'งานหลัก', ['form', 'scoreCalc', 'summary', 'reports', 'opsToday', 'audit', 'dayLock']],
-          ['reports', 'รายงานและวิเคราะห์', ['downloads', 'kpi', 'revenue', 'op', 'myPerf', 'leaderboard', 'forecast', 'teamReport', 'execDash', 'monthCompare']],
-          ['team', 'ทีมและตารางงาน MC', ['bonus', 'mcSchedule', 'shiftSwap', 'mcTools', 'teamManagement', 'profiles']],
-          ['tracking', 'ติดตามและผู้ใช้', ['sendUser', 'notificationCenter', 'users', 'opAccess', 'logs', 'editHistory', 'auditLog']],
-          ['settings', 'ตั้งค่าระบบ', ['notifications', 'automation', 'chatSettings', 'animation', 'studioSettings', 'health', 'restore']],
-          ['account', 'บัญชีและแอป', ['changePassword', 'desktop', 'appVersion']]
+          ['daily', 'งานประจำวัน', ['form', 'scoreCalc', 'opsToday', 'audit', 'dayLock']],
+          ['reports', 'ยอดและรายงาน', ['summary', 'reports', 'kpi', 'forecast', 'revenue', 'leaderboard', 'myPerf', 'op', 'execDash', 'monthCompare', 'teamReport', 'downloads']],
+          ['team', 'MC และทีม', ['mcSchedule', 'shiftSwap', 'bonus', 'mcTools', 'teamManagement', 'profiles', 'users', 'opAccess']],
+          ['tracking', 'แจ้งเตือนและประวัติ', ['notificationCenter', 'sendUser', 'notifications', 'chatSettings', 'editHistory', 'auditLog', 'logs']],
+          ['settings', 'ตั้งค่าและระบบ', ['studioSettings', 'animation', 'automation', 'health', 'restore', 'changePassword', 'desktop', 'appVersion']]
         ];
         var byKey = {};
         G.forEach(function (g) { g[2].forEach(function (k, i) { byKey[k.toLowerCase()] = { g: g[0], i: i }; }); });
@@ -12552,13 +12551,122 @@ function featCopyAppLink() {
           var empty = document.getElementById('aceMenuEmpty');
           items.appendChild(frag); if (empty) items.appendChild(empty);
         }
+        function relabel() {
+          var b = document.getElementById('navBtnBonus'), sp = b && b.querySelector('span');
+          if (sp && sp.textContent.trim() !== 'โบนัส MC / VJ') sp.textContent = 'โบนัส MC / VJ';
+        }
         window.aceMenuGroupsMobile = mobile;
         (function hook() {
           if (typeof refreshMobileMenuItems !== 'function' || typeof updateDesktopSidebar !== 'function') return void setTimeout(hook, 150);
           var orig = refreshMobileMenuItems;
-          refreshMobileMenuItems = window.refreshMobileMenuItems = function () { sidebar(); var r = orig.apply(this, arguments); mobile(); return r; };
+          refreshMobileMenuItems = window.refreshMobileMenuItems = function () { relabel(); sidebar(); var r = orig.apply(this, arguments); mobile(); return r; };
           sidebar(); mobile();
           var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clearInterval(t); }, 1000);
+        })();
+      })();
+    </script>
+    <script id="aceMcScheduleExport">
+      /* ===== MC schedule: export PDF / Excel / Word ===== */
+      (function () {
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+        function data() {
+          var r = (typeof featState !== 'undefined' && featState.mcSchedule) || null;
+          if (!r) { alert('กรุณาโหลดตารางงาน MC ก่อน'); return null; }
+          var q = ((document.getElementById('featMsSearch') || {}).value || '').trim().toLowerCase();
+          var list = (r.mcs || []).filter(function (m) { return !q || String(m.name).toLowerCase().indexOf(q) >= 0; });
+          var dows = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'], days = [];
+          for (var d = 1; d <= r.daysInMonth; d++) days.push({ d: d, w: r.year == null ? '' : dows[new Date(r.year, r.month, d).getDay()], fut: d > r.countedDays });
+          var rows = list.map(function (m) {
+            var on = {}; m.days.forEach(function (x) { on[x.day] = 1; });
+            return { name: m.name, teams: m.teams.join(', '), worked: m.worked, off: m.off, cells: days.map(function (x) { return on[x.d] ? '✓' : x.fut ? '' : '–'; }) };
+          });
+          return { title: 'ตารางงาน MC · ' + r.sheetName, sub: 'นับแล้ว ' + r.countedDays + '/' + r.daysInMonth + ' วัน · ✓ = ทำงาน · – = หยุด', file: 'mc-schedule-' + String(r.sheetName || '').replace(/[^\w฀-๿-]+/g, '_'), days: days, rows: rows };
+        }
+        function tableHtml(x, forWord) {
+          var fs = forWord ? '8pt' : '9px';
+          var th = 'border:1px solid #c4b5fd;background:#ede9fe;color:#3b0764;padding:3px;font-size:' + fs + ';text-align:center';
+          var td = 'border:1px solid #ddd6fe;padding:3px;font-size:' + fs + ';text-align:center';
+          var h = '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><colgroup><col style="width:' + (forWord ? '90pt' : '120px') + '"><col style="width:' + (forWord ? '60pt' : '80px') + '"><col style="width:' + (forWord ? '34pt' : '44px') + '"><col style="width:' + (forWord ? '30pt' : '36px') + '">' + x.days.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th style="' + th + ';text-align:left">MC</th><th style="' + th + '">ทีม</th><th style="' + th + '">ทำงาน</th><th style="' + th + '">หยุด</th>' +
+            x.days.map(function (d) { return '<th style="' + th + '">' + d.d + '<br>' + d.w + '</th>'; }).join('') + '</tr></thead><tbody>';
+          h += x.rows.map(function (r, i) {
+            var bg = i % 2 ? ';background:#faf5ff' : '';
+            return '<tr><td style="' + td + bg + ';text-align:left;font-weight:bold">' + esc(r.name) + '</td><td style="' + td + bg + '">' + esc(r.teams) + '</td><td style="' + td + bg + ';font-weight:bold">' + r.worked + '</td><td style="' + td + bg + '">' + r.off + '</td>' +
+              r.cells.map(function (c) { return '<td style="' + td + bg + (c === '✓' ? ';color:#047857;font-weight:bold' : ';color:#9ca3af') + '">' + c + '</td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody></table>';
+          return h;
+        }
+        function download(blob, name) {
+          var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+        }
+        window.aceMsExportWord = function () {
+          var x = data(); if (!x) return;
+          var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>' + esc(x.title) + '</title>' +
+            '<style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:28pt}div.Section1{page:Section1}body{font-family:"TH Sarabun New","Tahoma",sans-serif}</style></head>' +
+            '<body><div class="Section1"><h2 style="color:#4c1d95">' + esc(x.title) + '</h2><p style="color:#6d28d9;font-size:10pt">' + esc(x.sub) + '</p>' + tableHtml(x, true) + '</div></body></html>';
+          download(new Blob(['﻿' + html], { type: 'application/msword' }), x.file + '.doc');
+        };
+        window.aceMsExportPdf = function () {
+          var x = data(); if (!x) return;
+          var fr = document.createElement('iframe');
+          fr.style.cssText = 'position:fixed;left:0;top:0;width:1120px;height:800px;border:0;opacity:0;pointer-events:none;z-index:-1';
+          document.body.appendChild(fr);
+          var doc = fr.contentDocument;
+          doc.open();
+          doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;700&display=swap"></head>' +
+            '<body style="margin:0;background:#fff"><div id="h" style="box-sizing:border-box;width:1060px;padding:14px;font-family:\'IBM Plex Sans Thai\',Tahoma,sans-serif;color:#1f1147">' +
+            '<h2 style="font-size:20px;font-weight:800;color:#4c1d95;margin:0 0 4px">' + esc(x.title) + '</h2><p style="font-size:12px;color:#6d28d9;margin:0 0 12px">' + esc(x.sub) + '</p>' + tableHtml(x, false) + '</div></body></html>');
+          doc.close();
+          var done = function () { setTimeout(function () { fr.remove(); }, 1500); };
+          new Promise(function (ok, bad) {
+            var sc = doc.createElement('script');
+            sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+            sc.onload = ok; sc.onerror = function () { bad(new Error('html2pdf')); };
+            doc.head.appendChild(sc);
+          }).then(function () {
+            return new Promise(function (ok) { setTimeout(ok, 500); });
+          }).then(function () {
+            var w = fr.contentWindow, holder = doc.getElementById('h');
+            return w.html2pdf().set({ margin: 6, filename: x.file + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } }).from(holder).save();
+          }).then(done, function (e) { done(); alert('สร้าง PDF ไม่สำเร็จ: ' + ((e && e.message) || e)); });
+        };
+        window.aceMsExportExcel = function () {
+          var x = data(); if (!x) return;
+          var load = typeof featLoadScript === 'function' && typeof FEAT_EXCELJS_URL !== 'undefined' ? featLoadScript(FEAT_EXCELJS_URL, function () { return !!window.ExcelJS; }) : Promise.reject(new Error('ExcelJS'));
+          Promise.resolve(load).then(function () {
+            var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet('MC Schedule', { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+            var n = 4 + x.days.length;
+            ws.mergeCells(1, 1, 1, n); ws.getCell(1, 1).value = x.title; ws.getCell(1, 1).font = { bold: true, size: 16, color: { argb: 'FF4C1D95' } };
+            ws.mergeCells(2, 1, 2, n); ws.getCell(2, 1).value = x.sub; ws.getCell(2, 1).font = { size: 10, color: { argb: 'FF6D28D9' } };
+            var head = ['MC', 'ทีม', 'ทำงาน', 'หยุด'].concat(x.days.map(function (d) { return d.d + '\n' + d.w; }));
+            var hr = ws.getRow(4); hr.values = head; hr.height = 30;
+            hr.eachCell(function (c) { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF6D28D9' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+            x.rows.forEach(function (r, i) {
+              var row = ws.getRow(5 + i); row.values = [r.name, r.teams, r.worked, r.off].concat(r.cells);
+              row.eachCell({ includeEmpty: true }, function (c, col) {
+                c.alignment = { horizontal: col <= 2 ? 'left' : 'center', vertical: 'middle' };
+                c.border = { top: { style: 'thin', color: { argb: 'FFDDD6FE' } }, bottom: { style: 'thin', color: { argb: 'FFDDD6FE' } }, left: { style: 'thin', color: { argb: 'FFDDD6FE' } }, right: { style: 'thin', color: { argb: 'FFDDD6FE' } } };
+                if (i % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAF5FF' } };
+                if (c.value === '✓') c.font = { bold: true, color: { argb: 'FF047857' } };
+              });
+              row.getCell(1).font = { bold: true };
+            });
+            ws.getColumn(1).width = 22; ws.getColumn(2).width = 18; ws.getColumn(3).width = 8; ws.getColumn(4).width = 7;
+            for (var c = 5; c <= n; c++) ws.getColumn(c).width = 4.5;
+            ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 4 }];
+            return wb.xlsx.writeBuffer();
+          }).then(function (buf) {
+            download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.file + '.xlsx');
+          }, function (e) { alert('สร้าง Excel ไม่สำเร็จ: ' + ((e && e.message) || e)); });
+        };
+        (function addButtons() {
+          var csv = document.querySelector('#pageMcSchedule button[onclick*="featTableCsv"]');
+          if (!csv) return void setTimeout(addButtons, 300);
+          if (document.getElementById('aceMsPdf')) return;
+          [['aceMsPdf', 'aceMsExportPdf()', 'fa-file-pdf', 'PDF'], ['aceMsXlsx', 'aceMsExportExcel()', 'fa-file-excel', 'Excel'], ['aceMsDoc', 'aceMsExportWord()', 'fa-file-word', 'Word']].forEach(function (b) {
+            var el = document.createElement('button'); el.type = 'button'; el.id = b[0]; el.className = 'feat-btn'; el.setAttribute('onclick', b[1]);
+            el.innerHTML = '<i class="fa-solid ' + b[2] + '"></i> ' + b[3]; csv.parentNode.insertBefore(el, csv);
+          });
         })();
       })();
     </script>
