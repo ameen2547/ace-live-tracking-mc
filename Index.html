@@ -12746,7 +12746,7 @@ function featCopyAppLink() {
           var log = (info && info.changelog) || [];
           if (log.length) {
             h += '<h3 class="feat-title" style="margin-top:18px"><i class="fa-solid fa-sparkles"></i> ' + esc(T.log) + '</h3><div class="vr-log">' + log.map(function (v) {
-              return '<div class="vr-item"><h4>' + esc(v.build) + ' <span>' + esc(v.date || '') + '</span>' + (v.build === mine ? '<em class="vr-tag">' + esc(T.cur) + '</em>' : '') + '</h4><ul>' +
+              return '<div class="vr-item"><h4>' + esc(v.build) + ' <span>' + esc((v.date || '') + (v.time ? ' ' + v.time + ' น.' : '')) + '</span>' + (v.build === mine ? '<em class="vr-tag">' + esc(T.cur) + '</em>' : '') + '</h4><ul>' +
                 (v.items || []).map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
             }).join('') + '</div>';
           }
@@ -12785,7 +12785,7 @@ function featCopyAppLink() {
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-desktopgate1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-13-desktopgate2'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
