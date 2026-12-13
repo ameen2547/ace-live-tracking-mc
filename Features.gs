@@ -709,9 +709,11 @@ function featEditSheet_(ss) {
   var sheet = ss.getSheetByName(FEAT_EDIT_SHEET_);
   if (!sheet) {
     sheet = ss.insertSheet(FEAT_EDIT_SHEET_);
-    sheet.appendRow(['Timestamp', 'User', 'Month', 'Day', 'Team', 'VJ / Row', 'Old', 'New', 'Type', 'Note']);
-    sheet.getRange('A1:J1').setFontWeight('bold').setBackground('#0f172a').setFontColor('#ffffff');
+    sheet.appendRow(['Timestamp', 'User', 'Month', 'Day', 'Team', 'VJ / Row', 'Old', 'New', 'Type', 'Note', 'Platform']);
+    sheet.getRange('A1:K1').setFontWeight('bold').setBackground('#0f172a').setFontColor('#ffffff');
     sheet.setFrozenRows(1);
+  } else if (sheet.getLastColumn() < 11 || !sheet.getRange(1, 11).getValue()) {
+    sheet.getRange(1, 11).setValue('Platform').setFontWeight('bold').setBackground('#0f172a').setFontColor('#ffffff');
   }
   return sheet;
 }
@@ -733,11 +735,12 @@ function featuresCommitDailyAudit_(ss, audit, user) {
         sheetText_(c.oldValue, 100),
         sheetText_(c.newValue, 100),
         c.kind,
-        sheetText_(c.note, 300)
+        sheetText_(c.note, 300),
+        appPlatform_ || '-'
       ];
     });
     var sheet = featEditSheet_(ss);
-    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 10).setValues(rows);
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 11).setValues(rows);
   } catch (e) {
     Logger.log('Edit history error: ' + e);
   }
@@ -2905,7 +2908,8 @@ function featLogSheetEdit_(event) {
       sheetText_(String(oldV == null ? '' : oldV), 100),
       sheetText_(String(newV == null ? '' : newV), 100),
       'SHEET_EDIT',
-      note
+      note,
+      'Google Sheets'
     ]);
   } catch (e) {
     Logger.log('Sheet edit log error: ' + e);
@@ -2940,7 +2944,8 @@ function getAuditLog(filters, sessionToken) {
       if (!inRange(e.time)) return;
       if (who && String(e.user).toLowerCase().indexOf(who) < 0) return;
       if (kind && e.kind !== kind) return;
-      if (q && (e.action + ' ' + e.target + ' ' + e.detail + ' ' + e.oldValue + ' ' + e.newValue).toLowerCase().indexOf(q) < 0) return;
+      if (filters.platform && String(e.platform || '') !== String(filters.platform)) return;
+      if (q && (e.action + ' ' + e.target + ' ' + e.detail + ' ' + (e.platform || '') + ' ' + e.oldValue + ' ' + e.newValue).toLowerCase().indexOf(q) < 0) return;
       out.push(e);
     };
     var tail = function (sheet, cols) {
@@ -2949,7 +2954,7 @@ function getAuditLog(filters, sessionToken) {
         start = Math.max(2, last - 4000 + 1);
       return sheet.getRange(start, 1, last - start + 1, cols).getValues();
     };
-    tail(ss.getSheetByName(FEAT_EDIT_SHEET_), 10).forEach(function (r) {
+    tail(ss.getSheetByName(FEAT_EDIT_SHEET_), 11).forEach(function (r) {
       var sheetEdit = r[8] === 'SHEET_EDIT';
       if (!isSuper && (sheetEdit || !mcCanSeeTeam_(scope, r[4]))) return;
       keep({
@@ -2961,10 +2966,11 @@ function getAuditLog(filters, sessionToken) {
         oldValue: String(r[6] == null ? '' : r[6]),
         newValue: String(r[7] == null ? '' : r[7]),
         detail: String(r[9] || ''),
+        platform: String(r[10] || (sheetEdit ? 'Google Sheets' : '')),
         status: 'SUCCESS'
       });
     });
-    tail(ss.getSheetByName('System_Logs'), 6).forEach(function (r) {
+    tail(ss.getSheetByName('System_Logs'), 7).forEach(function (r) {
       var user = String(r[1] || 'System');
       if (!isSuper && myNames.indexOf(user.toLowerCase()) < 0) return;
       var action = String(r[2] || '');
@@ -2977,6 +2983,7 @@ function getAuditLog(filters, sessionToken) {
         oldValue: '',
         newValue: '',
         detail: String(r[4] || ''),
+        platform: String(r[6] && r[6] !== '-' ? r[6] : ''),
         status: String(r[5] || 'SUCCESS')
       });
     });
@@ -3094,7 +3101,8 @@ function featTwoFactorGate_(username, name, role) {
 }
 
 /** Second login step. No session yet, so it takes (ticket, code) only. */
-function verifyLoginOtp(ticket, code) {
+function verifyLoginOtp(ticket, code, platform) {
+  appPlatform_ = normalizePlatform_(platform);
   try {
     ticket = String(ticket || '');
     if (ticket.length < 40 || ticket.length > 200) return { success: false, message: 'หมดเวลา กรุณาเข้าสู่ระบบใหม่', restart: true };

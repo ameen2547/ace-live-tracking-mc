@@ -3,9 +3,10 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-13-desktopgate2';
+var APP_BUILD_ = '2026-12-13-platform1';
 
 var APP_CHANGELOG_ = [
+  { build: '2026-12-13-platform1', date: '2026-12-13', time: '23:15', items: ['บันทึกและแสดงว่าแต่ละรายการทำผ่านแพลตฟอร์มไหน (เว็บ มือถือ แอป หรืออื่นๆ) ในหน้าบันทึกการใช้งาน'] },
   { build: '2026-12-13-desktopgate2', date: '2026-12-13', time: '22:30', items: ['แก้ให้บล็อกเบราว์เซอร์บนคอมได้จริง ทดสอบผ่านเบราว์เซอร์ได้ด้วยลิงก์ ?web=1', 'หน้าเวอร์ชันแสดงเวลาที่อัปเดต'] },
   { build: '2026-12-13-desktopgate1', date: '2026-12-13', time: '17:58', items: ['บนคอมพิวเตอร์ต้องใช้งานผ่านแอป ACE LIVE Tracking เท่านั้น (มือถือใช้เบราว์เซอร์ได้ตามปกติ)'] },
   { build: '2026-12-13-avatar1', date: '2026-12-13', time: '17:44', items: ['แสดงรูปโปรไฟล์ TikTok ข้างชื่อทุกหน้า (ไม่มีรูปใช้โลโก้บริษัท)'] },
