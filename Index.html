@@ -12783,9 +12783,59 @@ function featCopyAppLink() {
       })();
     </script>
     <script>
+      /* ===== Device status: live resource usage on the version page ===== */
+      (function () {
+        var timer = null, busy = 0, lastTick = 0, frames = 0, fps = 0, lastFps = 0, battery = null;
+        try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { busy += e.duration; }); }).observe({ entryTypes: ['longtask'] }); } catch (e) {}
+        function fpsLoop(t) { frames++; if (!lastFps) lastFps = t; if (t - lastFps >= 1000) { fps = Math.round(frames * 1000 / (t - lastFps)); frames = 0; lastFps = t; } if (timer) requestAnimationFrame(fpsLoop); }
+        try { if (navigator.getBattery) navigator.getBattery().then(function (b) { battery = b; }); } catch (e) {}
+        function pc(v) { return Math.max(0, Math.min(100, Math.round(v))); }
+        function color(p) { return p >= 85 ? '#ef4444' : p >= 60 ? '#f59e0b' : '#22c55e'; }
+        function bar(icon, label, p, detail) {
+          var has = typeof p === 'number' && isFinite(p);
+          return '<div style="padding:10px 0;border-bottom:1px solid rgba(148,163,184,.15)"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span><i class="fa-solid ' + icon + '" style="width:20px;opacity:.8"></i> ' + label + '</span><b style="color:' + (has ? color(p) : '#94a3b8') + '">' + (has ? p + '%' : '-') + '</b></div>' +
+            (has ? '<div style="height:8px;border-radius:6px;background:rgba(148,163,184,.2);margin-top:6px;overflow:hidden"><div style="height:100%;width:' + p + '%;background:' + color(p) + ';transition:width .4s"></div></div>' : '') +
+            '<div style="font-size:12px;opacity:.65;margin-top:4px">' + detail + '</div></div>';
+        }
+        function mb(b) { return (b / 1048576).toFixed(0) + ' MB'; }
+        function render(store) {
+          var box = document.getElementById('devStatusBody'); if (!box) return stop();
+          var now = performance.now(), span = lastTick ? now - lastTick : 2000; lastTick = now;
+          var cpu = pc(busy / span * 100); busy = 0;
+          var cores = navigator.hardwareConcurrency, ram = navigator.deviceMemory, m = performance.memory;
+          var h = bar('fa-microchip', 'CPU (หน้าแอปนี้)', cpu, (cores ? cores + ' คอร์' : '') + ' · ความลื่น ' + fps + ' FPS');
+          h += m ? bar('fa-memory', 'RAM ที่แอปใช้', pc(m.usedJSHeapSize / m.jsHeapSizeLimit * 100), mb(m.usedJSHeapSize) + ' จาก ' + mb(m.jsHeapSizeLimit) + (ram ? ' · เครื่องมี RAM ~' + ram + ' GB' : '')) : bar('fa-memory', 'RAM', null, ram ? 'เครื่องมี RAM ~' + ram + ' GB (เบราว์เซอร์นี้ไม่บอก %)' : 'เบราว์เซอร์นี้ไม่ให้ข้อมูล');
+          h += store ? bar('fa-hard-drive', 'พื้นที่เก็บข้อมูลของแอป', pc(store.usage / store.quota * 100), mb(store.usage) + ' จาก ' + mb(store.quota)) : '';
+          h += battery ? bar(battery.charging ? 'fa-plug' : 'fa-battery-half', 'แบตเตอรี่', pc(battery.level * 100), battery.charging ? 'กำลังชาร์จ' : 'ใช้แบต') : '';
+          var c = navigator.connection;
+          h += '<div style="padding:10px 0;font-size:14px"><i class="fa-solid fa-wifi" style="width:20px;opacity:.8"></i> อินเทอร์เน็ต: <b style="color:' + (navigator.onLine ? '#22c55e' : '#ef4444') + '">' + (navigator.onLine ? 'ออนไลน์' : 'ออฟไลน์') + '</b>' + (c ? ' · ' + (c.effectiveType || '').toUpperCase() + (c.downlink ? ' ~' + c.downlink + ' Mbps' : '') + (c.rtt ? ' · ping ~' + c.rtt + ' ms' : '') : '') + '</div>';
+          h += '<div style="font-size:11px;opacity:.55">อัปเดตทุก 2 วินาที · เว็บเบราว์เซอร์อ่าน CPU/RAM ได้เฉพาะส่วนที่แอปนี้ใช้ ไม่ใช่ทั้งเครื่อง</div>';
+          box.innerHTML = h;
+        }
+        function tick() {
+          if (!document.getElementById('devStatusBody') || document.getElementById('pageAppVersion').classList.contains('hidden')) return stop();
+          var p = navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(function () { return null; }) : Promise.resolve(null);
+          p.then(render);
+        }
+        function stop() { if (timer) clearInterval(timer); timer = null; }
+        window.aceDeviceStatusStart = function () { stop(); lastTick = 0; busy = 0; timer = setInterval(tick, 2000); requestAnimationFrame(fpsLoop); tick(); };
+        (function reg() {
+          var pg = document.getElementById('pageAppVersion');
+          if (!pg || typeof FEAT_PAGES === 'undefined' || !FEAT_PAGES.appVersion) return void setTimeout(reg, 80);
+          if (!document.getElementById('devStatusBody')) {
+            var s = document.createElement('section'); s.className = 'feat-card';
+            s.innerHTML = '<div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-gauge-high"></i> สถานะอุปกรณ์</h2><p class="feat-sub">ทรัพยากรเครื่องที่ใช้อยู่ตอนนี้</p></div></div><div id="devStatusBody"></div>';
+            pg.appendChild(s);
+          }
+          var old = FEAT_PAGES.appVersion.load;
+          FEAT_PAGES.appVersion.load = function () { try { old && old(); } finally { window.aceDeviceStatusStart(); } };
+        })();
+      })();
+    </script>
+    <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-13-desktopgate2'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-13-devstatus1'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีระบบเวอร์ชันใหม่', msg: 'กดอัปเดตเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ภายหลัง' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
