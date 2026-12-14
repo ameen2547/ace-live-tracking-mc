@@ -1,0 +1,3 @@
+Index.html = live v57 (apps-script-alert-dismiss) + mc-schedule-plus-block.html before </body>.
+New editor file McSchedulePlus.gs (getMcScheduleExtra, saveMcScheduleCells). OT read from Overtime_Logs in workbook 1xiQFV... (Script Prop MC_OT_SPREADSHEET_ID overrides).
+Bump APP_BUILD_/ACE_APP_BUILD on deploy (e.g. 2026-12-14-mcsched1).

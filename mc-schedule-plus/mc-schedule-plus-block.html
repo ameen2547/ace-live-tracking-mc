@@ -1,0 +1,326 @@
+    <style id="aceMcSchedPlusCss">
+      .msp-legend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:#5b21b6;margin:0 0 10px}
+      .msp-legend span{display:inline-flex;align-items:center;gap:5px}
+      .msp-b{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:6px;font-size:10px;font-weight:800;line-height:1}
+      .msp-b.ok{background:#ede4fb;color:#6b21a8}.msp-b.two{background:#7c3aed;color:#fff}.msp-b.ot{background:#f59e0b;color:#fff}.msp-b.no{background:#fff1f2;color:#be123c;border:1px dashed #fda4af}
+      .ms-table td.msp-c{position:relative;cursor:default}
+      .ms-table.msp-edit td.msp-c{cursor:pointer}
+      .ms-table.msp-edit td.msp-c:hover{outline:2px solid #a855f7;outline-offset:-2px}
+      .ms-table td.msp-two{background:#ddd0fb!important;color:#4c1d95}
+      .ms-table td.msp-ot{box-shadow:inset 0 -3px 0 #f59e0b}
+      .ms-table td.msp-c .msp-cell{display:flex;flex-direction:column;align-items:center;gap:1px}
+      .ms-table td.msp-c .msp-cell i{font-style:normal;font-size:8.5px;font-weight:800;border-radius:4px;padding:0 3px;line-height:12px}
+      .ms-table td.msp-c .msp-cell i.t{background:#7c3aed;color:#fff}.ms-table td.msp-c .msp-cell i.o{background:#f59e0b;color:#fff}
+      .ms-table tr.msp-gap td{background:#fff7f8;font-size:11px}
+      .ms-table tr.msp-gap td.msp-gc{color:#be123c;font-weight:800;cursor:pointer}
+      .ms-table tr.msp-gap td.msp-g0{color:#10b981}
+      .ms-table th.msp-lock{background:#f1f5f9!important}
+      .msp-gaps{display:flex;flex-direction:column;gap:10px}
+      .msp-gteam{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid #fecdd3;background:#fff7f8;border-radius:14px;padding:10px 12px}
+      .msp-gteam b{min-width:120px;color:#881337;font-size:13px}
+      .msp-gteam small{color:#9f1239;font-size:11px;margin-left:auto}
+      .msp-chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:46px;height:44px;border-radius:12px;background:#fff;border:1px dashed #fb7185;color:#be123c;font-weight:800;font-size:14px;line-height:1.05;cursor:default}
+      .msp-chip small{font-size:9px;font-weight:600;color:#e11d48}
+      .msp-edit .msp-chip{cursor:pointer}.msp-edit .msp-chip:hover{background:#ffe4e6}
+      .msp-ok{display:flex;align-items:center;gap:8px;border:1px solid #a7f3d0;background:#ecfdf5;color:#047857;border-radius:14px;padding:12px;font-weight:700}
+      .msp-ov{position:fixed;inset:0;background:rgba(30,10,60,.45);z-index:99990;display:flex;align-items:center;justify-content:center;padding:14px}
+      .msp-dlg{background:#fff;border-radius:18px;max-width:560px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(59,7,100,.35);padding:18px}
+      .msp-dlg h3{font-size:16px;font-weight:800;color:#3b0764;margin:0 0 2px}
+      .msp-dlg .feat-sub{margin-bottom:10px}
+      .msp-row{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #f3e8ff}
+      .msp-row label{font-size:13px;font-weight:700;color:#4c1d95}
+      .msp-row input{width:100%;border:1px solid #ddd6fe;border-radius:10px;padding:8px 10px;font-size:14px}
+      .msp-row input.chg{border-color:#7c3aed;background:#faf5ff}
+      .msp-row.empty label:after{content:' · ว่าง';color:#e11d48;font-weight:600;font-size:11px}
+      .msp-quick{display:flex;flex-wrap:wrap;gap:4px;grid-column:2}
+      .msp-quick button{border:1px solid #ddd6fe;background:#f5f3ff;color:#5b21b6;border-radius:999px;padding:2px 8px;font-size:11px;cursor:pointer}
+      .msp-quick button.on{background:#7c3aed;color:#fff;border-color:#7c3aed}
+      .msp-otl{margin-top:10px;border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:8px 10px;font-size:12px;color:#92400e}
+      .msp-act{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+      .msp-act .save{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:800;cursor:pointer}
+      @media(max-width:640px){.msp-row{grid-template-columns:1fr}.msp-quick{grid-column:1}.msp-gteam b{min-width:100%}}
+    </style>
+    <script id="aceMcSchedPlus">
+      /* ===== MC schedule plus: click-to-edit, OT / 2-team marks, nicer "no MC" days, landscape PDF ===== */
+      (function () {
+        var S = { extra: null, req: 0 };
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function nk(s) { return String(s == null ? '' : s).toLowerCase().replace(/[_\-\s]*mc$/, '').replace(/^mc[_\-\s]*/, '').replace(/[^a-z0-9฀-๿]+/g, ''); }
+        function names(v) {
+          return String(v == null ? '' : v).split(/\s*(?:\/|,|\+|&|\n|และ)\s*/).map(function (x) { return x.trim(); })
+            .filter(function (x) { return x && !/^(off|holiday|หยุด|ลา|-+|0|x|n\/?a)$/i.test(x) && !/^\d+(\.\d+)?$/.test(x); });
+        }
+        function toast(m, t) { try { showToast(m, t || 'info'); } catch (e) {} }
+        function dows(r, d) { return r.year == null ? '' : ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'][new Date(r.year, r.month, d).getDay()]; }
+
+        /* ---- data model shared by screen and PDF ---- */
+        function model() {
+          var r = featState.mcSchedule; if (!r) return null;
+          var x = S.extra && S.extra.sheetName === r.sheetName ? S.extra : null;
+          var q = ((document.getElementById('featMsSearch') || {}).value || '').trim().toLowerCase();
+          var ot = (x && x.ot) || [];
+          var otBy = {};
+          ot.forEach(function (o) { var k = nk(o.name) + '|' + o.day; (otBy[k] || (otBy[k] = [])).push(o); });
+          var list = (r.mcs || []).filter(function (m) { return !q || String(m.name).toLowerCase().indexOf(q) >= 0; }).map(function (m) {
+            var on = {}; m.days.forEach(function (d) { on[d.day] = d.teams; });
+            var cells = [], two = 0, otN = 0, otH = 0;
+            for (var d = 1; d <= r.daysInMonth; d++) {
+              var o = otBy[nk(m.name) + '|' + d] || [];
+              var c = { d: d, teams: on[d] || null, two: !!(on[d] && on[d].length > 1), ot: o, fut: d > r.countedDays };
+              if (c.two) two++;
+              if (o.length) { otN++; o.forEach(function (z) { otH += z.hours || 0; }); }
+              cells.push(c);
+            }
+            return { name: m.name, teams: m.teams, worked: m.worked, planned: m.planned, off: m.off, cells: cells, two: two, otN: otN, otH: Math.round(otH * 10) / 10, dates: m.days.map(function (z) { return z.day; }) };
+          });
+          // OT rows whose name isn't any MC on the sheet
+          var known = {}; (r.mcs || []).forEach(function (m) { known[nk(m.name)] = 1; });
+          var stray = ot.filter(function (o) { return !known[nk(o.name)]; });
+          // team-days with no MC (all days that exist, past and future)
+          var gaps = [], teams = x ? x.teams : null;
+          if (teams) {
+            Object.keys(teams).forEach(function (t) {
+              var days = [];
+              for (var d = 1; d <= r.daysInMonth; d++) if (!names(teams[t][d]).length) days.push(d);
+              if (days.length) gaps.push({ team: t, days: days });
+            });
+          } else {
+            var g = {}; (r.unassigned || []).forEach(function (u) { (g[u.team] || (g[u.team] = [])).push(u.day); });
+            Object.keys(g).forEach(function (t) { gaps.push({ team: t, days: g[t] }); });
+          }
+          var perDay = {}; gaps.forEach(function (g) { g.days.forEach(function (d) { perDay[d] = (perDay[d] || 0) + 1; }); });
+          return { r: r, x: x, list: list, stray: stray, gaps: gaps, perDay: perDay, canEdit: !!(x && x.canEdit), locked: (x && x.lockedDays) || [] };
+        }
+
+        /* ---- screen ---- */
+        function render() {
+          var M = model(), body = document.getElementById('featMsBody');
+          if (!M || !body) return;
+          var r = M.r, d;
+          var head = '';
+          for (d = 1; d <= r.daysInMonth; d++) {
+            var lk = M.locked.indexOf(d) >= 0;
+            head += '<th class="ms-d' + (d > r.countedDays ? ' ms-fut' : '') + (lk ? ' msp-lock' : '') + '"' + (lk ? ' title="วันนี้ล็อกแล้ว"' : '') + '>' + d + '<br><small>' + dows(r, d) + (lk ? ' 🔒' : '') + '</small></th>';
+          }
+          var rows = M.list.map(function (m, mi) {
+            var cells = m.cells.map(function (c) {
+              var tip = 'วันที่ ' + c.d + (c.teams ? ': ' + c.teams.join(', ') : c.fut ? '' : ': หยุด');
+              if (c.ot.length) tip += '\nOT: ' + c.ot.map(function (o) { return (o.cover || o.team || '-') + ' ' + (o.hours || 0) + ' ชม.' + (o.time ? ' (' + o.time + ')' : '') + (o.reason ? ' ' + o.reason : ''); }).join('; ');
+              var tags = (c.two ? '<i class="t">2T</i>' : '') + (c.ot.length ? '<i class="o">OT</i>' : '');
+              var main = c.teams ? '✓' : c.fut ? '' : '–';
+              var cls = 'ms-d msp-c' + (c.teams ? ' ms-on' : c.fut ? '' : ' ms-off') + (c.fut ? ' ms-fut' : '') + (c.two ? ' msp-two' : '') + (c.ot.length ? ' msp-ot' : '');
+              return '<td class="' + cls + '" data-mi="' + mi + '" data-d="' + c.d + '" title="' + esc(tip) + '"><div class="msp-cell">' + main + tags + '</div></td>';
+            }).join('');
+            var extra = (m.two ? '<span class="msp-b two" title="วันที่ทำ 2 ทีม">2T×' + m.two + '</span> ' : '') + (m.otN ? '<span class="msp-b ot" title="วัน OT · ' + m.otH + ' ชม.">OT×' + m.otN + '</span>' : '');
+            return '<tr><td class="ms-name">' + featEsc(m.name) + '<div class="feat-sub">' + featEsc(m.teams.join(', ')) + '</div>' + (extra ? '<div style="margin-top:3px">' + extra + '</div>' : '') + '</td>' +
+              '<td class="num"><b>' + m.worked + '</b>' + (m.planned ? '<div class="feat-sub">+' + m.planned + ' ล่วงหน้า</div>' : '') + '</td>' +
+              '<td class="num">' + m.off + '</td>' + cells + '<td class="ms-dates">' + featEsc(m.dates.join(', ') || '-') + '</td></tr>';
+          }).join('');
+          var gapRow = '';
+          if (M.gaps.length) {
+            gapRow = '<tr class="msp-gap"><td class="ms-name" style="color:#be123c">ทีมที่ยังไม่มี MC</td><td></td><td></td>';
+            for (d = 1; d <= r.daysInMonth; d++) gapRow += M.perDay[d] ? '<td class="ms-d msp-gc" data-gap="' + d + '" title="' + M.perDay[d] + ' ทีมยังไม่มีชื่อ MC">' + M.perDay[d] + '</td>' : '<td class="ms-d msp-g0">✓</td>';
+            gapRow += '<td></td></tr>';
+          }
+          var totalWorked = M.list.reduce(function (s, m) { return s + m.worked; }, 0);
+          var twoDays = M.list.reduce(function (s, m) { return s + m.two; }, 0), otDays = M.list.reduce(function (s, m) { return s + m.otN; }, 0) + M.stray.length;
+          var gapTotal = M.gaps.reduce(function (s, g) { return s + g.days.length; }, 0);
+          var legend = '<div class="msp-legend"><span><b class="msp-b ok">✓</b> ทำงาน</span><span><b class="msp-b" style="color:#b9a7cc">–</b> หยุด</span>' +
+            '<span><b class="msp-b two">2T</b> ทำ 2 ทีมในวันเดียว</span><span><b class="msp-b ot">OT</b> มี OT (จากชีต Overtime_Logs)</span>' +
+            '<span><b class="msp-b no">!</b> ทีมที่ยังไม่มีชื่อ MC</span>' + (M.canEdit ? '<span style="color:#7c3aed;font-weight:700"><i class="fa-solid fa-pen"></i> กดที่ช่องเพื่อแก้ไข</span>' : '') + '</div>';
+          var gapsHtml = '<section class="feat-card' + (M.canEdit ? ' msp-edit' : '') + '"><h3 class="feat-section-title"><i class="fa-solid fa-user-slash" style="color:#e11d48"></i> วันที่ยังไม่ได้ใส่ชื่อ MC</h3>' +
+            (M.gaps.length ? '<p class="feat-sub" style="margin-bottom:10px">' + gapTotal + ' ทีม-วัน ใน ' + M.gaps.length + ' ทีม' + (M.canEdit ? ' · กดที่วันเพื่อใส่ชื่อ MC' : '') + '</p><div class="msp-gaps">' +
+              M.gaps.map(function (g) {
+                return '<div class="msp-gteam"><b>' + featEsc(g.team) + '</b>' + g.days.map(function (d) {
+                  return '<span class="msp-chip" data-gap="' + d + '" data-team="' + esc(g.team) + '" title="' + esc(g.team + ' วันที่ ' + d) + '">' + d + '<small>' + dows(r, d) + '</small></span>';
+                }).join('') + '<small>' + g.days.length + ' วัน</small></div>';
+              }).join('') + '</div>'
+              : '<div class="msp-ok"><i class="fa-solid fa-circle-check"></i> ทุกทีมมีชื่อ MC ครบทุกวันแล้ว</div>') + '</section>';
+          var strayHtml = M.stray.length ? '<section class="feat-card"><h3 class="feat-section-title"><span class="msp-b ot">OT</span> OT ที่ไม่ตรงกับชื่อ MC ในตาราง</h3><div class="feat-table-wrap"><table class="feat-table"><thead><tr><th>วันที่</th><th>ชื่อ</th><th>ทีม</th><th>แทนทีม</th><th class="num">ชม.</th><th>เหตุผล</th></tr></thead><tbody>' +
+            M.stray.map(function (o) { return '<tr><td>' + o.day + '</td><td>' + featEsc(o.name) + '</td><td>' + featEsc(o.team) + '</td><td>' + featEsc(o.cover) + '</td><td class="num">' + (o.hours || 0) + '</td><td>' + featEsc(o.reason) + '</td></tr>'; }).join('') + '</tbody></table></div></section>' : '';
+          body.innerHTML = '<div class="feat-grid">' +
+            featStat('เดือน', featEsc(r.sheetName), 'นับแล้ว ' + r.countedDays + '/' + r.daysInMonth + ' วัน') +
+            featStat('จำนวน MC', String(M.list.length), '') +
+            featStat('วันทำงานเฉลี่ย', M.list.length ? (totalWorked / M.list.length).toFixed(1) + ' วัน' : '-', '') +
+            featStat('วันทำ 2 ทีม / OT', twoDays + ' / ' + otDays, S.extra ? (S.extra.otError ? featEsc(S.extra.otError) : 'OT จากชีต Overtime_Logs') : 'กำลังโหลด OT...') +
+            featStat('ทีม-วันที่ไม่มีชื่อ MC', String(gapTotal), gapTotal ? 'ดูรายการด้านล่าง' : 'ครบทุกวัน') + '</div>' +
+            '<section class="feat-card"><h3 class="feat-section-title">ตารางรายวัน</h3>' + legend + '<div class="feat-table-wrap"><table class="feat-table ms-table' + (M.canEdit ? ' msp-edit' : '') + '"><thead><tr><th>MC</th><th class="num">ทำงาน (วัน)</th><th class="num">หยุด (วัน)</th>' + head + '<th>วันที่ทำงาน</th></tr></thead><tbody>' +
+            (rows || '<tr><td colspan="' + (r.daysInMonth + 4) + '" class="feat-empty">ไม่พบชื่อ MC ในแถว MC ของเดือนนี้</td></tr>') + gapRow +
+            '</tbody></table></div></section>' + gapsHtml + strayHtml;
+          S.model = M;
+        }
+
+        /* ---- edit dialog: one day, every team's MC cell ---- */
+        function openDay(day, focusMc, focusTeam) {
+          var M = S.model; if (!M || !M.canEdit) return;
+          if (!M.x) return toast('กำลังโหลดข้อมูล กรุณารอสักครู่', 'warning');
+          if (M.locked.indexOf(day) >= 0) return toast('วันที่ ' + day + ' ล็อกแล้ว แก้ไขไม่ได้', 'error');
+          var r = M.r, teams = Object.keys(M.x.teams);
+          var all = {}; (r.mcs || []).forEach(function (m) { all[m.name] = 1; });
+          var mcNames = Object.keys(all).sort();
+          var ot = (M.x.ot || []).filter(function (o) { return o.day === day; });
+          var ov = document.createElement('div'); ov.className = 'msp-ov';
+          ov.innerHTML = '<div class="msp-dlg" role="dialog"><h3><i class="fa-solid fa-calendar-day"></i> วันที่ ' + day + ' (' + dows(r, day) + ') · ' + esc(r.sheetName) + '</h3>' +
+            '<p class="feat-sub">แก้ชื่อ MC ในแถว MC ของแต่ละทีม · หลายคนคั่นด้วย / · เว้นว่าง = ยังไม่มี MC' + (focusMc ? ' · กดชื่อ <b>' + esc(focusMc) + '</b> เพื่อเพิ่ม/เอาออก' : '') + '</p>' +
+            teams.map(function (t, i) {
+              var v = String(M.x.teams[t][day] == null ? '' : M.x.teams[t][day]);
+              var quick = focusMc ? [focusMc] : [];
+              return '<div class="msp-row' + (names(v).length ? '' : ' empty') + '" data-i="' + i + '"><label>' + esc(t) + '</label><input list="mspNames" value="' + esc(v) + '" data-old="' + esc(v) + '">' +
+                (focusMc ? '<div class="msp-quick">' + quick.map(function (n) { return '<button type="button" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+            }).join('') +
+            '<datalist id="mspNames">' + mcNames.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+            (ot.length ? '<div class="msp-otl"><b>OT วันนี้ (จากชีต Overtime_Logs, แก้ที่ชีตนั้น):</b><br>' + ot.map(function (o) { return esc(o.name + ' · ' + (o.cover || o.team || '-') + ' · ' + (o.hours || 0) + ' ชม.' + (o.time ? ' (' + o.time + ')' : '') + (o.reason ? ' · ' + o.reason : '')); }).join('<br>') + '</div>' : '') +
+            '<div class="msp-act"><button type="button" class="feat-btn" data-x="close">ยกเลิก</button><button type="button" class="save" data-x="save"><i class="fa-solid fa-floppy-disk"></i> บันทึก</button></div></div>';
+          document.body.appendChild(ov);
+          var inputs = ov.querySelectorAll('.msp-row input');
+          var sync = function () {
+            Array.prototype.forEach.call(ov.querySelectorAll('.msp-row'), function (row) {
+              var inp = row.querySelector('input');
+              inp.classList.toggle('chg', inp.value.trim() !== inp.getAttribute('data-old').trim());
+              row.classList.toggle('empty', !names(inp.value).length);
+              Array.prototype.forEach.call(row.querySelectorAll('.msp-quick button'), function (b) {
+                var n = b.getAttribute('data-n'); b.classList.toggle('on', names(inp.value).some(function (z) { return nk(z) === nk(n); }));
+              });
+            });
+          };
+          ov.addEventListener('input', sync);
+          ov.addEventListener('click', function (e) {
+            if (e.target === ov || e.target.closest('[data-x="close"]')) return ov.remove();
+            var q = e.target.closest('.msp-quick button');
+            if (q) {
+              var inp = q.closest('.msp-row').querySelector('input'), n = q.getAttribute('data-n'), cur = names(inp.value);
+              var has = cur.some(function (z) { return nk(z) === nk(n); });
+              cur = has ? cur.filter(function (z) { return nk(z) !== nk(n); }) : cur.concat([n]);
+              inp.value = cur.join(' / '); sync(); return;
+            }
+            var sv = e.target.closest('[data-x="save"]');
+            if (sv) {
+              var changes = [];
+              Array.prototype.forEach.call(inputs, function (inp, i) {
+                if (inp.value.trim() !== inp.getAttribute('data-old').trim()) changes.push({ team: teams[i], day: day, value: inp.value.trim() });
+              });
+              if (!changes.length) return ov.remove();
+              sv.disabled = true; sv.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังบันทึก...';
+              featCall('saveMcScheduleCells', [r.sheetName, changes], function (res) {
+                ov.remove(); toast(res.message || 'บันทึกแล้ว', 'success');
+                try { featLoadMcSchedule(); } catch (e2) {}
+              }, function (m) { sv.disabled = false; sv.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> บันทึก'; toast(m, 'error'); });
+            }
+          });
+          sync();
+          var target = focusTeam ? teams.indexOf(focusTeam) : -1;
+          if (target < 0 && focusMc) teams.some(function (t, i) { if (names(M.x.teams[t][day]).some(function (z) { return nk(z) === nk(focusMc); })) { target = i; return true; } });
+          if (target < 0) teams.some(function (t, i) { if (!names(M.x.teams[t][day]).length) { target = i; return true; } });
+          setTimeout(function () { var el = inputs[target < 0 ? 0 : target]; if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 30);
+        }
+        document.addEventListener('click', function (e) {
+          var page = document.getElementById('pageMcSchedule'); if (!page || !page.contains(e.target)) return;
+          var c = e.target.closest('td.msp-c'), g = e.target.closest('[data-gap]');
+          if (!S.model || !S.model.canEdit) return;
+          if (c) { var m = S.model.list[+c.getAttribute('data-mi')]; openDay(+c.getAttribute('data-d'), m && m.name); }
+          else if (g) openDay(+g.getAttribute('data-gap'), null, g.getAttribute('data-team'));
+        });
+
+        /* ---- landscape PDF (A4 แนวนอน) ---- */
+        function pdfHtml(M) {
+          var r = M.r, cols = r.daysInMonth;
+          var th = 'border:1px solid #c4b5fd;background:#6d28d9;color:#fff;padding:3px 1px;font-size:8.5px;text-align:center;font-weight:700';
+          var td = 'border:1px solid #ddd6fe;padding:2px 1px;font-size:9px;text-align:center;height:20px';
+          var h = '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><colgroup><col style="width:120px"><col style="width:40px"><col style="width:34px">' + new Array(cols + 1).join('<col>') + '</colgroup><thead><tr>' +
+            '<th style="' + th + ';text-align:left;padding-left:5px">MC</th><th style="' + th + '">ทำงาน</th><th style="' + th + '">หยุด</th>';
+          for (var d = 1; d <= cols; d++) h += '<th style="' + th + '">' + d + '<br><span style="font-weight:400">' + dows(r, d) + '</span></th>';
+          h += '</tr></thead><tbody>';
+          M.list.forEach(function (m, i) {
+            var bg = i % 2 ? '#faf5ff' : '#fff';
+            h += '<tr><td style="' + td + ';background:' + bg + ';text-align:left;padding-left:5px;font-weight:700">' + esc(m.name) + '<div style="font-weight:400;font-size:7.5px;color:#6b5a7e">' + esc(m.teams.join(', ')) + '</div></td>' +
+              '<td style="' + td + ';background:' + bg + ';font-weight:800;color:#4c1d95">' + m.worked + '</td><td style="' + td + ';background:' + bg + '">' + m.off + '</td>';
+            m.cells.forEach(function (c) {
+              var b = c.two ? '#ddd0fb' : c.teams ? '#ede4fb' : bg;
+              var inner = c.teams ? '<b style="color:#6b21a8">✓</b>' : c.fut ? '' : '<span style="color:#c4b5d6">–</span>';
+              if (c.two) inner += '<div style="font-size:6.5px;font-weight:800;color:#fff;background:#7c3aed;border-radius:3px;margin:1px 1px 0">2T</div>';
+              if (c.ot.length) inner += '<div style="font-size:6.5px;font-weight:800;color:#fff;background:#f59e0b;border-radius:3px;margin:1px 1px 0">OT</div>';
+              h += '<td style="' + td + ';background:' + b + '">' + inner + '</td>';
+            });
+            h += '</tr>';
+          });
+          if (M.gaps.length) {
+            h += '<tr><td style="' + td + ';background:#fff1f2;text-align:left;padding-left:5px;color:#be123c;font-weight:700">ทีมที่ยังไม่มี MC</td><td style="' + td + ';background:#fff1f2"></td><td style="' + td + ';background:#fff1f2"></td>';
+            for (d = 1; d <= cols; d++) h += '<td style="' + td + ';background:#fff1f2;color:' + (M.perDay[d] ? '#be123c;font-weight:800' : '#10b981') + '">' + (M.perDay[d] || '✓') + '</td>';
+            h += '</tr>';
+          }
+          h += '</tbody></table>';
+          return h;
+        }
+        function exportPdf() {
+          var M = model(); if (!M) return toast('กรุณาโหลดตารางงาน MC ก่อน', 'warning');
+          var r = M.r, lg = ''; try { lg = FEAT_LOGO_DATA || ''; } catch (e) {}
+          var who = {}; try { who = loggedUserInfo || {}; } catch (e) {}
+          var now = new Date(), stamp = now.getDate() + '/' + (now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ' น.';
+          var legend = '<span style="margin-right:12px"><b style="color:#6b21a8">✓</b> ทำงาน</span><span style="margin-right:12px">– หยุด</span>' +
+            '<span style="margin-right:12px"><b style="background:#7c3aed;color:#fff;border-radius:3px;padding:0 3px">2T</b> ทำ 2 ทีม</span>' +
+            '<span style="margin-right:12px"><b style="background:#f59e0b;color:#fff;border-radius:3px;padding:0 3px">OT</b> ทำ OT</span>' +
+            '<span><b style="color:#be123c">ตัวเลขแถวล่าง</b> = จำนวนทีมที่ยังไม่มี MC</span>';
+          var gaps = M.gaps.length ? '<div style="margin-top:10px;font-size:9.5px;color:#881337"><b>วันที่ยังไม่ได้ใส่ชื่อ MC:</b> ' +
+            M.gaps.map(function (g) { return '<b>' + esc(g.team) + '</b> ' + g.days.join(', '); }).join(' · ') + '</div>' : '<div style="margin-top:10px;font-size:9.5px;color:#047857"><b>✓ ทุกทีมมีชื่อ MC ครบทุกวัน</b></div>';
+          var file = ('ACE LIVE - ตารางงาน MC - ' + r.sheetName).replace(/[\\/:*?"<>|]+/g, ' ');
+          var fr = document.createElement('iframe');
+          fr.style.cssText = 'position:fixed;left:0;top:0;width:1180px;height:820px;border:0;opacity:0;pointer-events:none;z-index:-1';
+          document.body.appendChild(fr);
+          var doc = fr.contentDocument;
+          doc.open();
+          doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;700&display=swap"></head>' +
+            '<body style="margin:0;background:#fff"><div id="h" style="box-sizing:border-box;width:1080px;padding:14px 16px;font-family:\'IBM Plex Sans Thai\',Tahoma,sans-serif;color:#1f1147">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #6d28d9;padding-bottom:8px;margin-bottom:10px"><div>' +
+            '<div style="font-size:9px;letter-spacing:.06em;color:#7c3aed;font-weight:700">ACE Content Entertainment · ACE LIVE Tracking · Official Report</div>' +
+            '<div style="font-size:20px;font-weight:800;color:#3b0764">ตารางงาน MC · ' + esc(r.sheetName) + '</div>' +
+            '<div style="font-size:10px;color:#6d28d9">นับแล้ว ' + r.countedDays + '/' + r.daysInMonth + ' วัน · MC ' + M.list.length + ' คน</div></div>' +
+            '<div style="display:flex;align-items:center;gap:12px"><div style="font-size:9px;line-height:1.6;text-align:right">วันที่พิมพ์: <b>' + stamp + '</b><br>ผู้ออกรายงาน: <b>' + esc(who.name || who.username || '-') + '</b></div>' +
+            (lg ? '<img src="' + lg + '" style="height:46px;border-radius:8px">' : '') + '</div></div>' +
+            '<div style="font-size:9.5px;color:#4c1d95;margin-bottom:8px">' + legend + '</div>' + pdfHtml(M) + gaps + '</div></body></html>');
+          doc.close();
+          toast('กำลังสร้าง PDF แนวนอน...', 'info');
+          var done = function () { setTimeout(function () { fr.remove(); }, 1500); };
+          new Promise(function (ok, bad) {
+            var sc = doc.createElement('script');
+            sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+            sc.onload = ok; sc.onerror = function () { bad(new Error('โหลดตัวสร้าง PDF ไม่ได้')); };
+            doc.head.appendChild(sc);
+          }).then(function () { return new Promise(function (ok) { setTimeout(ok, 600); }); }).then(function () {
+            return fr.contentWindow.html2pdf().set({ margin: 5, filename: file + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(doc.getElementById('h')).save();
+          }).then(function () { done(); toast('ดาวน์โหลด PDF (A4 แนวนอน) แล้ว', 'success'); }, function (e) { done(); toast('สร้าง PDF ไม่สำเร็จ: ' + ((e && e.message) || e), 'error'); });
+        }
+        window.aceMsExportPdf = exportPdf;
+
+        /* ---- hook into the app ---- */
+        (function hook() {
+          if (typeof featRenderMcSchedule !== 'function' || typeof featLoadMcSchedule !== 'function' || typeof featCall !== 'function' || typeof window.aceReportPdf !== 'function') return void setTimeout(hook, 80);
+          var origLoad = featLoadMcSchedule;
+          var loadExtra = function (month) {
+            var id = ++S.req;
+            featCall('getMcScheduleExtra', [month || ''], function (res) {
+              if (id !== S.req) return;
+              S.extra = res;
+              var r = featState.mcSchedule;
+              if (r && res.sheetName !== r.sheetName) return loadExtra(r.sheetName);
+              render();
+            }, function (m) { if (id === S.req) { S.extra = { sheetName: (featState.mcSchedule || {}).sheetName, teams: null, ot: [], otError: m, canEdit: false }; render(); } });
+          };
+          window.featLoadMcSchedule = function () {
+            var sel = document.getElementById('featMsMonth');
+            S.extra = null;
+            loadExtra(sel && sel.value);
+            return origLoad.apply(this, arguments);
+          };
+          window.featRenderMcSchedule = render;
+          var pdf = window.aceReportPdf, prn = window.aceReportPrint;
+          window.aceReportPdf = function (id) { return id === 'pageMcSchedule' ? exportPdf() : pdf.apply(this, arguments); };
+          window.aceReportPrint = function (id) { if (id === 'pageMcSchedule') { toast('ตารางงาน MC พิมพ์เป็น A4 แนวนอน: ระบบสร้าง PDF ให้ เปิดไฟล์แล้วกดพิมพ์', 'info'); return exportPdf(); } return prn.apply(this, arguments); };
+          var fixLabel = function () {
+            var bar = document.querySelector('#pageMcSchedule [data-ark] small');
+            if (bar && !/แนวนอน/.test(bar.textContent)) bar.innerHTML = '<i class="fa-solid fa-file-export"></i> ส่งออก A4 แนวนอน';
+          };
+          fixLabel(); setInterval(fixLabel, 2000);
+          if (featState.mcSchedule) { var p = document.getElementById('pageMcSchedule'); if (p && !p.classList.contains('hidden')) window.featLoadMcSchedule(); }
+        })();
+      })();
+    </script>
