@@ -63,17 +63,24 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     document.body.appendChild(d);
     setTimeout(function () { d.remove(); }, 8000);
   }
+  /* Hold the shared page: the app opens its default page (บันทึกยอด/รายได้) only when its startup data
+     arrives (often 5-10 s after login), which used to replace the shared page. Keep switching back to the
+     shared page for 40 s after login, until the person clicks or types anything themselves. */
   function watchOpen() {
-    var n = 0, t = setInterval(function () {
-      n++;
-      var card = document.getElementById('aceShareCard');
+    var userActed = false, loginAt = 0, toasted = false, tries = 0;
+    var act = function () { if (loginAt) userActed = true; };
+    document.addEventListener('pointerdown', act, true);
+    document.addEventListener('keydown', act, true);
+    var t = setInterval(function () {
       var ov = document.getElementById('loginOverlay');
       var loggedIn = aslUser() && aslUser().sessionToken && (!ov || ov.classList.contains('hidden') || ov.style.display === 'none');
-      if (!loggedIn) { if (n % 4 === 0 && !window.ACE_DESKTOP_GATED) showOnLogin(); return; }
-      if (card && !window.ACE_DESKTOP_GATED) card.remove();
-      if (window.featState && window.featState.curPage === share.page) { clearInterval(t); toastOpened(); }
-      else if (n > 60 * 4 * 10) clearInterval(t);
-    }, 250);
+      if (!loggedIn) { loginAt = 0; userActed = false; if (!window.ACE_DESKTOP_GATED) showOnLogin(); return; }
+      if (!loginAt) { loginAt = Date.now(); var c = document.getElementById('aceShareCard'); if (c && !window.ACE_DESKTOP_GATED) c.remove(); }
+      if (userActed || Date.now() - loginAt > 40000 || tries > 25) { clearInterval(t); return; }
+      var cur = window.featState && featState.curPage;
+      if (cur === share.page) { if (!toasted) { toasted = true; toastOpened(); } return; }
+      if (typeof switchNavPage === 'function' && (Date.now() - loginAt > 600)) { tries++; try { switchNavPage(share.page); } catch (e) {} }
+    }, 300);
   }
   try {
     google.script.url.getLocation(function (loc) {
