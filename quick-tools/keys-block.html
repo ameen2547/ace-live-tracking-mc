@@ -1,0 +1,75 @@
+    <style id="ace-quick-keys">
+      #aqkSearchChip{display:none;align-items:center;gap:8px;height:40px;padding:0 10px 0 12px;border-radius:12px;border:1px solid #e9d5ff;background:#faf5ff;color:#6b21a8;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+      #aqkSearchChip:hover{background:#f3e8ff}
+      .aqk-k{display:inline-flex;align-items:center;font-size:10.5px;line-height:1;font-weight:700;padding:3px 5px;border-radius:5px;background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff;font-family:inherit;white-space:nowrap}
+      .aqk-navk{margin-left:auto;opacity:.55;background:rgba(255,255,255,.12);color:#f3e8ff;border-color:rgba(255,255,255,.18)}
+      button:hover>.aqk-navk,button.active>.aqk-navk{opacity:1}
+      .aqk-savek{margin-left:8px;background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.35)}
+      #aqkKeysFab{position:fixed;right:16px;bottom:16px;z-index:2147481000;width:42px;height:42px;border-radius:14px;border:1px solid #e9d5ff;background:#fff;color:#7c3aed;box-shadow:0 8px 24px rgba(124,58,237,.25);display:none;align-items:center;justify-content:center;font-size:17px;cursor:pointer}
+      #aqkKeysFab:hover{background:#faf5ff}
+      @media (pointer:fine) and (min-width:1024px){#aqkSearchChip{display:inline-flex}#aqkKeysFab{display:flex}}
+      @media not all and (pointer:fine){.aqk-navk,.aqk-savek{display:none}}
+      @media (max-width:1023px){.aqk-navk{display:none}}
+      body.sidebar-compact .aqk-navk{display:none}
+    </style>
+    <script id="ace-quick-keys-js">
+    /* ===== Show keyboard shortcuts: header search chip, Alt+1..9 menu badges, Ctrl+S on Save, ? button ===== */
+    (function () {
+      if (typeof window.aceQuickSearch !== 'function' || typeof switchNavPage !== 'function') { var again = arguments.callee; return void setTimeout(again, 120); }
+      if (window.__aqkKeys) return; window.__aqkKeys = 1;
+      var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+      var MOD = mac ? '⌘' : 'Ctrl', ALT = mac ? '⌥' : 'Alt';
+      var $ = function (id) { return document.getElementById(id); };
+      function chip() {
+        if ($('aqkSearchChip')) return;
+        var anchor = $('userProfile'); if (!anchor || !anchor.parentNode) return;
+        var b = document.createElement('button'); b.type = 'button'; b.id = 'aqkSearchChip'; b.title = 'ค้นหา VJ ทีม หรือเมนู';
+        b.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i><span>ค้นหา</span><span class="aqk-k">' + MOD + '</span><span class="aqk-k">K</span>';
+        b.onclick = function () { window.aceQuickSearch(); };
+        anchor.parentNode.insertBefore(b, anchor);
+      }
+      function fab() {
+        if ($('aqkKeysFab')) return;
+        var b = document.createElement('button'); b.type = 'button'; b.id = 'aqkKeysFab'; b.title = 'ทางลัดคีย์บอร์ด (กด ?)';
+        b.innerHTML = '<i class="fa-solid fa-keyboard"></i>'; b.onclick = function () { window.aceShortcutHelp && window.aceShortcutHelp(); };
+        document.body.appendChild(b);
+      }
+      function saveKey() {
+        var s = $('saveBtn'); if (!s || s.querySelector('.aqk-savek') || s.disabled) return;
+        var k = document.createElement('span'); k.className = 'aqk-k aqk-savek'; k.textContent = MOD + '+S'; s.appendChild(k);
+      }
+      var navKeys = [];
+      function navBadges() {
+        var box = $('sidebarMenuScroll'); if (!box) return;
+        var btns = Array.prototype.filter.call(box.querySelectorAll('button[onclick*="switchNavPage("]'), function (b) { return b.offsetParent !== null && !b.classList.contains('hidden'); }).slice(0, 9);
+        var sig = btns.map(function (b) { return b.id || b.getAttribute('onclick'); }).join('|');
+        if (sig === navKeys.sig) return;
+        box.querySelectorAll('.aqk-navk').forEach(function (e) { e.remove(); });
+        navKeys = btns.map(function (b, i) {
+          var k = document.createElement('span'); k.className = 'aqk-k aqk-navk'; k.textContent = ALT + '+' + (i + 1); b.appendChild(k);
+          b.title = (b.textContent || '').replace(ALT + '+' + (i + 1), '').trim() + ' (' + ALT + '+' + (i + 1) + ')';
+          return b;
+        });
+        navKeys.sig = sig;
+      }
+      document.addEventListener('keydown', function (e) {
+        if (!e.altKey || e.ctrlKey || e.metaKey) return;
+        var n = /^Digit([1-9])$/.exec(e.code || ''); if (!n) return;
+        var b = navKeys[Number(n[1]) - 1]; if (!b || !b.isConnected) return;
+        e.preventDefault(); b.click();
+      }, true);
+      // Add the new keys to the "?" help list.
+      var oldHelp = window.aceShortcutHelp;
+      window.aceShortcutHelp = function () {
+        oldHelp();
+        var t = document.querySelector('#aqkHelp table');
+        if (t && !t.querySelector('.aqk-altrow')) {
+          var tr = document.createElement('tr'); tr.className = 'aqk-altrow';
+          tr.innerHTML = '<td><span class="aqk-kbd">' + ALT + '</span> + <span class="aqk-kbd">1</span>…<span class="aqk-kbd">9</span></td><td>เปิดเมนูตามลำดับในแถบซ้าย (ดูเลขที่ป้ายข้างเมนู)</td>';
+          var ref = t.rows[2]; if (ref) ref.parentNode.insertBefore(tr, ref); else (t.tBodies[0] || t).appendChild(tr);
+        }
+      };
+      setInterval(function () { chip(); fab(); saveKey(); navBadges(); }, 1500);
+      chip(); fab();
+    })();
+    </script>
