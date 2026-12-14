@@ -1,5 +1,5 @@
 // ACE LIVE Tracking desktop wrapper: opens the deployed Apps Script web app in its own window.
-const { app, BrowserWindow, shell, Menu } = require('electron');
+const { app, BrowserWindow, shell, Menu, screen } = require('electron');
 const path = require('path');
 const os = require('os');
 const updater = require('./updater');
@@ -54,7 +54,7 @@ function createSplash() {
 }
 function revealMain() {
   if (!win || win.isDestroyed() || win.isVisible()) return;
-  win.maximize(); win.show(); win.focus();
+  win.show(); win.focus();
   if (splash && !splash.isDestroyed()) splash.close();
   splash = null;
 }
@@ -72,8 +72,10 @@ function waitForApp() {
 }
 
 function createWindow() {
+  // Normal-size window (not maximized), centered, fitted to the screen's work area.
+  const wa = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
-    width: 1366, height: 860, minWidth: 380, minHeight: 500,
+    width: Math.min(1366, Math.round(wa.width * 0.85)), height: Math.min(860, Math.round(wa.height * 0.85)), center: true, minWidth: 380, minHeight: 500,
     title: 'ACE LIVE Tracking', backgroundColor: '#07040f', autoHideMenuBar: true, show: false,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }

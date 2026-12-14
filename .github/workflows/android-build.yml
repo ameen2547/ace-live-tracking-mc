@@ -19,4 +19,4 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cp ACE-LIVE-1.1.0.apk ACE-LIVE-Android-1.1.0.apk
-          gh release upload desktop-v1.4.0 ACE-LIVE-Android-1.1.0.apk --clobber -R ${{ github.repository }}
+          gh release upload desktop-v1.4.1 ACE-LIVE-Android-1.1.0.apk --clobber -R ${{ github.repository }}
