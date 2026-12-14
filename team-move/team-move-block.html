@@ -1,0 +1,152 @@
+    <!-- ACE team moves: move VJ by effective day, rename team/VJ, create team (TeamMove.gs) -->
+    <style id="ace-team-move">
+      .tmv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+      .tmv-grid .feat-card{margin:0}
+      .tmv-f{display:flex;flex-direction:column;gap:8px}
+      .tmv-f label{font-size:.78rem;font-weight:700;color:#5b2f9c}
+      .tmv-f .feat-input{width:100%}
+      .tmv-prev{border:1px dashed #c4a5ec;background:#faf5ff;border-radius:12px;padding:10px 12px;font-size:.82rem;color:#3b0764}
+      .tmv-prev b{color:#5b2f9c}
+      .tmv-list{font-size:.8rem}
+      .tmv-list td,.tmv-list th{padding:6px 8px;border-bottom:1px solid #eee;text-align:left}
+      .tmv-chk{max-height:160px;overflow:auto;border:1px solid #e2d8f1;border-radius:10px;padding:6px 8px;font-size:.8rem}
+      .tmv-chk label{display:flex;gap:6px;align-items:center;font-weight:500;color:#3b0764}
+    </style>
+    <script id="ace-team-move-js">
+      (function boot() {
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') return void setTimeout(boot, 60);
+        var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+        var p = { key: 'teamMove', btn: 'navBtnTeamMove', page: 'pageTeamMove', icon: 'fa-people-arrows', label: 'ย้ายทีม / เปลี่ยนชื่อ', roles: ['SUPER_ADMIN'] };
+        FEAT_PAGES[p.key] = { btn: p.btn, page: p.page, roles: p.roles, load: function () { tmvLoad(); } };
+        var main = document.getElementById('mainAppContent');
+        if (main && !document.getElementById(p.page)) {
+          var div = document.createElement('div');
+          div.id = p.page; div.className = 'hidden space-y-6';
+          div.innerHTML =
+            '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-people-arrows"></i> ย้ายทีม / เปลี่ยนชื่อ / สร้างทีม</h2>' +
+            '<p class="feat-sub">ย้ายกลางเดือน: ยอดก่อนวันที่มีผลอยู่กับทีมเดิม ยอดตั้งแต่วันที่มีผลไปอยู่ทีมใหม่ · เปลี่ยนชื่อมีผลกับเดือนที่เลือก เดือนก่อนหน้าคงชื่อเดิม · ทุกครั้งต้องดูสรุปและกดยืนยันก่อน</p></div>' +
+            '<div class="feat-row"><select id="tmvMonth" class="feat-input" onchange="tmvLoad()"></select><button type="button" class="feat-btn" onclick="tmvLoad()"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button></div></div></section>' +
+            '<div id="tmvBody" class="space-y-6"></div>';
+          main.appendChild(div);
+        }
+        var after = document.getElementById('navBtnTeamManagement') || document.getElementById('navBtnDayLock');
+        if (after && !document.getElementById(p.btn)) {
+          var b = document.createElement('button');
+          b.id = p.btn; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+          b.setAttribute('onclick', "switchNavPage('" + p.key + "')");
+          b.innerHTML = '<i class="fa-solid ' + p.icon + ' text-base"></i><span>' + p.label + '</span>';
+          after.parentNode.insertBefore(b, after.nextSibling);
+        }
+        try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+      })();
+
+      var tmvState = null;
+      function tmvMonth() { return (document.getElementById('tmvMonth') || {}).value || ''; }
+      function tmvOpt(list, fn) { return list.map(fn).join(''); }
+      function tmvLoad() {
+        featFillMonths('tmvMonth', false);
+        featLoading('tmvBody', 'กำลังโหลดทีมและรายชื่อ VJ...');
+        var month = tmvMonth();
+        featCall('getTeamManagementData', [month], function (res) {
+          featCall('getTeamMoves', [month], function (mv) { tmvRender(res, mv); }, function () { tmvRender(res, { moves: [], lockedDays: [] }); });
+        }, function (m) { featError('tmvBody', m); });
+      }
+      function tmvRender(res, mv) {
+        tmvState = res;
+        var active = res.teams.filter(function (t) { return t.status !== 'DISSOLVED'; });
+        var seen = {}, vjs = res.vjs.filter(function (v) { var k = v.name.toLowerCase(); if (seen[k] || !v.active) return false; seen[k] = true; return true; });
+        var teamOpts = tmvOpt(active, function (t) { return '<option value="' + featEsc(t.name) + '">' + featEsc(t.name) + '</option>'; });
+        var vjOpts = tmvOpt(vjs, function (v) { return '<option value="' + featEsc(v.name) + '">' + featEsc(v.name) + ' (' + featEsc(v.team) + ')</option>'; });
+        var today = new Date().getDate();
+        var locked = (mv.lockedDays || []).sort(function (a, b) { return a - b; });
+        var html = '<div class="tmv-grid">' +
+          '<section class="feat-card"><h3 class="feat-title"><i class="fa-solid fa-right-left"></i> 1. ย้าย VJ ไปทีมอื่น</h3><div class="tmv-f">' +
+            '<label>VJ</label><select id="tmvVj" class="feat-input">' + vjOpts + '</select>' +
+            '<label>ไปทีม</label><select id="tmvTo" class="feat-input">' + teamOpts + '</select>' +
+            '<label>วันที่มีผล (ยอดตั้งแต่วันนี้ไปอยู่ทีมใหม่ · ใส่ 1 = ย้ายทั้งเดือน)</label><input id="tmvDay" type="number" min="1" max="31" value="' + today + '" class="feat-input">' +
+            (locked.length ? '<div class="feat-sub">วันที่ปิดยอดแล้ว: ' + locked.join(', ') + ' (ย้ายย้อนเข้าไปไม่ได้)</div>' : '') +
+            '<button type="button" class="feat-btn primary" onclick="tmvMovePreview(this)"><i class="fa-solid fa-eye"></i> ดูสรุปก่อนย้าย</button><div id="tmvMovePrev"></div></div></section>' +
+          '<section class="feat-card"><h3 class="feat-title"><i class="fa-solid fa-pen"></i> 2. เปลี่ยนชื่อทีม</h3><div class="tmv-f">' +
+            '<label>ทีม</label><select id="tmvTeamOld" class="feat-input">' + teamOpts + '</select>' +
+            '<label>ชื่อใหม่</label><input id="tmvTeamNew" class="feat-input" maxlength="150">' +
+            '<button type="button" class="feat-btn primary" onclick="tmvRenamePreview(\'team\', this)"><i class="fa-solid fa-eye"></i> ดูสรุปก่อนเปลี่ยน</button><div id="tmvTeamPrev"></div></div></section>' +
+          '<section class="feat-card"><h3 class="feat-title"><i class="fa-solid fa-user-pen"></i> 3. เปลี่ยนชื่อ VJ</h3><div class="tmv-f">' +
+            '<label>VJ</label><select id="tmvVjOld" class="feat-input">' + vjOpts + '</select>' +
+            '<label>ชื่อใหม่</label><input id="tmvVjNew" class="feat-input" maxlength="100">' +
+            '<button type="button" class="feat-btn primary" onclick="tmvRenamePreview(\'vj\', this)"><i class="fa-solid fa-eye"></i> ดูสรุปก่อนเปลี่ยน</button><div id="tmvVjPrev"></div></div></section>' +
+          '<section class="feat-card"><h3 class="feat-title"><i class="fa-solid fa-plus"></i> 4. สร้างทีมใหม่</h3><div class="tmv-f">' +
+            '<label>ชื่อทีม</label><input id="tmvNewTeam" class="feat-input" maxlength="150">' +
+            '<label>Live Account (TikTok)</label><input id="tmvNewAcc" class="feat-input" maxlength="100">' +
+            '<label>MC ประจำทีม</label><input id="tmvNewMc" class="feat-input" maxlength="100">' +
+            '<label>โลโก้ทีม (ลิงก์ https ไม่บังคับ)</label><input id="tmvNewLogo" class="feat-input" placeholder="https://...">' +
+            '<label>ย้าย VJ เข้าทีมนี้ (ไม่บังคับ)</label><div class="tmv-chk">' + tmvOpt(vjs, function (v) { return '<label><input type="checkbox" class="tmv-newvj" value="' + featEsc(v.name) + '"> ' + featEsc(v.name) + ' <span class="feat-sub">(' + featEsc(v.team) + ')</span></label>'; }) + '</div>' +
+            '<label>วันที่มีผลของการย้าย</label><input id="tmvNewDay" type="number" min="1" max="31" value="' + today + '" class="feat-input">' +
+            '<button type="button" class="feat-btn primary" onclick="tmvCreate(this)"><i class="fa-solid fa-check"></i> สร้างทีม</button><div id="tmvNewPrev"></div></div></section>' +
+          '</div>' +
+          '<section class="feat-card"><h3 class="feat-title"><i class="fa-solid fa-clock-rotate-left"></i> ประวัติการย้ายในเดือนนี้</h3>' +
+            ((mv.moves || []).length ? '<table class="tmv-list w-full"><tr><th>VJ</th><th>จากทีม</th><th>ไปทีม</th><th>ตั้งแต่วันที่</th><th>โดย</th><th>เมื่อ</th></tr>' +
+              mv.moves.map(function (m) { return '<tr><td>' + featEsc(m.vj) + '</td><td>' + featEsc(m.from) + '</td><td>' + featEsc(m.to) + '</td><td>' + featEsc(m.day) + '</td><td>' + featEsc(m.by) + '</td><td>' + featEsc(m.at) + '</td></tr>'; }).join('') + '</table>'
+              : '<div class="feat-empty">ยังไม่มีการย้ายกลางเดือนในเดือนนี้</div>') + '</section>';
+        document.getElementById('tmvBody').innerHTML = html;
+      }
+      function tmvMovePayload(dry) {
+        return { monthSheet: tmvMonth(), vj: document.getElementById('tmvVj').value, toTeam: document.getElementById('tmvTo').value, day: Number(document.getElementById('tmvDay').value), dryRun: dry };
+      }
+      function tmvMovePreview(btn) {
+        var box = document.getElementById('tmvMovePrev');
+        featCall('teamMoveVJ', [tmvMovePayload(true)], function (res) {
+          var p = res.preview, vals = p.movedValues || [];
+          box.innerHTML = '<div class="tmv-prev"><b>' + featEsc(p.vj) + '</b> จากทีม <b>' + featEsc(p.fromTeam) + '</b> ไปทีม <b>' + featEsc(p.toTeam) + '</b> ' +
+            (p.fullMonth ? 'ทั้งเดือน ' + featEsc(p.month) : 'ตั้งแต่วันที่ <b>' + p.day + '</b> ของ ' + featEsc(p.month) +
+              '<br>• วันที่ 1–' + (p.day - 1) + ' อยู่กับทีม ' + featEsc(p.fromTeam) + ' เหมือนเดิม') +
+            '<br>• ยอดที่ย้ายไปทีมใหม่: ' + (vals.length ? vals.map(function (v) { return 'วันที่ ' + v.day + ' = ' + featEsc(v.value); }).join(', ') : 'ยังไม่มี') +
+            '<br>• ชีต vj mc all เปลี่ยนทีมเป็น ' + featEsc(p.toTeam) + ' · เดือนก่อนหน้าไม่เปลี่ยน' +
+            '<div class="feat-row" style="margin-top:8px"><button type="button" class="feat-btn primary" onclick="tmvMoveConfirm(this)"><i class="fa-solid fa-check"></i> ยืนยันย้าย</button></div></div>';
+        }, function (m) { box.innerHTML = '<div class="feat-note warn">' + featEsc(m) + '</div>'; }, btn);
+      }
+      function tmvMoveConfirm(btn) {
+        featCall('teamMoveVJ', [tmvMovePayload(false)], function (res) { showToast(res.message, 'success'); tmvLoad(); },
+          function (m) { document.getElementById('tmvMovePrev').innerHTML = '<div class="feat-note warn">' + featEsc(m) + '</div>'; }, btn);
+      }
+      function tmvRenamePayload(kind, dry) {
+        var team = kind === 'team';
+        return { monthSheet: tmvMonth(), oldName: document.getElementById(team ? 'tmvTeamOld' : 'tmvVjOld').value, newName: document.getElementById(team ? 'tmvTeamNew' : 'tmvVjNew').value.trim(), dryRun: dry };
+      }
+      function tmvRenamePreview(kind, btn) {
+        var team = kind === 'team', box = document.getElementById(team ? 'tmvTeamPrev' : 'tmvVjPrev');
+        featCall(team ? 'teamRename' : 'teamRenameVJ', [tmvRenamePayload(kind, true)], function (res) {
+          var p = res.preview;
+          box.innerHTML = '<div class="tmv-prev">เปลี่ยน <b>' + featEsc(p.oldName) + '</b> เป็น <b>' + featEsc(p.newName) + '</b>' +
+            '<br>• ชีต ' + featEsc(p.month) + ': ' + p.monthRows + ' แถว' +
+            (team ? '<br>• ตั้งค่า: ' + featEsc(p.sheets.join(', ')) + ', เป้าหมาย, เกณฑ์ยอดผิดปกติ' : '<br>• vj mc all (TikTok ID ' + featEsc(p.tiktokId || '-') + ' เหมือนเดิม)') +
+            '<br>• ชีตเดือนก่อนหน้าคงชื่อเดิม (ระบบจำว่าเป็นชื่อเดียวกัน)' +
+            '<div class="feat-row" style="margin-top:8px"><button type="button" class="feat-btn primary" onclick="tmvRenameConfirm(\'' + kind + '\', this)"><i class="fa-solid fa-check"></i> ยืนยันเปลี่ยนชื่อ</button></div></div>';
+        }, function (m) { box.innerHTML = '<div class="feat-note warn">' + featEsc(m) + '</div>'; }, btn);
+      }
+      function tmvRenameConfirm(kind, btn) {
+        var team = kind === 'team';
+        featCall(team ? 'teamRename' : 'teamRenameVJ', [tmvRenamePayload(kind, false)], function (res) { showToast(res.message, 'success'); tmvLoad(); },
+          function (m) { document.getElementById(team ? 'tmvTeamPrev' : 'tmvVjPrev').innerHTML = '<div class="feat-note warn">' + featEsc(m) + '</div>'; }, btn);
+      }
+      function tmvCreate(btn) {
+        var box = document.getElementById('tmvNewPrev');
+        var team = document.getElementById('tmvNewTeam').value.trim(), logo = document.getElementById('tmvNewLogo').value.trim();
+        var picks = Array.prototype.map.call(document.querySelectorAll('.tmv-newvj:checked'), function (c) { return c.value; });
+        var day = Number(document.getElementById('tmvNewDay').value) || 1;
+        if (!team) return void (box.innerHTML = '<div class="feat-note warn">กรุณากรอกชื่อทีม</div>');
+        if (!confirm('สร้างทีม ' + team + (picks.length ? ' และย้าย VJ ' + picks.length + ' คนเข้าทีมนี้ตั้งแต่วันที่ ' + day : '') + ' ?')) return;
+        var log = [];
+        var show = function () { box.innerHTML = '<div class="tmv-prev">' + log.join('<br>') + '</div>'; };
+        featCall('addManagedTeam', [{ team: team, account: document.getElementById('tmvNewAcc').value.trim(), mc: document.getElementById('tmvNewMc').value.trim(), monthSheet: tmvMonth() }], function (res) {
+          log.push('✓ ' + featEsc(res.message)); show();
+          var next = function () {
+            if (!picks.length) { log.push('เสร็จแล้ว'); show(); showToast('สร้างทีม ' + team + ' แล้ว', 'success'); return void setTimeout(tmvLoad, 1500); }
+            var vj = picks.shift();
+            featCall('teamMoveVJ', [{ monthSheet: tmvMonth(), vj: vj, toTeam: team, day: day }], function (r) { log.push('✓ ' + featEsc(r.message)); show(); next(); },
+              function (m) { log.push('✗ ' + featEsc(vj) + ': ' + featEsc(m)); show(); next(); });
+          };
+          if (logo) featCall('saveTeamLogo', [team, logo], function () { log.push('✓ บันทึกโลโก้แล้ว'); show(); next(); }, function (m) { log.push('✗ โลโก้: ' + featEsc(m)); show(); next(); });
+          else next();
+        }, function (m) { box.innerHTML = '<div class="feat-note warn">' + featEsc(m) + '</div>'; }, btn);
+      }
+    </script>

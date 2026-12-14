@@ -1,0 +1,6 @@
+Install onto LIVE editor code (never overwrite other changes):
+1. New editor file TeamMove.gs = team-move/TeamMove.gs (or append to end of Features.gs).
+2. Code.gs: run code-patch.py on the live Code.gs text (adds 2 teamMoveHidden_ hooks: daily form roster + save guard).
+3. Index.html: paste team-move-block.html right before the last </body>.
+4. Bump build strings (APP_BUILD_ in AppUpdate.gs, ACE_APP_BUILD + ACE_WEB_DEPLOY in Index.html) and add changelog line.
+New sheet Team_Moves is created on first move. Script Props TEAM_ALIASES / VJ_ALIASES hold old->new names.
