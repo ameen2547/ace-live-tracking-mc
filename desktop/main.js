@@ -18,12 +18,42 @@ function inside(url) {
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
-let win;
+let win, splash;
+
+// Small loading window first (like ACE Content Portal), then the full app window once the web app is ready.
+function createSplash() {
+  splash = new BrowserWindow({
+    width: 420, height: 280, frame: false, resizable: false, movable: true, center: true, show: false,
+    skipTaskbar: false, alwaysOnTop: false, backgroundColor: '#1a0f3a', title: 'ACE LIVE Tracking',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  splash.loadFile(path.join(__dirname, 'splash.html'));
+  splash.once('ready-to-show', () => splash && !splash.isDestroyed() && splash.show());
+}
+function revealMain() {
+  if (!win || win.isDestroyed() || win.isVisible()) return;
+  win.maximize(); win.show(); win.focus();
+  if (splash && !splash.isDestroyed()) splash.close();
+  splash = null;
+}
+function waitForApp() {
+  const started = Date.now();
+  const tick = () => {
+    if (!win || win.isDestroyed() || win.isVisible()) return;
+    if (Date.now() - started > 25000) return revealMain();
+    let frames = [];
+    try { frames = win.webContents.mainFrame.framesInSubtree; } catch (e) {}
+    Promise.all(frames.map(f => f.executeJavaScript('!!(document.getElementById("loginOverlay")||document.getElementById("aceDesktopGate")||(window.aceAppRuntime&&window.aceAppRuntime.modulesReady))').catch(() => false)))
+      .then(r => { if (r.some(Boolean)) revealMain(); else setTimeout(tick, 250); });
+  };
+  tick();
+}
 
 function createWindow() {
   win = new BrowserWindow({
     width: 1366, height: 860, minWidth: 380, minHeight: 500,
-    title: 'ACE LIVE Tracking', backgroundColor: '#1b1033', autoHideMenuBar: true,
+    title: 'ACE LIVE Tracking', backgroundColor: '#07040f', autoHideMenuBar: true, show: false,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -35,6 +65,9 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (e, url) => { if (!inside(url)) { e.preventDefault(); shell.openExternal(url); } });
   win.loadURL(APP_URL);
+  win.webContents.on('did-fail-load', () => revealMain());
+  win.on('closed', () => { if (splash && !splash.isDestroyed()) splash.close(); });
+  waitForApp();
 }
 
 // Whole-machine resource usage, pushed every 2 s into every frame as window.__aceSys (read by the web app's device status card).
@@ -73,6 +106,7 @@ app.whenReady().then(() => {
     ] },
     { role: 'editMenu' }
   ]));
+  createSplash();
   createWindow();
   updater.start(() => win);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
