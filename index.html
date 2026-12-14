@@ -5,5 +5,6 @@
 <meta name="apple-mobile-web-app-title" content="ACE LIVE"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <style>html,body{margin:0;height:100%;background:#2e1065}iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box}</style>
-</head><body><iframe src="https://script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec" allow="clipboard-write; camera; microphone; geolocation"></iframe>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body></html>
+</head><body><iframe id="app" src="https://script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec" allow="clipboard-write; camera; microphone; geolocation"></iframe>
+<script>/* Shared links: pass ?page=&from= on to the web app */(function(){var q=new URLSearchParams(location.search),p=q.get('page');if(p&&/^[A-Za-z]{2,30}$/.test(p)){var f=(q.get('from')||'').slice(0,60),fr=document.getElementById('app');fr.src=fr.src.split('?')[0]+'?page='+encodeURIComponent(p)+(f?'&from='+encodeURIComponent(f):'');}})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body></html>
