@@ -28,7 +28,18 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     return '<div id="aceShareCard" class="' + (dark ? 'asl-dark' : '') + '"><div class="asl-k"><i class="fa-solid fa-share-nodes"></i> ลิงก์ที่แชร์มา</div>' +
       '<div class="asl-row"><span>ไปหน้า</span><b>' + esc(pageLabel(share.page)) + '</b></div>' +
       (share.from ? '<div class="asl-row"><span>แชร์โดย</span><b>' + esc(share.from) + '</b></div>' : '') +
-      (dark ? '' : '<div style="margin-top:6px;font-size:12px;color:#7e22ce">เข้าสู่ระบบแล้วจะพาไปหน้านี้ทันที</div>') + '</div>';
+      (dark ? '' : '<div style="margin-top:6px;font-size:12px;color:#7e22ce">เข้าสู่ระบบแล้วจะพาไปหน้านี้ทันที</div>') +
+      (!dark && isAndroidBrowser() ? '<a href="' + esc(androidIntent()) + '" target="_top" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#7e22ce,#a855f7);color:#fff;font-weight:700;text-decoration:none"><i class="fa-brands fa-android"></i> เปิดในแอป ACE LIVE</a>' : '') + '</div>';
+  }
+  /* Phone browser on Android (not inside the ACE LIVE app's WebView): offer to open the installed app at this page. */
+  function isAndroidBrowser() {
+    var ua = navigator.userAgent || '';
+    return /Android/.test(ua) && !/; wv\)|Version\/[\d.]+ Chrome/.test(ua);
+  }
+  function androidIntent() {
+    var q = 'page=' + encodeURIComponent(share.page) + (share.from ? '&from=' + encodeURIComponent(share.from) : '');
+    return 'intent://open?' + q + '#Intent;scheme=acelive;package=com.acelive.app;S.browser_fallback_url=' +
+      encodeURIComponent('https://github.com/ameen2547/ace-live-tracking-mc/releases/download/android-v1.1.0/ACE-LIVE-1.1.0.apk') + ';end';
   }
   function showOnGate() {
     var open = document.getElementById('aceGateOpen');
