@@ -13,6 +13,27 @@ const CHROME_UA = 'Mozilla/5.0 (' + (process.platform === 'darwin' ? 'Macintosh;
 if (process.defaultApp) app.setAsDefaultProtocolClient('acelive', process.execPath, [path.resolve(process.argv[1] || '.')]);
 else app.setAsDefaultProtocolClient('acelive');
 
+// acelive://open?page=<id>&from=<name> -> the web app URL with the same page/from (only these two, validated).
+function linkTarget(link) {
+  try {
+    const u = new URL(String(link || ''));
+    if (u.protocol !== 'acelive:') return null;
+    const page = u.searchParams.get('page') || '';
+    if (!/^[A-Za-z]{2,30}$/.test(page)) return APP_URL;
+    const from = (u.searchParams.get('from') || '').slice(0, 60);
+    return APP_URL + '?page=' + encodeURIComponent(page) + (from ? '&from=' + encodeURIComponent(from) : '');
+  } catch (e) { return null; }
+}
+function linkFromArgv(argv) { const a = (argv || []).find(x => /^acelive:/i.test(String(x))); return a ? linkTarget(a) : null; }
+let pendingUrl = linkFromArgv(process.argv);
+function openLink(target) {
+  if (!target) return;
+  if (!win || win.isDestroyed()) { pendingUrl = target; return; }
+  if (target !== APP_URL || !win.webContents.getURL()) win.loadURL(target);
+  if (win.isMinimized()) win.restore();
+  if (win.isVisible()) win.focus();
+}
+
 function inside(url) {
   try { const h = new URL(url).hostname; return INSIDE.some(r => r.test(h)); } catch (e) { return false; }
 }
@@ -64,7 +85,8 @@ function createWindow() {
     shell.openExternal(url); return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => { if (!inside(url)) { e.preventDefault(); shell.openExternal(url); } });
-  win.loadURL(APP_URL);
+  win.loadURL(pendingUrl || APP_URL);
+  pendingUrl = null;
   win.webContents.on('did-fail-load', () => revealMain());
   win.on('closed', () => { if (splash && !splash.isDestroyed()) splash.close(); });
   waitForApp();
@@ -89,8 +111,8 @@ setInterval(() => {
   try { win.webContents.mainFrame.framesInSubtree.forEach(f => { try { f.executeJavaScript(js).catch(() => {}); } catch (e) {} }); } catch (e) {}
 }, 2000);
 
-app.on('open-url', (e) => { e.preventDefault(); if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('open-url', (e, url) => { e.preventDefault(); const t = linkTarget(url); if (t) openLink(t); else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', (e, argv) => { const t = linkFromArgv(argv); if (t) openLink(t); else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(() => {
   const isMac = process.platform === 'darwin';
   Menu.setApplicationMenu(Menu.buildFromTemplate([
