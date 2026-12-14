@@ -1,0 +1,130 @@
+<style id="ace-studio-print">
+#aceStudioPrintBar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#aceStudioPrintBar button{border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;border:0;cursor:pointer}
+#aceStudioPrintBar .sp-a{background:#6b21a8;color:#fff}
+#aceStudioPrintBar .sp-b{background:#f3e8ff;color:#3b0764}
+#aceStudioPrintBar button:disabled{opacity:.5;cursor:wait}
+#aceStudioPrintBar label{display:flex;align-items:center;gap:6px;font-size:12px;color:#581c87}
+</style>
+<script id="ace-studio-print-js">
+(function(){
+  var LOGO="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png";
+  var H2P="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+  function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function toast(m,t){try{showToast(m,t||"success")}catch(e){}}
+  function run(){return typeof serverRun==="function"?serverRun():google.script.run}
+  function user(){try{return loggedUserInfo||{}}catch(e){return{}}}
+  function month(){var s=document.getElementById("headerSheetSelect");return s?s.value:""}
+  function nowText(){var d=new Date();return d.toLocaleDateString("th-TH",{day:"numeric",month:"long",year:"numeric"})+" "+d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})}
+
+  function call(fn,arg){return new Promise(function(ok,no){run().withSuccessHandler(function(r){r&&r.success?ok(r):no(new Error(r&&r.message||"โหลดข้อมูลไม่สำเร็จ"))}).withFailureHandler(no)[fn](arg)})}
+  function loadData(){
+    var m=month();
+    return Promise.all([call("getStudioSettings",m),call("getMCStudioSettings",m).catch(function(){return{teams:[]}})]).then(function(r){
+      var rooms=(r[0].studios||[]).map(function(x){return Object.assign({},x,{mcs:[],teamRows:[]})});
+      (r[1].teams||[]).forEach(function(t){
+        if(t.studio==null||t.studio==="")return;
+        var room=rooms.find(function(x){return Number(x.id)===Number(t.studio)});
+        if(!room)return;
+        room.teamRows.push({team:t.team,mc:t.mc||""});
+        if(t.mc&&room.mcs.indexOf(t.mc)<0)room.mcs.push(t.mc);
+      });
+      rooms.forEach(function(x){if(!x.teamRows.length)x.teamRows=(x.teams||[]).map(function(t){return{team:t,mc:""}})});
+      return{sheet:r[0].sheetName||m,rooms:rooms};
+    });
+  }
+
+  var BASE='@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap");'+
+    '*{box-sizing:border-box;margin:0;padding:0}body{font-family:"IBM Plex Sans Thai",sans-serif;color:#2e1065;background:#fff}'+
+    '.page{width:210mm;height:296mm;overflow:hidden;position:relative;background:#fff}';
+
+  function reportHtml(d){
+    var rooms=d.rooms,on=rooms.filter(function(r){return r.enabled}).length,teams=rooms.reduce(function(n,r){return n+r.teamRows.length},0);
+    var rows=rooms.map(function(r,i){return '<tr><td class="c">'+esc(r.id)+'</td><td><b>'+esc(r.name)+'</b></td><td class="c"><span class="'+(r.enabled?"on":"off")+'">'+(r.enabled?"เปิดใช้งาน":"ปิดใช้งาน")+'</span></td><td>'+(r.teamRows.map(function(t){return esc(t.team)+(t.mc?' <small>(MC '+esc(t.mc)+')</small>':'')}).join("<br>")||'<span class="mut">-</span>')+'</td><td>'+(esc(r.note)||'<span class="mut">-</span>')+'</td></tr>'});
+    // split rows into A4 pages (first page holds fewer because of header + stats)
+    var pages=[],first=13,per=19;pages.push(rows.slice(0,first));for(var i=first;i<rows.length;i+=per)pages.push(rows.slice(i,i+per));
+    var css=BASE+'.page{padding:14mm 13mm 12mm}.hd{display:flex;align-items:center;gap:12px;border-bottom:3px solid #7e22ce;padding-bottom:10px}.hd img{width:54px;height:54px;border-radius:12px;object-fit:cover}'+
+      '.hd h1{font-size:20px;color:#3b0764}.hd p{font-size:11px;color:#6b21a8}.meta{margin-left:auto;text-align:right;font-size:10px;color:#6b21a8}'+
+      '.st{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.st div{border:1px solid #e9d5ff;background:#faf5ff;border-radius:10px;padding:8px 10px}.st p{font-size:10px;color:#7e22ce}.st b{font-size:20px}'+
+      'table{width:100%;border-collapse:collapse;font-size:11px}th{background:#6b21a8;color:#fff;padding:7px 6px;text-align:left}td{border-bottom:1px solid #ede9fe;padding:6px;vertical-align:top}tr:nth-child(even) td{background:#fcfaff}'+
+      '.c{text-align:center}.on{color:#047857;font-weight:700}.off{color:#64748b;font-weight:700}.mut{color:#a1a1aa}small{color:#7e22ce}'+
+      '.ft{position:absolute;left:13mm;right:13mm;bottom:8mm;display:flex;justify-content:space-between;font-size:9px;color:#8b5cf6;border-top:1px solid #ede9fe;padding-top:4px}';
+    var head='<tr><th class="c" style="width:9%">#</th><th style="width:22%">ชื่อห้อง</th><th class="c" style="width:14%">สถานะ</th><th style="width:30%">ทีม / MC</th><th>หมายเหตุ</th></tr>';
+    var html=pages.map(function(p,i){return '<div class="page">'+(i===0?'<div class="hd"><img src="'+LOGO+'" crossorigin="anonymous"><div><h1>รายงาน Studio</h1><p>ACE LIVE Tracking · ชีต '+esc(d.sheet)+'</p></div><div class="meta">ออกรายงาน '+esc(nowText())+'<br>โดย '+esc(user().name||user().username||"-")+'</div></div>'+
+      '<div class="st"><div><p>Studio ทั้งหมด</p><b>'+rooms.length+'</b></div><div><p>เปิดใช้งาน</p><b style="color:#047857">'+on+'</b></div><div><p>ปิดใช้งาน</p><b style="color:#64748b">'+(rooms.length-on)+'</b></div><div><p>ทีมที่ผูกห้อง</p><b>'+teams+'</b></div></div>':'')+
+      '<table>'+head+(p.join("")||'<tr><td colspan="5" class="c mut">ไม่มี Studio</td></tr>')+'</table><div class="ft"><span>ACE LIVE Tracking · รายงาน Studio</span><span>หน้า '+(i+1)+' / '+pages.length+'</span></div></div>'}).join("");
+    return{css:css,html:html,file:"รายงาน_Studio_"+d.sheet+".pdf"};
+  }
+
+  function signHtml(d,includeOff){
+    var rooms=d.rooms.filter(function(r){return includeOff||r.enabled});
+    var css=BASE+'.page{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16mm 14mm 14mm;border:0}'+
+      '.fr{position:absolute;inset:8mm;border:3px solid #7e22ce;border-radius:18px}.fr2{position:absolute;inset:11mm;border:1px solid #d8b4fe;border-radius:14px}'+
+      '.top{display:flex;align-items:center;gap:12px;position:relative}.top img{width:64px;height:64px;border-radius:14px;object-fit:cover}.top b{font-size:22px;color:#3b0764;letter-spacing:1px}.top span{display:block;font-size:12px;color:#7e22ce;font-weight:600}'+
+      '.mid{text-align:center;position:relative}.lab{font-size:38px;font-weight:700;letter-spacing:14px;color:#7e22ce}.num{font-size:250px;line-height:1;font-weight:700;color:#fff;background:linear-gradient(135deg,#7e22ce,#4c1d95);border-radius:36px;padding:10px 46px 34px;display:inline-block;margin:6px 0 14px}'+
+      '.nm{font-size:44px;font-weight:700;color:#2e1065;max-width:170mm;word-break:break-word}.off{display:inline-block;margin-top:10px;background:#f1f5f9;color:#475569;font-size:20px;font-weight:700;border-radius:999px;padding:4px 20px}'+
+      '.bot{width:100%;position:relative;text-align:center}.tm{font-size:24px;margin-top:4px;color:#6b21a8;font-weight:600}.tm b{color:#2e1065}.note{margin-top:8px;font-size:18px;color:#7e22ce}.ft{margin-top:10px;font-size:10px;color:#a78bfa}';
+    var html=rooms.map(function(r){
+      var teams=r.teamRows.map(function(t){return esc(t.team)}).join(" · "),mcs=r.mcs.map(esc).join(", ");
+      return '<div class="page"><div class="fr"></div><div class="fr2"></div><div class="top"><img src="'+LOGO+'" crossorigin="anonymous"><div><b>ACE LIVE</b><span>LIVE STUDIO</span></div></div>'+
+        '<div class="mid"><div class="lab">STUDIO</div><div class="num">'+esc(r.id)+'</div><div class="nm">'+esc(r.name)+'</div>'+(r.enabled?'':'<div class="off">ปิดใช้งาน</div>')+'</div>'+
+        '<div class="bot">'+(teams?'<div class="tm">ทีม: <b>'+teams+'</b></div>':'')+(mcs?'<div class="tm">MC: <b>'+mcs+'</b></div>':'')+(r.note?'<div class="note">'+esc(r.note)+'</div>':'')+'<div class="ft">ข้อมูลตามชีต '+esc(d.sheet)+' · พิมพ์ '+esc(nowText())+'</div></div></div>';
+    }).join("");
+    return{css:css,html:html,file:"ป้าย_Studio_A4_"+d.sheet+".pdf",count:rooms.length};
+  }
+
+  function makePdf(doc){
+    return new Promise(function(ok,no){
+      var f=document.createElement("iframe");
+      f.style.cssText="position:fixed;left:-10000px;top:0;width:820px;height:1200px;border:0;";
+      document.body.appendChild(f);
+      var w=f.contentWindow,dd=w.document;
+      dd.open();dd.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style>'+doc.css+'</style></head><body>'+doc.html+'</body></html>');dd.close();
+      var s=dd.createElement("script");s.src=H2P;
+      s.onerror=function(){f.remove();no(new Error("โหลดตัวสร้าง PDF ไม่ได้"))};
+      s.onload=function(){
+        var imgs=[].slice.call(dd.images).map(function(i){return i.complete?0:new Promise(function(r){i.onload=i.onerror=r;setTimeout(r,8000)})});
+        Promise.all(imgs.concat([dd.fonts?dd.fonts.ready:0])).then(function(){
+          var pages=[].slice.call(dd.querySelectorAll(".page"));
+          if(!pages.length)throw new Error("ไม่มีหน้าที่จะสร้าง");
+          var opt={margin:0,filename:doc.file,image:{type:"jpeg",quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
+          var wk=w.html2pdf().set(opt).from(pages[0]).toPdf();
+          pages.slice(1).forEach(function(p){wk=wk.get("pdf").then(function(pdf){pdf.addPage()}).from(p).toContainer().toCanvas().toPdf()});
+          return wk.outputPdf("blob");
+        }).then(function(blob){var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=doc.file;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000);f.remove();ok()},function(e){f.remove();no(e)});
+      };
+      dd.head.appendChild(s);
+    });
+  }
+
+  function go(kind,btn){
+    if(String(user().role).toUpperCase()!=="SUPER_ADMIN")return toast("เฉพาะ SUPER_ADMIN","error");
+    var bar=document.getElementById("aceStudioPrintBar"),old=btn.innerHTML;
+    bar.querySelectorAll("button").forEach(function(b){b.disabled=true});
+    btn.innerHTML='<i class="fa-solid fa-spinner animate-spin mr-1"></i>กำลังสร้าง PDF…';
+    loadData().then(function(d){
+      var doc=kind==="sign"?signHtml(d,document.getElementById("aceStudioSignOff").checked):reportHtml(d);
+      if(kind==="sign"&&!doc.count)throw new Error("ไม่มี Studio ที่เปิดใช้งาน");
+      return makePdf(doc).then(function(){
+        toast(kind==="sign"?"ดาวน์โหลดป้าย Studio "+doc.count+" แผ่นแล้ว":"ดาวน์โหลดรายงาน Studio แล้ว");
+      });
+    }).catch(function(e){toast((e&&e.message)||"สร้าง PDF ไม่สำเร็จ","error")}).then(function(){
+      bar.querySelectorAll("button").forEach(function(b){b.disabled=false});btn.innerHTML=old;
+    });
+  }
+  window.aceStudioExport=go;
+
+  function mount(){
+    var page=document.getElementById("pageStudioSettings");
+    if(!page||document.getElementById("aceStudioPrintBar"))return !!page;
+    var anchor=document.getElementById("studioSettingsStats");if(!anchor)return false;
+    var bar=document.createElement("div");bar.id="aceStudioPrintBar";
+    bar.innerHTML='<button type="button" class="sp-a" onclick="aceStudioExport(\'report\',this)"><i class="fa-solid fa-file-pdf mr-1"></i>ส่งออกรายงาน PDF</button>'+
+      '<button type="button" class="sp-b" onclick="aceStudioExport(\'sign\',this)"><i class="fa-solid fa-sign-hanging mr-1"></i>สร้างป้าย Studio (A4)</button>'+
+      '<label><input type="checkbox" id="aceStudioSignOff">รวมห้องที่ปิดใช้งาน</label>';
+    anchor.parentNode.insertBefore(bar,anchor);
+    return true;
+  }
+  (function retry(n){if(!mount()&&n<120)setTimeout(function(){retry(n+1)},500)})(0);
+})();
+</script>
