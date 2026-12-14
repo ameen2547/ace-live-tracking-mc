@@ -1,0 +1,6 @@
+Install onto LIVE editor code (v67+), sequentially with other threads:
+1. Append PerfMonitor.gs to END of Features.gs (or new editor file PerfMonitor.gs).
+2. Paste perf-monitor-block.html right before the last </body> in Index.html.
+3. Bump APP_BUILD_ (AppUpdate.gs) + ACE_APP_BUILD + ACE_WEB_DEPLOY (Index.html), add changelog line.
+No new scopes. Data: Script Props PERF_D_yyyyMMdd (8 days), cache PERF_LIVE.
+Preview screenshots (mock data): /mnt/project-files/perf-monitor-preview/

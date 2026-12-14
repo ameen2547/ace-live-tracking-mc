@@ -1,0 +1,276 @@
+    <!-- ACE performance monitor: server + local + app (PerfMonitor.gs). Paste before the last </body>. -->
+    <style id="ace-perf-monitor">
+      .pm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+      .pm-kpi{background:#faf5ff;border:1px solid #e9d8fd;border-radius:14px;padding:12px 14px}
+      .pm-kpi .l{font-size:.74rem;color:#6b4f94;font-weight:700}
+      .pm-kpi .v{font-size:1.45rem;font-weight:800;color:#3b0764;line-height:1.2;margin-top:4px}
+      .pm-kpi .s{font-size:.72rem;color:#7c6a99;margin-top:2px}
+      .pm-ok{color:#16a34a!important}.pm-warn{color:#d97706!important}.pm-bad{color:#dc2626!important}
+      .pm-tbl{width:100%;font-size:.8rem;border-collapse:collapse}
+      .pm-tbl th{font-size:.72rem;color:#6b4f94;text-align:left;padding:6px 8px;border-bottom:2px solid #ede4fa;white-space:nowrap}
+      .pm-tbl td{padding:6px 8px;border-bottom:1px solid #f1ebfa;white-space:nowrap}
+      .pm-tbl td.n,.pm-tbl th.n{text-align:right}
+      .pm-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+      .pm-bar{height:7px;border-radius:5px;background:#efe7fb;overflow:hidden;min-width:60px}
+      .pm-bar>i{display:block;height:100%;border-radius:5px}
+      .pm-tabs{display:flex;gap:6px;flex-wrap:wrap}
+      .pm-tab{border:1px solid #d8c4f3;background:#fff;color:#5b2f9c;border-radius:999px;padding:6px 14px;font-size:.8rem;font-weight:700;cursor:pointer}
+      .pm-tab.on{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-color:transparent}
+      .pm-spark{display:flex;align-items:flex-end;gap:4px;height:70px}
+      .pm-spark div{flex:1;background:#c4a5ec;border-radius:4px 4px 0 0;position:relative;min-height:2px}
+      .pm-spark div.err{background:#f87171}
+      .pm-spark span{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:.62rem;color:#7c6a99}
+      .pm-tip{font-size:.78rem;color:#5b4a76;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;margin-top:6px}
+      @media (max-width:640px){.pm-kpi .v{font-size:1.2rem}.pm-kpis{grid-template-columns:repeat(2,1fr)}}
+    </style>
+    <script id="ace-perf-monitor-js">
+      /* ---------- 1) collector: runs for every signed-in user ---------- */
+      (function () {
+        var buf = { calls: [], pages: [], longTaskMs: 0 }, cid = Math.random().toString(36).slice(2, 10);
+        var inflight = 0, loadSent = false, loadMs = null, lastFlush = Date.now();
+        var me = window.acePerfLocal = { calls: [], pages: [], loadMs: null, lt: 0 };
+        try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { buf.longTaskMs += e.duration; me.lt += e.duration; }); }).observe({ entryTypes: ['longtask'] }); } catch (e) {}
+        function appInfo() {
+          var ua = navigator.userAgent || '', m, sx = window.__aceSys, a = { kind: 'web' };
+          if ((m = ua.match(/ACELiveDesktop\/([\d.]+)/))) { a.kind = 'desktop'; a.ver = m[1]; }
+          else if ((m = ua.match(/ACELiveAndroid\/([\d.]+)/))) { a.kind = 'android'; a.ver = m[1]; }
+          else if (/; wv\)/.test(ua) && /Android/.test(ua)) { a.kind = 'android'; }
+          else if (/Mobi|Android|iPhone|iPad/.test(ua)) { a.kind = 'mobile'; }
+          if (sx && Date.now() - sx.t < 8000) { a.cpu = Math.round(sx.cpu); a.ram = Math.round(sx.memUsed / sx.memTotal * 100); a.appMemMB = Math.round(sx.appMem / 1048576); a.appCpu = sx.appCpu; }
+          else if (performance.memory) { a.ram = Math.round(performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit * 100); }
+          return a;
+        }
+        me.appInfo = appInfo;
+        function record(fn, t0, ok) {
+          var ms = Math.round(performance.now() - t0), c = { fn: fn, ms: ms, ok: ok, cache: ms < 25 && ok };
+          if (fn === 'getPerfBeacon') return;
+          buf.calls.push(c); me.calls.push({ fn: fn, ms: ms, ok: ok, cache: c.cache, at: Date.now() });
+          if (me.calls.length > 200) me.calls.shift();
+        }
+        function wrap(base, ok, fail) {
+          return new Proxy(base, {
+            get: function (t, name) {
+              var m = t[name];
+              if (name === 'withSuccessHandler') return function (h) { return wrap(m.call(t, h), h, fail); };
+              if (name === 'withFailureHandler') return function (h) { return wrap(m.call(t, h), ok, h); };
+              if (name === 'withUserObject') return function (u) { return wrap(m.call(t, u), ok, fail); };
+              if (typeof m !== 'function') return m;
+              return function () {
+                var t0 = performance.now(), fn = String(name), done = false, r = t;
+                function end(good) { if (done) return; done = true; inflight--; record(fn, t0, good); }
+                inflight++;
+                r = r.withSuccessHandler(function (res, u) { end(!(res && res.success === false && /ข้อผิดพลาด|error/i.test(String(res.message || '')))); if (ok) return ok(res, u); });
+                r = r.withFailureHandler(function (err, u) { end(false); if (fail) return fail(err, u); });
+                return r[name].apply(r, arguments);
+              };
+            }
+          });
+        }
+        (function hook() {
+          if (!window.google || !google.script || !google.script.run) return void setTimeout(hook, 100);
+          try { var base = google.script.run; Object.defineProperty(google.script, 'run', { configurable: true, get: function () { return wrap(base); } }); } catch (e) {}
+        })();
+        (function waitPage() {
+          if (typeof window.switchNavPage !== 'function') return void setTimeout(waitPage, 200);
+          var orig = window.switchNavPage;
+          window.switchNavPage = function (page) {
+            var t0 = performance.now(), start = inflight, ret = orig.apply(this, arguments);
+            var stop = t0 + 30000;
+            (function chk() {
+              requestAnimationFrame(function () {
+                if (inflight > start && performance.now() < stop) return void setTimeout(chk, 120);
+                var ms = Math.round(performance.now() - t0);
+                buf.pages.push({ page: String(page), ms: ms }); me.pages.push({ page: String(page), ms: ms, at: Date.now() });
+                if (me.pages.length > 60) me.pages.shift();
+              });
+            })();
+            return ret;
+          };
+        })();
+        (function waitReady() {
+          var main = document.getElementById('mainAppContent'), login = document.getElementById('loginOverlay');
+          var vis = function (el) { return el && el.offsetParent !== null && !el.classList.contains('hidden'); };
+          if (vis(main) || vis(login)) { loadMs = me.loadMs = Math.round(performance.now()); return; }
+          if (performance.now() < 120000) setTimeout(waitReady, 150);
+        })();
+        function token() { try { return (typeof getSessionToken === 'function' && getSessionToken()) || (window.loggedUserInfo && loggedUserInfo.sessionToken) || ''; } catch (e) { return ''; } }
+        function flush(force) {
+          if (!window.loggedUserInfo || !loggedUserInfo.role) return;
+          if (!force && !buf.calls.length && !buf.pages.length && loadSent) return;
+          var c = navigator.connection || {}, mem = performance.memory;
+          var batch = { cid: cid, calls: buf.calls.splice(0), pages: buf.pages.splice(0), longTaskMs: Math.round(buf.longTaskMs), app: appInfo(),
+            net: { type: c.effectiveType || '', rtt: c.rtt, down: c.downlink, online: navigator.onLine },
+            mem: mem ? { usedMB: Math.round(mem.usedJSHeapSize / 1048576), limitMB: Math.round(mem.jsHeapSizeLimit / 1048576) } : null,
+            ua: navigator.userAgent.slice(0, 120) };
+          buf.longTaskMs = 0;
+          if (!loadSent && loadMs) { batch.load = { ms: loadMs }; loadSent = true; }
+          lastFlush = Date.now();
+          try { if (typeof featCall === 'function') featCall('getPerfBeacon', [batch], function () {}, function () {}); } catch (e) {}
+        }
+        me.flush = flush;
+        setInterval(function () { if (Date.now() - lastFlush > 120000) flush(false); }, 20000);
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(false); });
+      })();
+
+      /* ---------- 2) dashboard page (SUPER_ADMIN) ---------- */
+      (function boot() {
+        if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') return void setTimeout(boot, 60);
+        var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+        var p = { key: 'perfMonitor', btn: 'navBtnPerfMonitor', page: 'pagePerfMonitor', icon: 'fa-gauge-high', label: 'ตรวจสอบประสิทธิภาพ', roles: ['SUPER_ADMIN'] };
+        FEAT_PAGES[p.key] = { btn: p.btn, page: p.page, roles: p.roles, load: function () { pmLoad(); } };
+        var main = document.getElementById('mainAppContent');
+        if (main && !document.getElementById(p.page)) {
+          var div = document.createElement('div');
+          div.id = p.page; div.className = 'hidden space-y-6';
+          div.innerHTML =
+            '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-gauge-high"></i> ตรวจสอบประสิทธิภาพระบบ</h2>' +
+            '<p class="feat-sub">Server (Apps Script) · Local (เบราว์เซอร์ของผู้ใช้ทุกคน) · แอป Desktop / Android · เก็บย้อนหลัง 8 วัน</p></div>' +
+            '<div class="feat-row"><select id="pmDays" class="feat-input" onchange="pmLoad()"><option value="1">วันนี้</option><option value="3">3 วัน</option><option value="7">7 วัน</option></select>' +
+            '<button type="button" class="feat-btn" onclick="pmLoad()"><i class="fa-solid fa-rotate"></i> รีเฟรช</button></div></div>' +
+            '<div class="pm-tabs" id="pmTabs" style="margin-top:10px"></div></section>' +
+            '<div id="pmBody" class="space-y-6"></div>';
+          main.appendChild(div);
+        }
+        (function addNav(tries) {
+        var after = document.getElementById('navBtnAppVersion') || (tries > 40 && (document.getElementById('navBtnTeamMove') || document.getElementById('navBtnDayLock')));
+        if (!after && tries < 80) return void setTimeout(function () { addNav(tries + 1); }, 250);
+        if (after && !document.getElementById(p.btn)) {
+          var b = document.createElement('button');
+          b.id = p.btn; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+          b.setAttribute('onclick', "switchNavPage('" + p.key + "')");
+          b.innerHTML = '<i class="fa-solid ' + p.icon + ' text-base"></i><span>' + p.label + '</span>';
+          after.parentNode.insertBefore(b, after.nextSibling);
+        }
+        try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+        })(0);
+      })();
+
+      var pmData = null, pmTab = 'sum', pmTimer = null;
+      var PM_TABS = [['sum', 'fa-chart-pie', 'ภาพรวม'], ['server', 'fa-server', 'Server'], ['local', 'fa-laptop', 'Local'], ['app', 'fa-mobile-screen', 'แอป']];
+      function pmCls(v, warn, bad) { return v == null ? '' : v >= bad ? 'pm-bad' : v >= warn ? 'pm-warn' : 'pm-ok'; }
+      function pmMs(v) { return v == null ? '-' : v >= 1000 ? (v / 1000).toFixed(1) + ' วิ' : Math.round(v) + ' ms'; }
+      function pmKpi(l, v, s, cls) { return '<div class="pm-kpi"><div class="l">' + l + '</div><div class="v ' + (cls || '') + '">' + v + '</div><div class="s">' + (s || '&nbsp;') + '</div></div>'; }
+      function pmBar(pct, cls) { var c = cls === 'pm-bad' ? '#ef4444' : cls === 'pm-warn' ? '#f59e0b' : '#22c55e'; return '<div class="pm-bar"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%;background:' + c + '"></i></div>'; }
+      function pmSetTab(t) { pmTab = t; pmRender(); }
+      function pmLoad() {
+        var tabs = document.getElementById('pmTabs');
+        if (tabs) tabs.innerHTML = PM_TABS.map(function (t) { return '<button type="button" class="pm-tab' + (t[0] === pmTab ? ' on' : '') + '" onclick="pmSetTab(\'' + t[0] + '\')"><i class="fa-solid ' + t[1] + '"></i> ' + t[2] + '</button>'; }).join('');
+        if (!pmData) featLoading('pmBody', 'กำลังวัดประสิทธิภาพ server...');
+        try { window.acePerfLocal.flush(true); } catch (e) {}
+        var t0 = performance.now();
+        featCall('getPerfMonitor', [Number((document.getElementById('pmDays') || {}).value || 1)], function (res) {
+          res.rtt = Math.round(performance.now() - t0); pmData = res; pmRender();
+        }, function (m) { featError('pmBody', m); });
+        clearInterval(pmTimer);
+        pmTimer = setInterval(function () { var pg = document.getElementById('pagePerfMonitor'); if (!pg || pg.classList.contains('hidden')) return clearInterval(pmTimer); if (pmTab === 'local') pmRender(); }, 3000);
+      }
+      function pmMerge(days) {
+        var fns = {}, pages = {}, plat = {}, load = { n: 0, ms: 0, max: 0 }, lt = 0, errs = 0, beacons = 0, hours = {};
+        days.forEach(function (d) {
+          var o = d.data;
+          Object.keys(o.fns || {}).forEach(function (k) { var a = fns[k] = fns[k] || { n: 0, ms: 0, max: 0, err: 0, slow: 0, cache: 0 }, b = o.fns[k]; a.n += b.n; a.ms += b.ms; a.max = Math.max(a.max, b.max); a.err += b.err; a.slow += b.slow; a.cache += b.cache || 0; });
+          Object.keys(o.pages || {}).forEach(function (k) { var a = pages[k] = pages[k] || { n: 0, ms: 0, max: 0 }, b = o.pages[k]; a.n += b.n; a.ms += b.ms; a.max = Math.max(a.max, b.max); });
+          Object.keys(o.plat || {}).forEach(function (k) { var a = plat[k] = plat[k] || { beacons: 0, users: {}, vers: {}, cpu: 0, cpuN: 0, ram: 0, ramN: 0, rtt: 0, rttN: 0, boot: 0, bootN: 0 }, b = o.plat[k];
+            ['beacons', 'cpu', 'cpuN', 'ram', 'ramN', 'rtt', 'rttN', 'boot', 'bootN'].forEach(function (f) { a[f] += b[f] || 0; });
+            Object.keys(b.users || {}).forEach(function (u) { a.users[u] = 1; }); Object.keys(b.vers || {}).forEach(function (v) { a.vers[v] = (a.vers[v] || 0) + b.vers[v]; }); });
+          Object.keys(o.hours || {}).forEach(function (h) { var a = hours[h] = hours[h] || { n: 0, ms: 0, err: 0 }, b = o.hours[h]; a.n += b.n; a.ms += b.ms; a.err += b.err; });
+          load.n += o.load.n; load.ms += o.load.ms; load.max = Math.max(load.max, o.load.max); lt += o.lt; errs += o.errs; beacons += o.beacons;
+        });
+        return { fns: fns, pages: pages, plat: plat, load: load, lt: lt, errs: errs, beacons: beacons, hours: hours };
+      }
+      function pmFnRows(fns, limit) {
+        var rows = Object.keys(fns).map(function (k) { var f = fns[k]; return { fn: k, n: f.n, avg: f.n ? f.ms / f.n : 0, max: f.max, err: f.err, slow: f.slow, cache: f.cache }; })
+          .filter(function (r) { return r.n; }).sort(function (a, b) { return b.avg * b.n - a.avg * a.n; });
+        var top = rows.length ? Math.max.apply(null, rows.map(function (r) { return r.avg; })) : 1;
+        return '<div class="pm-wrap"><table class="pm-tbl"><tr><th>ฟังก์ชัน</th><th class="n">ครั้ง</th><th class="n">เฉลี่ย</th><th></th><th class="n">ช้าสุด</th><th class="n">ช้า &gt;5วิ</th><th class="n">ผิดพลาด</th><th class="n">ใช้แคช</th></tr>' +
+          rows.slice(0, limit || 50).map(function (r) { var c = pmCls(r.avg, 2000, 5000); return '<tr><td>' + featEsc(r.fn) + '</td><td class="n">' + featN(r.n) + '</td><td class="n ' + c + '"><b>' + pmMs(r.avg) + '</b></td><td>' + pmBar(r.avg / top * 100, c) + '</td><td class="n">' + pmMs(r.max) + '</td><td class="n ' + (r.slow ? 'pm-warn' : '') + '">' + r.slow + '</td><td class="n ' + (r.err ? 'pm-bad' : '') + '">' + r.err + '</td><td class="n">' + featN(r.cache) + '</td></tr>'; }).join('') +
+          (rows.length ? '' : '<tr><td colspan="8" style="color:#8a7aa6">ยังไม่มีข้อมูล (ผู้ใช้ส่งข้อมูลทุก ~2 นาที)</td></tr>') + '</table></div>';
+      }
+      function pmRender() {
+        var el = document.getElementById('pmBody'); if (!el || !pmData) return;
+        document.querySelectorAll('#pmTabs .pm-tab').forEach(function (b, i) { b.classList.toggle('on', PM_TABS[i][0] === pmTab); });
+        var d = pmData, m = pmMerge(d.days || []), h = '';
+        var calls = 0, ms = 0, errs = 0; Object.keys(m.fns).forEach(function (k) { calls += m.fns[k].n; ms += m.fns[k].ms; errs += m.fns[k].err; });
+        var avg = calls ? ms / calls : null, errPct = calls ? errs / calls * 100 : 0;
+        var users = {}; Object.keys(m.plat).forEach(function (k) { Object.keys(m.plat[k].users).forEach(function (u) { users[u] = 1; }); });
+        var probeMax = Math.max.apply(null, d.probes.map(function (p) { return p.ms; }));
+        if (pmTab === 'sum') {
+          var lvl = (d.pulse && d.pulse.level) || 'ok', score = 100;
+          if (avg != null) score -= Math.min(40, Math.max(0, (avg - 1500) / 150));
+          score -= Math.min(30, errPct * 3); if (lvl === 'bad') score -= 20; else if (lvl === 'warn') score -= 8;
+          score = Math.max(0, Math.round(score));
+          h += '<section class="feat-card"><div class="pm-kpis">' +
+            pmKpi('คะแนนสุขภาพระบบ', score + '/100', score >= 80 ? 'ดี' : score >= 60 ? 'พอใช้' : 'ควรแก้ไข', score >= 80 ? 'pm-ok' : score >= 60 ? 'pm-warn' : 'pm-bad') +
+            pmKpi('เวลาตอบสนอง server เฉลี่ย', pmMs(avg), featN(calls) + ' คำขอ', pmCls(avg, 2000, 5000)) +
+            pmKpi('อัตราผิดพลาด', errPct.toFixed(1) + '%', featN(errs) + ' ครั้ง', pmCls(errPct, 2, 5)) +
+            pmKpi('เปิดแอปจนพร้อมใช้ (เฉลี่ย)', pmMs(m.load.n ? m.load.ms / m.load.n : null), m.load.n + ' ครั้ง', pmCls(m.load.n ? m.load.ms / m.load.n : null, 6000, 12000)) +
+            pmKpi('ผู้ใช้ที่ส่งข้อมูล', Object.keys(users).length, 'ออนไลน์ตอนนี้ ' + d.live.length + ' เครื่อง') +
+            pmKpi('ทดสอบ server ตอนนี้', pmMs(d.serverMs), 'ไป-กลับ ' + pmMs(d.rtt), pmCls(d.rtt, 3000, 7000)) +
+            '</div></section>';
+          var t = d.trend, tmax = Math.max.apply(null, t.map(function (x) { return x.avg; }).concat([1]));
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-chart-column"></i> เวลาตอบสนองเฉลี่ย 8 วัน</h3><div class="pm-spark" style="margin:12px 0 22px">' +
+            t.map(function (x) { return '<div class="' + (x.err ? 'err' : '') + '" style="height:' + Math.max(3, x.avg / tmax * 100) + '%" title="' + x.day + ': ' + pmMs(x.avg) + ' · ' + x.calls + ' คำขอ · ผิดพลาด ' + x.err + '"><span>' + x.day.slice(6) + '/' + x.day.slice(4, 6) + '</span></div>'; }).join('') + '</div></section>';
+          var tips = [];
+          var slow = Object.keys(m.fns).filter(function (k) { return m.fns[k].n >= 3 && m.fns[k].ms / m.fns[k].n >= 5000; });
+          if (slow.length) tips.push('ฟังก์ชันที่ช้าเกิน 5 วินาทีโดยเฉลี่ย: <b>' + slow.map(featEsc).join(', ') + '</b> ควรเพิ่มแคชฝั่ง server หรือลดจำนวนแถวที่อ่าน');
+          if (errPct >= 2) tips.push('มีคำขอผิดพลาด ' + errPct.toFixed(1) + '% ดูแท็บ Server ว่าฟังก์ชันไหนผิดพลาดบ่อย');
+          if (d.pulse && d.pulse.issues) d.pulse.issues.forEach(function (i) { tips.push(featEsc(i.text)); });
+          if (d.quota.propsKB != null && d.quota.propsKB > 400) tips.push('Script Properties ใช้ไป ' + d.quota.propsKB + ' KB จาก 500 KB');
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-stethoscope"></i> สิ่งที่ควรดู</h3>' +
+            (tips.length ? tips.map(function (x) { return '<div class="pm-tip">' + x + '</div>'; }).join('') : '<div class="pm-tip" style="background:#f0fdf4;border-color:#bbf7d0">ไม่พบปัญหา ระบบทำงานปกติ</div>') + '</section>';
+        } else if (pmTab === 'server') {
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-vial"></i> ทดสอบ server ตอนนี้ (' + featEsc(d.at) + ')</h3><div class="pm-wrap"><table class="pm-tbl"><tr><th>รายการ</th><th class="n">เวลา</th><th></th><th>สถานะ</th></tr>' +
+            d.probes.map(function (p) { var c = p.ok ? pmCls(p.ms, 800, 2500) : 'pm-bad'; return '<tr><td>' + featEsc(p.name) + '</td><td class="n ' + c + '"><b>' + pmMs(p.ms) + '</b></td><td>' + pmBar(p.ms / Math.max(probeMax, 1) * 100, c) + '</td><td class="' + c + '">' + (p.ok ? 'ปกติ' : 'ผิดพลาด ' + featEsc(p.err)) + '</td></tr>'; }).join('') + '</table></div></section>';
+          var q = d.quota, pl = d.pulse || {};
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-battery-three-quarters"></i> โควตา / ทรัพยากร Apps Script</h3><div class="pm-kpis">' +
+            pmKpi('อีเมลที่ส่งได้อีกวันนี้', q.mailLeft == null ? '-' : featN(q.mailLeft), 'MailApp quota', pmCls(q.mailLeft == null ? null : 100 - q.mailLeft, 80, 95)) +
+            pmKpi('ทริกเกอร์', q.triggers == null ? '-' : q.triggers, 'ขีดจำกัด 20 ต่อผู้ใช้', pmCls(q.triggers, 15, 19)) +
+            pmKpi('Script Properties', (q.propsKB || 0) + ' KB', (q.propsCount || 0) + ' ค่า จาก 500 KB', pmCls(q.propsKB / 5, 70, 90)) +
+            pmKpi('ไฟล์ชีต', pl.bookPct != null ? pl.bookPct + '%' : '-', 'ของ 10 ล้านเซลล์', pmCls(pl.bookPct, 70, 90)) +
+            pmKpi('ชีตใหญ่สุด', pl.biggest ? featEsc(pl.biggest.name) : '-', pl.biggest ? featN(pl.biggest.cells) + ' เซลล์' : '') +
+            pmKpi('งานอัตโนมัติล่าสุด', pl.lastBeatMin != null ? pl.lastBeatMin + ' นาทีก่อน' : '-', 'ทริกเกอร์รายชั่วโมง', pmCls(pl.lastBeatMin, 90, 150)) +
+            '</div></section>';
+          var hrs = Object.keys(m.hours).sort();
+          if (hrs.length) {
+            var hm = Math.max.apply(null, hrs.map(function (k) { return m.hours[k].n; }));
+            h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-clock"></i> จำนวนคำขอตามชั่วโมง</h3><div class="pm-spark" style="margin:12px 0 22px">' +
+              hrs.map(function (k) { var x = m.hours[k]; return '<div class="' + (x.err ? 'err' : '') + '" style="height:' + Math.max(3, x.n / hm * 100) + '%" title="' + k + ':00 · ' + x.n + ' คำขอ · เฉลี่ย ' + pmMs(x.ms / x.n) + ' · ผิดพลาด ' + x.err + '"><span>' + k + '</span></div>'; }).join('') + '</div></section>';
+          }
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-list-ol"></i> เวลาตอบสนองแยกตามฟังก์ชัน (เรียงตามเวลารวม)</h3>' + pmFnRows(m.fns) + '</section>';
+        } else if (pmTab === 'local') {
+          var L = window.acePerfLocal || { calls: [], pages: [] }, a = L.appInfo ? L.appInfo() : {}, c = navigator.connection || {}, mem = performance.memory;
+          var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
+          var recent = L.calls.slice(-30).filter(function (x) { return !x.cache; }), ra = recent.length ? recent.reduce(function (s, x) { return s + x.ms; }, 0) / recent.length : null;
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-laptop"></i> เครื่องนี้ (สด อัปเดตทุก 3 วิ)</h3><div class="pm-kpis">' +
+            pmKpi('เปิดแอปจนพร้อมใช้', pmMs(L.loadMs), nav ? 'โหลด HTML ' + pmMs(nav.responseEnd) : '', pmCls(L.loadMs, 6000, 12000)) +
+            pmKpi('เรียก server ล่าสุด (เฉลี่ย)', pmMs(ra), recent.length + ' ครั้งล่าสุด', pmCls(ra, 2000, 5000)) +
+            pmKpi('งานหนักค้างจอ', pmMs(L.lt), 'long tasks รวม', pmCls(L.lt, 2000, 8000)) +
+            pmKpi('หน่วยความจำ JS', mem ? Math.round(mem.usedJSHeapSize / 1048576) + ' MB' : '-', mem ? 'จาก ' + Math.round(mem.jsHeapSizeLimit / 1048576) + ' MB' : 'เบราว์เซอร์ไม่บอก', mem ? pmCls(mem.usedJSHeapSize / mem.jsHeapSizeLimit * 100, 60, 85) : '') +
+            pmKpi('เครือข่าย', featEsc((c.effectiveType || '-').toUpperCase()), (c.rtt != null ? 'RTT ' + c.rtt + ' ms' : '') + (c.downlink ? ' · ' + c.downlink + ' Mbps' : '') + (navigator.onLine ? '' : ' · ออฟไลน์'), navigator.onLine ? pmCls(c.rtt, 300, 800) : 'pm-bad') +
+            pmKpi('อุปกรณ์', featEsc({ desktop: 'Desktop app', android: 'Android app', mobile: 'มือถือ (เว็บ)', web: 'เว็บเบราว์เซอร์' }[a.kind] || '-'), a.ver ? 'เวอร์ชัน ' + featEsc(a.ver) : (navigator.hardwareConcurrency ? navigator.hardwareConcurrency + ' คอร์' : '')) +
+            '</div></section>';
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-stopwatch"></i> เวลาเปลี่ยนหน้า (เครื่องนี้)</h3><div class="pm-wrap"><table class="pm-tbl"><tr><th>หน้า</th><th class="n">เวลา</th><th>เมื่อ</th></tr>' +
+            (L.pages.slice(-15).reverse().map(function (x) { var cc = pmCls(x.ms, 2000, 5000); return '<tr><td>' + featEsc(x.page) + '</td><td class="n ' + cc + '"><b>' + pmMs(x.ms) + '</b></td><td>' + new Date(x.at).toLocaleTimeString() + '</td></tr>'; }).join('') || '<tr><td colspan="3" style="color:#8a7aa6">ยังไม่ได้เปลี่ยนหน้า</td></tr>') + '</table></div></section>';
+          var pk = Object.keys(m.pages).sort(function (x, y) { return m.pages[y].ms / m.pages[y].n - m.pages[x].ms / m.pages[x].n; });
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-users"></i> เวลาเปลี่ยนหน้า (ผู้ใช้ทุกคน)</h3><div class="pm-wrap"><table class="pm-tbl"><tr><th>หน้า</th><th class="n">ครั้ง</th><th class="n">เฉลี่ย</th><th class="n">ช้าสุด</th></tr>' +
+            (pk.map(function (k) { var x = m.pages[k], av = x.ms / x.n, cc = pmCls(av, 2000, 5000); return '<tr><td>' + featEsc(k) + '</td><td class="n">' + x.n + '</td><td class="n ' + cc + '"><b>' + pmMs(av) + '</b></td><td class="n">' + pmMs(x.max) + '</td></tr>'; }).join('') || '<tr><td colspan="4" style="color:#8a7aa6">ยังไม่มีข้อมูล</td></tr>') + '</table></div>' +
+            '<div class="pm-tip" style="background:#f5f3ff;border-color:#ddd6fe">งานหนักค้างจอรวมทุกคน ' + pmMs(m.lt) + ' · ส่งข้อมูล ' + featN(m.beacons) + ' ครั้ง</div></section>';
+        } else {
+          var names = { desktop: ['fa-desktop', 'Desktop app (Windows/Mac)'], android: ['fa-android', 'Android app'], mobile: ['fa-mobile-screen', 'มือถือ (เว็บ / iPhone)'], web: ['fa-globe', 'เว็บเบราว์เซอร์'] };
+          h += '<section class="feat-card"><div class="pm-kpis">' + ['desktop', 'android', 'mobile', 'web'].map(function (k) {
+            var x = m.plat[k]; if (!x) return pmKpi('<i class="fa-brands ' + names[k][0] + ' fa-solid"></i> ' + names[k][1], '-', 'ยังไม่มีข้อมูล');
+            var vers = Object.keys(x.vers).sort().map(function (v) { return 'v' + featEsc(v); }).join(', ');
+            return pmKpi('<i class="fa-solid ' + names[k][0] + '"></i> ' + names[k][1], Object.keys(x.users).length + ' คน', (vers || '') + (x.bootN ? ' · เปิด ' + pmMs(x.boot / x.bootN) : ''));
+          }).join('') + '</div></section>';
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-microchip"></i> ทรัพยากรเฉลี่ยตามแพลตฟอร์ม</h3><div class="pm-wrap"><table class="pm-tbl"><tr><th>แพลตฟอร์ม</th><th class="n">เปิดแอป</th><th class="n">CPU เครื่อง</th><th class="n">RAM</th><th class="n">เครือข่าย RTT</th><th class="n">ส่งข้อมูล</th></tr>' +
+            Object.keys(m.plat).map(function (k) { var x = m.plat[k], cpu = x.cpuN ? x.cpu / x.cpuN : null, ram = x.ramN ? x.ram / x.ramN : null, boot = x.bootN ? x.boot / x.bootN : null;
+              return '<tr><td>' + featEsc((names[k] || [0, k])[1]) + '</td><td class="n ' + pmCls(boot, 6000, 12000) + '">' + pmMs(boot) + '</td><td class="n ' + pmCls(cpu, 60, 85) + '">' + (cpu == null ? '-' : Math.round(cpu) + '%') + '</td><td class="n ' + pmCls(ram, 70, 90) + '">' + (ram == null ? '-' : Math.round(ram) + '%') + '</td><td class="n">' + (x.rttN ? Math.round(x.rtt / x.rttN) + ' ms' : '-') + '</td><td class="n">' + featN(x.beacons) + '</td></tr>'; }).join('') + '</table></div>' +
+            '<div class="pm-tip" style="background:#f5f3ff;border-color:#ddd6fe">Desktop app ≥ 1.2.0 ส่ง CPU/RAM ทั้งเครื่อง · Android/เว็บ แสดง RAM เป็นหน่วยความจำ JS ของหน้าแอป</div></section>';
+          h += '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-signal"></i> เครื่องที่ออนไลน์ตอนนี้ (15 นาทีล่าสุด)</h3><div class="pm-wrap"><table class="pm-tbl"><tr><th>ผู้ใช้</th><th>แอป</th><th class="n">CPU</th><th class="n">RAM</th><th class="n">หน่วยความจำแอป</th><th>เครือข่าย</th><th>ล่าสุด</th></tr>' +
+            (d.live.sort(function (x, y) { return y.t - x.t; }).map(function (x) { var ap = x.app || {}, n = x.net || {};
+              return '<tr><td>' + featEsc(x.u) + '</td><td>' + featEsc((names[ap.kind] || [0, ap.kind || 'web'])[1]) + (ap.ver ? ' v' + featEsc(ap.ver) : '') + '</td><td class="n ' + pmCls(ap.cpu, 60, 85) + '">' + (ap.cpu != null ? ap.cpu + '%' : '-') + '</td><td class="n ' + pmCls(ap.ram, 70, 90) + '">' + (ap.ram != null ? ap.ram + '%' : '-') + '</td><td class="n">' + (ap.appMemMB ? ap.appMemMB + ' MB' : x.mem ? x.mem.usedMB + ' MB' : '-') + '</td><td>' + featEsc((n.type || '').toUpperCase()) + (n.rtt != null ? ' · ' + n.rtt + 'ms' : '') + '</td><td>' + new Date(x.t).toLocaleTimeString() + '</td></tr>'; }).join('') ||
+              '<tr><td colspan="7" style="color:#8a7aa6">ไม่มี</td></tr>') + '</table></div></section>';
+        }
+        el.innerHTML = h;
+      }
+    </script>
