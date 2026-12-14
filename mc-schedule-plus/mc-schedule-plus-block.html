@@ -19,8 +19,8 @@
       .msp-gteam{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid #fecdd3;background:#fff7f8;border-radius:14px;padding:10px 12px}
       .msp-gteam b{min-width:120px;color:#881337;font-size:13px}
       .msp-gteam small{color:#9f1239;font-size:11px;margin-left:auto}
-      .msp-chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:46px;height:44px;border-radius:12px;background:#fff;border:1px dashed #fb7185;color:#be123c;font-weight:800;font-size:14px;line-height:1.05;cursor:default}
-      .msp-chip small{font-size:9px;font-weight:600;color:#e11d48}
+      .msp-chip{display:inline-flex!important;flex-direction:column;align-items:center;justify-content:center;width:46px;height:44px;border-radius:12px;background:#fff;border:1px dashed #fb7185;color:#be123c;font-weight:800;font-size:14px;line-height:1.05;cursor:default}
+      .msp-chip small{display:block!important;text-align:center;font-size:9px;font-weight:600;color:#e11d48}
       .msp-edit .msp-chip{cursor:pointer}.msp-edit .msp-chip:hover{background:#ffe4e6}
       .msp-ok{display:flex;align-items:center;gap:8px;border:1px solid #a7f3d0;background:#ecfdf5;color:#047857;border-radius:14px;padding:12px;font-weight:700}
       .msp-ov{position:fixed;inset:0;background:rgba(30,10,60,.45);z-index:99990;display:flex;align-items:center;justify-content:center;padding:14px}
@@ -38,7 +38,23 @@
       .msp-otl{margin-top:10px;border:1px solid #fde68a;background:#fffbeb;border-radius:12px;padding:8px 10px;font-size:12px;color:#92400e}
       .msp-act{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
       .msp-act .save{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:800;cursor:pointer}
-      @media(max-width:640px){.msp-row{grid-template-columns:1fr}.msp-quick{grid-column:1}.msp-gteam b{min-width:100%}}
+      @media(max-width:640px){.msp-row{grid-template-columns:1fr}.msp-quick{grid-column:1}.msp-gteam b{min-width:100%}
+        .msp-gteam small{width:100%;margin:0}.msp-chip{width:48px;height:48px}
+        .ms-table th:first-child,.ms-table td.ms-name{position:sticky;left:0;z-index:3;background:#fff!important;min-width:92px;max-width:92px;white-space:normal!important;font-size:12px;box-shadow:2px 0 4px rgba(91,47,156,.12)}
+        .ms-table thead th:first-child{background:#f5f3ff!important;z-index:4}
+        .ms-table td.ms-name .feat-sub{display:none}.ms-table td.ms-name div[style]{margin-top:2px!important}
+        .ms-table tr.msp-gap td.ms-name{background:#fff7f8!important}
+        .ms-table th.ms-d,.ms-table td.ms-d{min-width:34px;height:40px}
+        .ms-table th:last-child,.ms-table td.ms-dates{display:none}
+        #pageMcSchedule .ms-table .msp-plan{display:none!important}
+        #pageMcSchedule .ms-table th:nth-child(2),#pageMcSchedule .ms-table th:nth-child(3),#pageMcSchedule .ms-table td.num{min-width:40px!important;width:40px;padding:4px!important;font-size:11px!important;white-space:normal!important;text-align:center!important}
+        .msp-legend{font-size:11px;gap:6px 10px}
+        .msp-ov{align-items:flex-end;padding:0}
+        .msp-dlg{max-width:none;border-radius:20px 20px 0 0;max-height:85vh;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+        .msp-row input{font-size:16px;padding:10px 12px}
+        .msp-quick button{padding:6px 12px;font-size:13px}
+        .msp-act{position:sticky;bottom:0;background:#fff;padding-top:10px;margin-top:8px}.msp-act button{flex:1;padding:12px}}
+      .msp-ov{z-index:2147483000}
     </style>
     <script id="aceMcSchedPlus">
       /* ===== MC schedule plus: click-to-edit, OT / 2-team marks, nicer "no MC" days, landscape PDF ===== */
@@ -113,7 +129,7 @@
             }).join('');
             var extra = (m.two ? '<span class="msp-b two" title="วันที่ทำ 2 ทีม">2T×' + m.two + '</span> ' : '') + (m.otN ? '<span class="msp-b ot" title="วัน OT · ' + m.otH + ' ชม.">OT×' + m.otN + '</span>' : '');
             return '<tr><td class="ms-name">' + featEsc(m.name) + '<div class="feat-sub">' + featEsc(m.teams.join(', ')) + '</div>' + (extra ? '<div style="margin-top:3px">' + extra + '</div>' : '') + '</td>' +
-              '<td class="num"><b>' + m.worked + '</b>' + (m.planned ? '<div class="feat-sub">+' + m.planned + ' ล่วงหน้า</div>' : '') + '</td>' +
+              '<td class="num"><b>' + m.worked + '</b>' + (m.planned && !(window.matchMedia && matchMedia('(max-width:640px)').matches) ? '<div class="feat-sub msp-plan">+' + m.planned + ' ล่วงหน้า</div>' : '') + '</td>' +
               '<td class="num">' + m.off + '</td>' + cells + '<td class="ms-dates">' + featEsc(m.dates.join(', ') || '-') + '</td></tr>';
           }).join('');
           var gapRow = '';
