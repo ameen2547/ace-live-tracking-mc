@@ -3403,6 +3403,46 @@ function upsertAceBExportMetadata_(ss, payload, sessionUser, sheetName) {
   }
 }
 
+function dailyAdjustmentSheet_(ss) {
+  var sheet = ss.getSheetByName('Daily_Adjustments');
+  if (!sheet) {
+    sheet = ss.insertSheet('Daily_Adjustments');
+    sheet.getRange(1, 1, 1, 8).setValues([[
+      'Month', 'Day', 'Team', 'VJ', 'Split Amount', 'Live Total', 'Updated At', 'MC'
+    ]]);
+  }
+  return sheet;
+}
+function saveDailyAdjustments_(ss, month, day, team, mcName, vjs) {
+  var sheet = dailyAdjustmentSheet_(ss), last = sheet.getLastRow();
+  var rows = last > 1 ? sheet.getRange(2, 1, last - 1, 8).getValues() : [];
+  var monthKey = String(month || '').trim().toLowerCase();
+  var teamKey = String(team || '').trim().toLowerCase();
+  var dayKey = Number(day);
+  var keep = rows.filter(function (r) {
+    return !(String(r[0] || '').trim().toLowerCase() === monthKey && Number(r[1]) === dayKey &&
+      String(r[2] || '').trim().toLowerCase() === teamKey);
+  });
+  var output = keep.slice();
+  (vjs || []).forEach(function (item) {
+    var amount = Number(item && item.adjustmentAmount || 0);
+    if (!item || !item.vjName || !isFinite(amount)) return;
+    output.push([month, dayKey, team, item.vjName, amount, Number(item.liveTotal) || 0, new Date(), mcName]);
+  });
+  if (last > 1) sheet.getRange(2, 1, last - 1, 8).clearContent();
+  if (output.length) sheet.getRange(2, 1, output.length, 8).setValues(output);
+}
+function readDailyAdjustments_(ss, month) {
+  var sheet = ss.getSheetByName('Daily_Adjustments'), result = {};
+  if (!sheet || sheet.getLastRow() < 2) return result;
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, 8).getValues().forEach(function (r) {
+    if (String(r[0] || '').trim().toLowerCase() !== String(month || '').trim().toLowerCase()) return;
+    var key = String(r[2] || '').trim().toLowerCase() + '|' + Number(r[1]) + '|' + String(r[3] || '').trim().toLowerCase();
+    result[key] = { amount: Number(r[4]) || 0, liveTotal: Number(r[5]) || 0 };
+  });
+  return result;
+}
+
 function saveDailyData(payload, sessionToken) {
   return withAppRequest_(sessionToken, function () {
     // Features.gs: the same save sent twice within a few seconds (double tap, flaky network
@@ -3552,6 +3592,7 @@ function saveDailyDataImpl_(payload, sessionToken) {
         ? featuresPrepareDailyAudit_(sheet, currentData, currentCols, dateColIndex, patches, teamName, date)
         : null;
     appPatchCells_(sheet, patches, currentData);
+    saveDailyAdjustments_(ss, sheet.getName(), date, teamName, mcName, vjs);
     if (featAudit) featuresCommitDailyAudit_(ss, featAudit, sessionUser);
 
     upsertAceBExportMetadata_(ss, payload, sessionUser, sheet.getName());
@@ -5192,6 +5233,7 @@ function getSummaryDataImpl_(targetSheetName, sessionToken, options) {
 
     var data = appReadGrid_(sheet, lastRow, lastCol);
     var cols = detectTeamAndVJColumns_(data);
+    var dailyAdjustments = readDailyAdjustments_(ss, sheet.getName());
     var profilesMap = getVJProfilesMap_();
     // ใช้สถานะเพื่อประกอบข้อมูลรายเดือน และซ่อนจากช่วงรายวัน/สัปดาห์ตามนโยบายเดิม
     var inactiveMap = getVJInactiveStatusMap_();
@@ -5280,11 +5322,16 @@ function getSummaryDataImpl_(targetSheetName, sessionToken, options) {
             grandTotal += numVal;
             activeDays++;
           }
+          var adjustment = dailyAdjustments[
+            teamName.toLowerCase() + '|' + day + '|' + vjName.toLowerCase()
+          ] || { amount: 0, liveTotal: 0 };
           dailyBreakdown.push({
             day: day,
             value: rawText,
             diamonds: !isNaN(numVal) && numVal > 0 ? numVal : 0,
-            status: dayStatus
+            status: dayStatus,
+            adjustment: adjustment.amount,
+            liveTotal: adjustment.liveTotal
           });
         } else {
           dailyBreakdown.push({ day: day, value: '', diamonds: 0, status: 'MISSING' });

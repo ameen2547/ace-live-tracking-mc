@@ -2496,15 +2496,28 @@ function getAppLinkBase(sessionToken) {
     requireRole_(sessionToken, 'SESSION');
     var url = '';
     try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
-    var cfg = featAppConfig_(['desktop_exe_url', 'desktop_dmg_url']);
+    var cfg = featAppConfig_(['desktop_exe_url', 'desktop_dmg_url', 'android_apk_url']);
     var ok = function (u) { return /^https:\/\/[^\s"'<>]+$/i.test(u || '') ? u : ''; };
-    return { success: true, url: url, exe: ok(cfg.desktop_exe_url) || FEAT_DESKTOP_EXE_, dmg: ok(cfg.desktop_dmg_url) || FEAT_DESKTOP_DMG_ };
+    var currentReleaseLink = function (configured, fallback, tag) {
+      var link = ok(configured);
+      return !link || (link.indexOf('/releases/download/') >= 0 && link.indexOf('/' + tag + '/') < 0)
+        ? fallback
+        : link;
+    };
+    return {
+      success: true,
+      url: url,
+      exe: currentReleaseLink(cfg.desktop_exe_url, FEAT_DESKTOP_EXE_, 'desktop-v1.4.1'),
+      dmg: currentReleaseLink(cfg.desktop_dmg_url, FEAT_DESKTOP_DMG_, 'desktop-v1.4.1'),
+      apk: currentReleaseLink(cfg.android_apk_url, FEAT_ANDROID_APK_, 'desktop-v1.4.1')
+    };
   });
 }
 
-/* Desktop installers (.exe / .dmg). Set the links here or in App_Config rows desktop_exe_url / desktop_dmg_url. */
-var FEAT_DESKTOP_EXE_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.0.1/ACE-LIVE-Tracking-Setup-1.0.1.exe';
-var FEAT_DESKTOP_DMG_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.0.1/ACE-LIVE-Tracking-1.0.1.dmg';
+/* App installers. App_Config can override these links; desktop release URLs are kept on the current tag. */
+var FEAT_DESKTOP_EXE_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Tracking-Setup-1.4.1.exe';
+var FEAT_DESKTOP_DMG_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Tracking-1.4.1.dmg';
+var FEAT_ANDROID_APK_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Android-1.1.0.apk';
 function featAppConfig_(keys) {
   var out = {};
   try {

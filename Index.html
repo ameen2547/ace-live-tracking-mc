@@ -3838,7 +3838,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           />
           <div>
             <h1
-              class="text-base sm:text-lg font-extrabold text-white leading-tight flex items-center gap-1.5"
+              class="text-base sm:text-lg font-extrabold text-white leading-tight flex flex-wrap items-center gap-1.5"
             >
               ACE LIVE Tracking
               <span
@@ -3846,6 +3846,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                 class="text-[10px] font-normal px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30"
                 >v8.11.0</span
               >
+              <span id="headerPlatformBadge" class="hidden rounded-full border px-3 py-0.5 text-[10px] sm:text-xs font-bold whitespace-nowrap" aria-label="แพลตฟอร์มที่กำลังใช้งาน"></span>
             </h1>
             <p class="text-[11px] text-slate-400 hidden sm:block">
               ระบบจัดการและติดตามยอด VJ ประจำวัน
@@ -4644,6 +4645,22 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
                 id="vjContainer"
                 class="space-y-3 max-h-[520px] overflow-y-auto pr-1 hidden"
               ></div>
+              <section id="liveReconcilePanel" class="mt-4 rounded-xl border border-purple-500/40 bg-slate-900/70 p-4" aria-labelledby="liveReconcileTitle">
+                <h3 id="liveReconcileTitle" class="text-sm font-bold text-white">เทียบยอดรวมจากไลฟ์</h3>
+                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <label class="text-xs font-semibold text-purple-200">ยอดรวมทั้งหมดจากไลฟ์
+                    <input id="liveTotalInput" type="number" min="0" step="1" inputmode="numeric" oninput="updateReportText()" placeholder="กรอกยอดรวม" class="mt-1 w-full rounded-lg border border-purple-500/50 bg-slate-950 px-3 py-2 text-right text-base text-white" />
+                  </label>
+                  <div class="text-xs font-semibold text-purple-200">ยอดที่ได้ (รวมสมาชิก)<div id="liveMembersTotal" class="mt-1 text-xl font-bold text-emerald-300">0</div></div>
+                  <div id="liveDifferenceBox" class="rounded-lg bg-slate-950 p-3 text-xs font-semibold text-purple-200">ส่วนต่าง<div id="liveDifference" class="mt-1 text-xl font-bold">0</div><div id="liveDifferenceHint" class="mt-1">กรอกยอดไลฟ์เพื่อเทียบยอด</div></div>
+                  <button type="button" onclick="calculateLiveTotal()" class="self-center rounded-lg border border-purple-400 px-4 py-3 font-bold text-white hover:bg-purple-900">คำนวณรวม</button>
+                </div>
+                <div class="mt-4 border-t border-dashed border-purple-500/40 pt-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="text-sm font-bold text-white">หารส่วนต่างให้สมาชิก</h4><p class="mt-1 text-xs text-purple-300">เลือกสมาชิกที่จะแบ่ง ระบบแบ่งเท่า ๆ กันและกระจายเศษให้คนแรก ๆ</p></div><div class="flex gap-2"><button type="button" onclick="selectReconcileMembers(true)" class="rounded-lg border border-purple-500/50 px-3 py-1.5 text-xs text-purple-100">เลือกทุกคน</button><button type="button" onclick="selectReconcileMembers(false)" class="rounded-lg border border-purple-500/50 px-3 py-1.5 text-xs text-purple-100">ไม่เลือกใคร</button></div></div>
+                  <div id="reconcileMemberList" class="mt-3 flex flex-wrap gap-2"></div>
+                  <div class="mt-3 flex flex-wrap gap-2"><button type="button" onclick="divideLiveDifference()" class="rounded-lg bg-purple-700 px-4 py-2 text-sm font-bold text-white hover:bg-purple-600">หารส่วนต่าง</button><button type="button" onclick="clearLiveDifference()" class="rounded-lg border border-rose-500/60 px-4 py-2 text-sm font-semibold text-rose-200">ล้างการหาร</button></div>
+                </div>
+              </section>
               <div id="vjEmpty" class="py-12 text-center hidden">
                 <i class="fa-solid fa-folder-open text-3xl text-slate-600 mb-2"></i>
                 <p class="text-sm text-slate-400">ไม่พบรายชื่อ VJ ในทีมที่เลือก</p>
@@ -7701,7 +7718,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
         </section>
         <section class="feat-card hidden" id="featDeskInstallCard">
           <h3 class="feat-title" style="font-size:1rem"><i class="fa-solid fa-download"></i> ดาวน์โหลดโปรแกรม ACE LIVE Tracking</h3>
-          <p class="feat-sub">ติดตั้งครั้งเดียว เปิดจากไอคอนบน Desktop / Dock ได้เลย · ครั้งแรก Windows: กด "More info" แล้ว "Run anyway" · Mac: คลิกขวาที่แอป แล้วเลือก "Open" · <a href="https://github.com/ameen2547/ace-live-tracking-mc/releases/tag/desktop-v1.0.1" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">หน้า Release</a></p>
+          <p class="feat-sub">ติดตั้งครั้งเดียว เปิดจากไอคอนบน Desktop / Dock ได้เลย · ครั้งแรก Windows: กด "More info" แล้ว "Run anyway" · Mac: คลิกขวาที่แอป แล้วเลือก "Open" · <a href="https://github.com/ameen2547/ace-live-tracking-mc/releases/tag/desktop-v1.4.1" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">หน้า Release ล่าสุด (Desktop 1.4.1)</a></p>
           <div class="feat-row" id="featDeskInstallers" style="margin-top:12px"></div>
         </section>
         <section class="feat-card">
@@ -8494,7 +8511,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
               เปิด ACE LIVE Tracking จากหน้าจอมือถือ
             </h2>
             <p class="mt-1 text-sm text-slate-300">
-              ใช้ Google Apps Script URL เดิม แล้วเพิ่มทางลัดไว้ที่หน้าจอหลัก
+              เลือกเพิ่มทางลัดเว็บไว้ที่หน้าจอหลัก หรือดาวน์โหลดแอป Android (APK)
             </p>
           </div>
         </div>
@@ -8519,9 +8536,12 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
           </div>
         </div>
         <p class="mt-3 rounded-lg bg-amber-950/40 p-3 text-xs leading-relaxed text-amber-200">
-          การทำงานนี้เพิ่มทางลัดไปยังเว็บแอป GAS และต้องเชื่อมต่ออินเทอร์เน็ต ไม่ได้ดาวน์โหลด APK
-          หรือแอปจาก App Store
+          ทางลัดเว็บจะเปิด Google Apps Script และต้องเชื่อมต่ออินเทอร์เน็ต ส่วน APK ใช้ติดตั้งแอป Android โดยตรง
+          · iPhone/iPad ให้เปิดเว็บแอปผ่าน Safari แล้วเพิ่มไว้ที่หน้าจอโฮม
         </p>
+        <a id="androidApkDownloadLink" href="https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Android-1.1.0.apk" target="_blank" rel="noopener noreferrer" download class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-900/40 px-4 py-3 text-sm font-bold text-emerald-200 hover:bg-emerald-800/60">
+          <i class="fa-brands fa-android"></i> ดาวน์โหลดแอป Android 1.1.0 (.apk)
+        </a>
         <div class="mt-4 flex justify-end">
           <button
             type="button"
@@ -9776,14 +9796,15 @@ function featRpLoad() {
   featCall('getSummaryData', [month], done, function (m) { featError('featRpPreview', m); });
 }
 function featRpStatus(entry) {
-  if (!entry) return { label: 'ไม่มีข้อมูล', key: 'none', diamonds: 0 };
+  if (!entry) return { label: 'ไม่มีข้อมูล', key: 'none', diamonds: 0, adjustment: 0 };
   var raw = String(entry.value == null ? '' : entry.value).trim().toUpperCase();
   var dm = Number(entry.diamonds) || 0;
-  if (raw === 'OFF' || entry.status === 'OFF') return { label: 'OFF', key: 'off', diamonds: 0 };
-  if (raw === 'HOLIDAY' || entry.status === 'HOLIDAY') return { label: 'HOLIDAY', key: 'off', diamonds: 0 };
-  if (dm > 0) return { label: 'LIVE', key: 'live', diamonds: dm };
-  if (raw === '0') return { label: '0', key: 'zero', diamonds: 0 };
-  return { label: 'ไม่มีข้อมูล', key: 'none', diamonds: 0 };
+  var adjustment = Number(entry.adjustment) || 0;
+  if (raw === 'OFF' || entry.status === 'OFF') return { label: 'OFF', key: 'off', diamonds: 0, adjustment: adjustment };
+  if (raw === 'HOLIDAY' || entry.status === 'HOLIDAY') return { label: 'HOLIDAY', key: 'off', diamonds: 0, adjustment: adjustment };
+  if (dm > 0) return { label: 'LIVE', key: 'live', diamonds: dm, adjustment: adjustment };
+  if (raw === '0') return { label: '0', key: 'zero', diamonds: 0, adjustment: adjustment };
+  return { label: 'ไม่มีข้อมูล', key: 'none', diamonds: 0, adjustment: adjustment };
 }
 /** Everything both outputs need, computed once from getSummaryData. */
 function featRpContext() {
@@ -9890,9 +9911,9 @@ function featRpBuild(root, c) {
     }).join('') + '</div></div>');
     var rows = c.vjs.slice().sort(function (a, b) { return b.today.diamonds - a.today.diamonds || b.upto - a.upto; }).map(function (v, i) {
       var pct = v.target ? Math.round((v.upto / v.target) * 100) : 0;
-      return '<tr><td class="rp-rank">#' + (i + 1) + '</td><td><b>' + featEsc(v.name) + '</b></td><td class="rp-tt">' + featEsc(v.tiktok || '-') + '</td><td class="c"><span class="rp-st ' + v.today.key + '">' + featEsc(v.today.label) + '</span></td><td class="r">' + dm(v.today.diamonds, 'rp-green') + '</td><td class="r">' + dm(v.upto) + '</td><td class="r">' + featRpN(v.target) + FEAT_DM + '</td><td class="c rp-pct">' + pct + '%</td></tr>';
+      return '<tr><td class="rp-rank">#' + (i + 1) + '</td><td><b>' + featEsc(v.name) + '</b></td><td class="rp-tt">' + featEsc(v.tiktok || '-') + '</td><td class="c"><span class="rp-st ' + v.today.key + '">' + featEsc(v.today.label) + '</span></td><td class="r">' + dm(v.today.diamonds, 'rp-green') + '</td><td class="r">' + dm(v.today.adjustment, 'rp-amt') + '</td><td class="r">' + dm(v.upto) + '</td><td class="r">' + featRpN(v.target) + FEAT_DM + '</td><td class="c rp-pct">' + pct + '%</td></tr>';
     });
-    table((top.length ? '2' : '1') + '. รายละเอียด VJ ประจำวันที่ ' + c.day + ' (DAILY VJ DETAIL)', '<tr><th>#</th><th>ชื่อ VJ</th><th>TikTok ID</th><th class="c">สถานะ</th><th class="r">ยอดวันนี้</th><th class="r">สะสมเดือน</th><th class="r">เป้า KPI</th><th class="c">% สำเร็จ</th></tr>', rows);
+    table((top.length ? '2' : '1') + '. รายละเอียด VJ ประจำวันที่ ' + c.day + ' (DAILY VJ DETAIL)', '<tr><th>#</th><th>ชื่อ VJ</th><th>TikTok ID</th><th class="c">สถานะ</th><th class="r">ยอดวันนี้</th><th class="r">หารส่วนต่าง</th><th class="r">สะสมเดือน</th><th class="r">เป้า KPI</th><th class="c">% สำเร็จ</th></tr>', rows);
   } else {
     var top10 = sorted.filter(function (v) { return v.total > 0; }).slice(0, 10);
     if (top10.length) block('<div><h3 class="rp-h">1. อันดับ TOP VJ ของทีม (TEAM VJ LEADERBOARD)</h3><div class="rp-top">' + top10.map(function (v, i) {
@@ -10193,15 +10214,30 @@ featState.curPage = '';
     var out = ar.apply(this, arguments);
     if (!featState.deepChecked && loggedUserInfo && loggedUserInfo.sessionToken) {
       featState.deepChecked = true;
+      var deadline = Date.now() + 40000, stopped = false, pollTimer = null, deadlineTimer = null;
+      var events = ['pointerdown', 'touchstart', 'keydown', 'input', 'change'];
+      var stopRestore = function () {
+        if (stopped) return;
+        stopped = true;
+        if (pollTimer) clearTimeout(pollTimer);
+        if (deadlineTimer) clearTimeout(deadlineTimer);
+        events.forEach(function (name) { document.removeEventListener(name, stopRestore, true); });
+      };
+      events.forEach(function (name) { document.addEventListener(name, stopRestore, true); });
       try {
         google.script.url.getLocation(function (loc) {
           var p = loc && loc.parameter && loc.parameter.page;
-          if (!p || !/^[A-Za-z]{2,30}$/.test(p)) return;
-          // The app opens its default page after login; open the linked page after that, and once more if it got replaced.
-          var go = function () { if (featState.curPage !== p) { try { switchNavPage(p); } catch (e) {} } };
-          setTimeout(go, 1500); setTimeout(go, 4000);
+          if (stopped || Date.now() >= deadline || !p || !/^[A-Za-z]{2,30}$/.test(p)) return stopRestore();
+          var go = function () {
+            if (stopped) return;
+            if (!loggedUserInfo || !loggedUserInfo.sessionToken || Date.now() >= deadline) return stopRestore();
+            if (featState.curPage !== p) { try { switchNavPage(p); } catch (e) {} }
+            pollTimer = setTimeout(go, Math.min(350, Math.max(0, deadline - Date.now())));
+          };
+          go();
         });
-      } catch (e) {}
+      } catch (e) { stopRestore(); }
+      deadlineTimer = setTimeout(stopRestore, Math.max(0, deadline - Date.now()));
     }
     return out;
   };
@@ -10870,6 +10906,141 @@ function featCopyAppLink() {
         if (document.readyState === 'loading')
           document.addEventListener('DOMContentLoaded', start, { once: true });
         else start();
+      })();
+    </script>
+    <script>
+      (function () {
+        function detectPlatform() {
+          var ua = navigator.userAgent || '', bridge = window.aceDesktopBridge || window.aceDesktop || window.electronAPI || null;
+          var uaDesktop = /Electron|ACE[- ]LIVE[- ]Tracking Desktop|ACE LIVE Desktop/i.test(ua);
+          var desktop = uaDesktop || !!bridge || !!window.__TAURI__;
+          if (desktop) {
+            var version = (bridge && (bridge.version || bridge.appVersion)) || window.aceDesktopVersion || '1.4.1';
+            return { label: 'แอป Desktop ' + version, colour: 'green', icon: 'fa-desktop' };
+          }
+          var mobile = /Android|iPhone|iPod|iPad|Mobile|Windows Phone/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua));
+          if (mobile) {
+            var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua));
+            var android = /Android/i.test(ua);
+            var installed = !!navigator.standalone || window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || !!window.ReactNativeWebView;
+            var nativeWebView = /ACE[- ]LIVE[- ]Tracking (iOS|Android|Mobile)|; wv\)/i.test(ua) || (ios && /AppleWebKit/i.test(ua) && !/(Safari|CriOS|FxiOS|EdgiOS|OPiOS)/i.test(ua));
+            if (window.ReactNativeWebView || nativeWebView) return { label: 'แอปมือถือ ' + (ios ? 'iPhone' : android ? 'Android' : ''), colour: 'yellow', icon: 'fa-mobile-screen' };
+            return { label: installed ? 'แอปมือถือ ' + (ios ? 'iPhone' : android ? 'Android' : '') : 'เว็บไซต์บนมือถือ', colour: 'yellow', icon: 'fa-mobile-screen' };
+          }
+          return { label: 'เว็บไซต์', colour: 'blue', icon: 'fa-globe' };
+        }
+        function updatePlatformBadge() {
+          var badge = document.getElementById('headerPlatformBadge');
+          if (!badge) return;
+          var platform = detectPlatform(), styles = {
+            green: 'border-emerald-500/70 bg-emerald-900/50 text-emerald-300',
+            blue: 'border-blue-500/70 bg-blue-900/50 text-blue-300',
+            yellow: 'border-amber-500/70 bg-amber-900/50 text-amber-300'
+          };
+          badge.className = 'rounded-full border px-3 py-0.5 text-[10px] sm:text-xs font-bold whitespace-nowrap ' + styles[platform.colour];
+          badge.innerHTML = '<i class="fa-solid ' + platform.icon + ' mr-1" aria-hidden="true"></i>';
+          badge.appendChild(document.createTextNode(platform.label));
+          badge.title = 'กำลังใช้งานผ่าน ' + platform.label;
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', updatePlatformBadge, { once: true });
+        else updatePlatformBadge();
+      })();
+    </script>
+    <script>
+      (function () {
+        var bases = {}, shares = {}, selected = {}, signature = '', initialized = false;
+        function rowKey(vj, index) { return String(vj.row || vj.vjName || index); }
+        function amount(value) { var n = parseDiamondInput(value); return n == null ? 0 : n; }
+        function ensureMembers() {
+          var next = [document.getElementById('teamSelect') && document.getElementById('teamSelect').value, document.getElementById('dateSelect') && document.getElementById('dateSelect').value, document.getElementById('headerSheetSelect') && document.getElementById('headerSheetSelect').value].join(':') + '|' + currentVJs.map(function (v, i) { return rowKey(v, i) + ':' + v.vjName; }).join('|');
+          if (next !== signature) {
+            signature = next; bases = {}; shares = {}; selected = {};
+            currentVJs.forEach(function (v, i) { var k = rowKey(v, i); bases[k] = v.value; selected[k] = true; });
+            var target = document.getElementById('liveTotalInput'); if (target) target.value = '';
+          } else if (!initialized && currentVJs.length) {
+            currentVJs.forEach(function (v, i) { var k = rowKey(v, i); bases[k] = v.value; selected[k] = true; });
+          }
+          initialized = true;
+          renderReconcileMembers();
+        }
+        function baseTotal() { return currentVJs.reduce(function (n, v, i) { return n + amount(bases[rowKey(v, i)]); }, 0); }
+        function liveTotal() { var raw = document.getElementById('liveTotalInput'); return raw && raw.value !== '' ? Number(raw.value) : null; }
+        function setShareIndicators() {
+          currentVJs.forEach(function (v, i) {
+            var k = rowKey(v, i), share = Number(shares[k] || 0), input = document.getElementById('vj_input_' + i);
+            v.adjustmentAmount = share;
+            var tag = document.getElementById('reconcileShare_' + i);
+            if (tag) { tag.textContent = share ? (share > 0 ? '+' : '') + share.toLocaleString() : ''; tag.classList.toggle('hidden', !share); }
+            if (input) input.value = v.value == null ? '' : v.value;
+          });
+        }
+        function renderReconcileMembers() {
+          var list = document.getElementById('reconcileMemberList'); if (!list) return;
+          list.innerHTML = currentVJs.map(function (v, i) {
+            var k = rowKey(v, i), share = Number(shares[k] || 0), checked = selected[k] !== false;
+            return '<label class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold ' + (checked ? 'border-purple-400 bg-purple-900/70 text-white' : 'border-slate-600 bg-slate-950 text-slate-400') + '"><input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="toggleReconcileMember(' + i + ',this.checked)" class="accent-purple-500"><span>' + escapeHtml(v.vjName) + '</span>' + (share ? '<b class="text-amber-300">' + (share > 0 ? '+' : '') + share.toLocaleString() + '</b>' : '') + '</label>';
+          }).join('');
+        }
+        window.updateReconcilePreview = function () {
+          ensureMembers();
+          var total = currentVJs.reduce(function (n, v) { return n + amount(v.value); }, 0), target = liveTotal(), diff = target == null || !Number.isFinite(target) ? null : target - total;
+          var totalEl = document.getElementById('liveMembersTotal'), diffEl = document.getElementById('liveDifference'), hint = document.getElementById('liveDifferenceHint'), box = document.getElementById('liveDifferenceBox');
+          if (totalEl) totalEl.textContent = total.toLocaleString();
+          if (diffEl) diffEl.textContent = (diff == null ? '—' : (diff > 0 ? '+' : '') + diff.toLocaleString());
+          if (hint) hint.textContent = diff == null ? 'กรอกยอดไลฟ์เพื่อเทียบยอด' : diff === 0 ? 'ตรงกันพอดี' : diff > 0 ? 'ยอดสมาชิกยังขาด' : 'ยอดสมาชิกเกินยอดไลฟ์';
+          if (diffEl) diffEl.className = 'mt-1 text-xl font-bold ' + (diff == null ? 'text-purple-200' : diff === 0 ? 'text-emerald-300' : diff > 0 ? 'text-amber-300' : 'text-rose-300');
+          if (box) box.classList.toggle('ring-1', diff != null && diff !== 0);
+          setShareIndicators(); renderReconcileMembers();
+        };
+        window.calculateLiveTotal = function () {
+          window.updateReconcilePreview();
+          var diff = liveTotal() == null ? NaN : liveTotal() - currentVJs.reduce(function (n, v) { return n + amount(v.value); }, 0);
+          if (!Number.isFinite(diff)) return showFormStatusModal('กรุณากรอกยอดรวมจากไลฟ์', 'ระบุยอดรวมจากไลฟ์ก่อนคำนวณ', 'warning');
+          showToast(diff === 0 ? 'ยอดรวมตรงกันพอดี' : 'ส่วนต่าง: ' + (diff > 0 ? '+' : '') + diff.toLocaleString(), diff === 0 ? 'success' : 'info');
+        };
+        window.toggleReconcileMember = function (index, checked) { var v = currentVJs[index]; if (!v) return; selected[rowKey(v, index)] = !!checked; renderReconcileMembers(); };
+        window.selectReconcileMembers = function (checked) { currentVJs.forEach(function (v, i) { selected[rowKey(v, i)] = !!checked; }); renderReconcileMembers(); };
+        function resetShares() {
+          currentVJs.forEach(function (v, i) { var k = rowKey(v, i); v.value = bases[k]; shares[k] = 0; v.adjustmentAmount = 0; });
+          setShareIndicators();
+        }
+        window.divideLiveDifference = function () {
+          ensureMembers();
+          var target = liveTotal(), total = baseTotal(), diff = target == null ? NaN : target - total;
+          if (!Number.isFinite(diff)) return showFormStatusModal('กรุณากรอกยอดรวมจากไลฟ์', 'ระบุยอดรวมจากไลฟ์ก่อนหารส่วนต่าง', 'warning');
+          var recipients = currentVJs.map(function (v, i) { return { v: v, i: i, key: rowKey(v, i) }; }).filter(function (x) { return selected[x.key] !== false; });
+          if (!recipients.length) return showFormStatusModal('ยังไม่ได้เลือกสมาชิก', 'เลือกสมาชิกอย่างน้อย 1 คนเพื่อหารส่วนต่าง', 'warning');
+          if (!Number.isInteger(diff)) return showFormStatusModal('ส่วนต่างต้องเป็นจำนวนเต็ม', 'กรุณาปรับยอดให้เป็นจำนวนเต็มก่อนหาร', 'warning');
+          resetShares();
+          var each = Math.trunc(diff / recipients.length), remainder = diff - each * recipients.length, direction = remainder < 0 ? -1 : 1;
+          var planned = recipients.map(function (x, i) { var split = each + (i < Math.abs(remainder) ? direction : 0); return { member: x, split: split, finalValue: amount(bases[x.key]) + split }; });
+          var invalid = planned.filter(function (x) { return x.finalValue < 0; })[0];
+          if (invalid) return showFormStatusModal('หารส่วนต่างไม่ได้', 'การหักส่วนต่างจะทำให้ยอดของ ' + invalid.member.v.vjName + ' ติดลบ กรุณาเลือกสมาชิกอื่น', 'warning');
+          planned.forEach(function (x) { shares[x.member.key] = x.split; x.member.v.value = x.finalValue; x.member.v.liveTotal = target; });
+          setShareIndicators(); if (typeof updateReportText === 'function') updateReportText(); window.updateReconcilePreview();
+        };
+        window.clearLiveDifference = function () { ensureMembers(); resetShares(); if (typeof updateReportText === 'function') updateReportText(); window.updateReconcilePreview(); showToast('ล้างการหารแล้ว', 'success'); };
+        var originalRender = renderVJList;
+        renderVJList = function () { originalRender.apply(this, arguments); ensureMembers(); window.updateReconcilePreview(); };
+        var originalUpdate = updateReportText;
+        updateReportText = function () { var result = originalUpdate.apply(this, arguments); if (document.getElementById('liveReconcilePanel')) { var target = liveTotal(), split = currentVJs.reduce(function (n, v) { return n + Number(v.adjustmentAmount || 0); }, 0), textarea = document.getElementById('reportTextarea'); if (target != null && textarea) { var th = textarea.getAttribute('data-th') || '', cn = textarea.getAttribute('data-cn') || ''; textarea.setAttribute('data-th', th + '\n🔎 ยอดรวมทั้งหมดจากไลฟ์: ' + target.toLocaleString() + ' 💎\n➗ หารส่วนต่าง: ' + split.toLocaleString() + ' 💎'); textarea.setAttribute('data-cn', cn + '\n🔎 直播总额：' + target.toLocaleString() + ' 💎\n➗ 分摊差额：' + split.toLocaleString() + ' 💎'); textarea.value = 'TH' === activeTab ? textarea.getAttribute('data-th') : textarea.getAttribute('data-cn'); } window.updateReconcilePreview(); } return result; };
+        function clearBeforeEdit(action) { resetShares(); currentVJs.forEach(function (v, i) { bases[rowKey(v, i)] = v.value; }); action(); currentVJs.forEach(function (v, i) { bases[rowKey(v, i)] = v.value; }); }
+        var originalInput = onVJInputChange;
+        onVJInputChange = function (index, value) { clearBeforeEdit(function () { originalInput(index, value); }); var input = document.getElementById('vj_input_' + index); if (input) input.value = value; window.updateReconcilePreview(); };
+        var originalQuickSet = quickSetVJ;
+        quickSetVJ = function (index, status) { clearBeforeEdit(function () { originalQuickSet(index, status); }); window.updateReconcilePreview(); };
+        var originalSetAll = setAllValue;
+        setAllValue = function (value) { clearBeforeEdit(function () { originalSetAll(value); }); window.updateReconcilePreview(); };
+        var originalSave = saveData;
+        saveData = function () {
+          ensureMembers();
+          var target = liveTotal();
+          if (target == null || !Number.isInteger(target) || target < 0) return showFormStatusModal('กรุณาตรวจสอบยอดไลฟ์', 'กรอกยอดรวมจากไลฟ์เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไปก่อนบันทึก', 'error');
+          var total = currentVJs.reduce(function (n, v) { return n + amount(v.value); }, 0), diff = target - total;
+          if (diff !== 0 && !window.confirm('ยอดสมาชิก ' + total.toLocaleString() + ' ยังไม่ตรงกับยอดไลฟ์ ' + target.toLocaleString() + ' (ส่วนต่าง ' + (diff > 0 ? '+' : '') + diff.toLocaleString() + ') ต้องการบันทึกต่อหรือไม่?')) return;
+          currentVJs.forEach(function (v) { v.liveTotal = target; v.adjustmentAmount = Number(v.adjustmentAmount || 0); });
+          return originalSave.apply(this, arguments);
+        };
       })();
     </script>
   </body>
