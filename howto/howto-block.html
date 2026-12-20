@@ -1,0 +1,188 @@
+<!-- ACE HOW-TO GUIDE PAGE (paste before the LAST </body> of Index.html) -->
+<script id="ace-howto-js">
+(function () {
+  if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { return void setTimeout(arguments.callee, 60); }
+  if (window.__aceHowto) return; window.__aceHowto = true;
+  var IMG = 'https://raw.githubusercontent.com/ameen2547/ace-live-tracking-mc/claude/project-thread-g23k1f/howto/';
+  var ALL = ['SUPER_ADMIN', 'ADMIN', 'OP'], BOSS = ['SUPER_ADMIN'];
+  var SECTIONS = [
+    { id: 'start', title: 'เริ่มต้นใช้งาน', sub: 'เมนู การค้นหา และการใช้บนมือถือ' },
+    { id: 'daily', title: 'งานประจำวันของ MC', sub: 'กรอกยอด คำนวณยอดเกม และแลกกะ' },
+    { id: 'report', title: 'ดูยอดและรายงาน', sub: 'Dashboard อันดับ KPI และไฟล์รายงาน' },
+    { id: 'account', title: 'บัญชีและแอป', sub: 'ออกจากระบบ อัปเดตเวอร์ชัน และติดตั้งแอป' },
+    { id: 'boss', title: 'สำหรับหัวหน้า (SUPER_ADMIN)', sub: 'ปิดยอดรายวันและจัดการผู้ใช้' }
+  ];
+  var G = [
+    { sec: 'start', img: 'start', title: 'หน้าจอหลักและเมนู', page: 'form', roles: ALL, steps: [
+      'เมนูอยู่ด้านซ้าย กดชื่อเมนูเพื่อเปิดหน้า (กด Alt+เลข ตามป้ายข้างเมนูได้)',
+      'ปุ่ม "ค้นหา" หรือกด Ctrl+K เพื่อพิมพ์หาเมนูหรือชื่อ VJ',
+      'เลือกเดือนที่ต้องการดูจากช่องเดือนด้านบน',
+      'เปลี่ยนภาษา ไทย / English / 中文',
+      'ปุ่ม "คู่มือ / Guide" เปิดคู่มือฉบับเต็มแบบ PDF'] },
+    { sec: 'start', img: 'm-menu', mobile: 1, title: 'ใช้บนมือถือ', page: 'form', roles: ALL, steps: [
+      'แถบล่างมีเมนูที่ใช้บ่อย กด "เมนู" เพื่อดูเมนูทั้งหมด',
+      'พิมพ์ในช่อง "ค้นหาเมนู" เพื่อหาเมนูได้เร็ว',
+      'เมนูแบ่งเป็นกลุ่ม งานหลัก / รายงาน / ตั้งค่า'] },
+    { sec: 'daily', img: 'form', title: 'บันทึกยอด VJ ประจำวัน', page: 'form', roles: ALL, steps: [
+      'เลือกทีม / ห้อง LIVE',
+      'เลือกวันที่ (รอบวันตัดยอด 08.00 น.)',
+      'กรอกข้อมูล LIVE: ชื่อ OP, บัญชี LIVE, จำนวนเบรก, ชั่วโมง และห้อง Studio',
+      'กรอกยอด Diamond ของ VJ แต่ละคน หรือกด OFF / HOLIDAY (กด Enter เพื่อไปช่องถัดไป)',
+      'เลื่อนลงล่างสุด กด "บันทึกและกดส่งยอด" (หรือ Ctrl+S) แล้วคัดลอกข้อความสรุปด้านขวาไปส่งต่อ'],
+      tip: 'ถ้าเน็ตหลุด ระบบเก็บยอดไว้ในเครื่องและส่งให้เองเมื่อออนไลน์' },
+    { sec: 'daily', img: 'm-form', mobile: 1, title: 'บันทึกยอดบนมือถือ', page: 'form', roles: ALL, steps: [
+      'แตะช่องยอดของ VJ แล้วพิมพ์ตัวเลข หรือแตะ OFF / HOLIDAY',
+      'แตะ "เมนู" ที่แถบล่างเพื่อไปหน้าอื่น'] },
+    { sec: 'daily', img: 'calc', title: 'คำนวณยอดเกม', page: 'scoreCalc', roles: ALL, steps: [
+      'เลือกทีมและวันที่ แล้วกด "โหลดรายชื่อ"',
+      'ใส่ยอดตั้งต้นของแต่ละคน แล้วกด "+ เกม" หรือ "เบรค" ทุกครั้งที่จบรอบ',
+      'ใส่ยอดรวมทั้งหมดจากไลฟ์ เพื่อหาส่วนต่าง',
+      'กด "คำนวณรวม" ระบบรวมยอดให้ทุกคน',
+      'กด "ส่งไปหน้าบันทึกยอด" ยอดจะไปอยู่ในหน้าบันทึกยอดให้ตรวจแล้วกดบันทึก'] },
+    { sec: 'daily', img: 'm-calc', mobile: 1, title: 'คำนวณยอดเกมบนมือถือ', page: 'scoreCalc', roles: ALL, steps: [
+      'เลือกทีมและวันที่ กด "โหลดรายชื่อ"',
+      'ใช้แท็บ ยอดตั้งต้น / + เกม / เบรค / สรุป ด้านบน'] },
+    { sec: 'daily', img: 'swap', title: 'แลกกะ / ให้คนอื่นรับแทน', page: 'shiftSwap', roles: ALL, steps: [
+      'เลือกกะของคุณ',
+      'เลือกแบบ (ให้รับแทน หรือ แลกกะ) และ MC ที่จะรับกะ',
+      'ใส่เหตุผล',
+      'กด "ส่งคำขอ" แล้วรอหัวหน้าอนุมัติ',
+      'หัวหน้ากด "อนุมัติ" หรือ "ไม่อนุมัติ" ในตารางคำขอ ระบบแก้ชื่อ MC ในตารางให้เอง'] },
+    { sec: 'daily', img: 'schedule', title: 'ตารางงาน MC', page: 'mcSchedule', roles: ALL, steps: [
+      'เลือกเดือน แล้วกด "รีเฟรช"',
+      'ดูว่าแต่ละวันใครเป็น MC ทีมไหน และวันที่ยังไม่มี MC',
+      'กด PDF / Excel / Word ด้านบนเพื่อส่งออกตาราง'] },
+    { sec: 'daily', img: 'notify', title: 'ศูนย์แจ้งเตือน', page: 'notificationCenter', roles: ALL, steps: [
+      'ดูทีมที่ส่งยอดแล้ว และทีมที่ยังไม่ส่งของวันนี้',
+      'ตัวเลขสีแดงบนเมนู คือจำนวนงานที่ยังค้าง'] },
+    { sec: 'report', img: 'dashboard', title: 'Dashboard', page: 'summary', roles: ALL, steps: [
+      'เลือกเดือนที่มุมขวาบนของการ์ด',
+      'ดูเป้าหมายเดือนนี้ ยอดรวม ทีมและ VJ ที่ยอดสูงสุด',
+      'กด Excel / PDF / DOC เพื่อส่งออกสรุป'] },
+    { sec: 'report', img: 'reports', title: 'รายงานยอด / Ranking', page: 'reports', roles: ALL, steps: [
+      'เลือกเดือน ช่วงเวลา (รายวัน / รายสัปดาห์ / รายเดือน) และวัน',
+      'กด "โหลดข้อมูล" เพื่อดูอันดับ VJ และกราฟ',
+      'ดาวน์โหลดเป็น PDF / Excel / Word ได้'] },
+    { sec: 'report', img: 'downloads', title: 'ดาวน์โหลดรายงาน', page: 'downloads', roles: ALL, steps: [
+      'เลือกช่วงเดือนและทีม แล้วกด "โหลดข้อมูล"',
+      'กด Preview PDF / Excel / DOCX เพื่อดาวน์โหลดทั้งเดือน'] },
+    { sec: 'report', img: 'kpi', title: 'KPI', page: 'kpi', roles: ALL, steps: [
+      'ตั้งเป้าหมาย KPI รายทีมหรือรายคน',
+      'ดูกราฟเป้าหมายเทียบยอดจริง และตารางความคืบหน้า'] },
+    { sec: 'account', img: 'account', title: 'จัดการบัญชี', page: 'changePassword', roles: ALL, steps: [
+      'ดูอุปกรณ์ที่ล็อกอินบัญชีนี้อยู่ กด "ออกจากระบบทุกเครื่อง" ถ้าเห็นเครื่องที่ไม่รู้จัก'],
+      tip: 'เปลี่ยนรหัสผ่านและเปิดรหัส 2 ชั้น (2FA) ได้ในหน้านี้' },
+    { sec: 'account', img: 'version', title: 'อัปเดตเวอร์ชัน', page: 'appVersion', roles: ALL, steps: [
+      'กด "ตรวจสอบอีกครั้ง" เพื่อดูว่ามีเวอร์ชันใหม่ไหม',
+      'ถ้ามี กด "อัปเดตเลย" หน้าจะโหลดใหม่ ยอดที่ยังไม่บันทึกให้บันทึกก่อน'] },
+    { sec: 'account', img: 'desktop', title: 'ติดตั้งบน PC / Mac', page: 'desktop', roles: ALL, steps: [
+      'ดาวน์โหลดแอปสำหรับ Windows หรือ Mac',
+      'หรือติดตั้งเป็นแอปจากเบราว์เซอร์ตามขั้นตอนในหน้านี้'] },
+    { sec: 'boss', img: 'daylock', title: 'ปิดยอดรายวัน', page: 'dayLock', roles: BOSS, steps: [
+      'เลือกเดือน ระบบแสดงทุกวันพร้อมจำนวน VJ ที่กรอกแล้ว',
+      'ติ๊กวันที่ต้องการ แล้วกด "อนุมัติและล็อกวันที่เลือก"',
+      'วันที่ล็อกแล้ว MC จะแก้ยอดไม่ได้ ถ้ามีคนแก้ในชีตโดยตรง ระบบจะแจ้งเตือน'] },
+    { sec: 'boss', img: 'users', title: 'จัดการผู้ใช้', page: 'users', roles: BOSS, steps: [
+      'กด "เพิ่มผู้ใช้" เพื่อสร้างบัญชี MC / OP',
+      'ค้นหาและกรองตาม Role เพื่อแก้ไข รีเซ็ตรหัสผ่าน หรือปิดบัญชี'] }
+  ];
+
+  var st = document.createElement('style'); st.id = 'ace-howto-style';
+  st.textContent = '#pageHowto .ht-hero{background:linear-gradient(125deg,#35104f,#64269a 65%,#853ab0);color:#fff;border-radius:20px;padding:26px 24px;box-shadow:0 10px 30px #34135b22}' +
+    '#pageHowto .ht-hero h2{font-size:clamp(22px,4vw,32px);font-weight:800;margin:0 0 6px;line-height:1.2}#pageHowto .ht-hero p{margin:0;color:#f1e6fc;max-width:70ch}' +
+    '#pageHowto .ht-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}#pageHowto .ht-nav button,#pageHowto .ht-nav a{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #ffffff55;background:#ffffff1a;color:#fff;font-weight:700;font-size:.85rem;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}' +
+    '#pageHowto .ht-nav button:hover,#pageHowto .ht-nav a:hover{background:#ffffff33}' +
+    '#pageHowto .ht-sec{margin-top:26px}#pageHowto .ht-sec h3{font-size:1.3rem;font-weight:800;color:#45146f;margin:0}#pageHowto .ht-sec>p{color:#71647f;margin:2px 0 12px}' +
+    '#pageHowto .ht-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}' +
+    '#pageHowto .ht-card{background:#fff;border:1px solid #e7ddf0;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px #34135b0f;display:flex;flex-direction:column}' +
+    '#pageHowto .ht-shot{all:unset;cursor:zoom-in;display:block;background:#1e0b3a;position:relative}#pageHowto .ht-shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}' +
+    '#pageHowto .ht-card.mob .ht-shot img{object-fit:contain}#pageHowto .ht-shot:focus-visible{outline:3px solid #a855f7;outline-offset:-3px}' +
+    '#pageHowto .ht-tag{position:absolute;right:8px;bottom:8px;background:#000a;color:#fff;font-size:.7rem;border-radius:6px;padding:2px 8px}' +
+    '#pageHowto .ht-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}#pageHowto .ht-body h4{margin:0;font-size:1.05rem;font-weight:800;color:#32104c}' +
+    '#pageHowto .ht-steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:6px}' +
+    '#pageHowto .ht-steps li{counter-increment:s;position:relative;padding-left:32px;font-size:.88rem;color:#3b2b4f;line-height:1.5}' +
+    '#pageHowto .ht-steps li:before{content:counter(s);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#1e0b3a;font-weight:800;font-size:.75rem;display:grid;place-items:center}' +
+    '#pageHowto .ht-tip{font-size:.8rem;background:#fff8de;border-left:3px solid #e3a90b;color:#594318;border-radius:8px;padding:6px 10px}' +
+    '#pageHowto .ht-open{margin-top:auto;align-self:flex-start;min-height:38px;padding:0 14px;border-radius:10px;border:0;background:#5b168f;color:#fff;font-weight:700;font-size:.85rem;cursor:pointer}' +
+    '#aceHowtoBox{position:fixed;inset:0;z-index:100000;background:#120a22f2;color:#fff;display:none;flex-direction:column}#aceHowtoBox.on{display:flex}' +
+    '#aceHowtoBox .hb-bar{display:flex;gap:8px;align-items:center;padding:8px 12px;flex-wrap:wrap}#aceHowtoBox .hb-bar strong{flex:1;min-width:160px}' +
+    '#aceHowtoBox .hb-bar button{font:inherit;min-height:44px;padding:0 14px;border:1px solid #6b5a94;border-radius:8px;background:#2b1a4d;color:#fff;cursor:pointer}' +
+    '#aceHowtoBox .hb-main{flex:1;overflow:auto;display:flex;gap:16px;padding:0 12px 12px;align-items:flex-start}#aceHowtoBox .hb-img{flex:1;text-align:center}#aceHowtoBox .hb-img img{max-width:100%;height:auto;border-radius:8px}' +
+    '#aceHowtoBox .hb-steps{width:320px;flex:none;background:#2b1a4d;border-radius:12px;padding:14px}#aceHowtoBox .hb-steps li{color:#f1ecfb}' +
+    '@media(max-width:800px){#aceHowtoBox .hb-main{flex-direction:column}#aceHowtoBox .hb-steps{width:auto;align-self:stretch}#aceHowtoBox .hb-bar strong{flex:1 0 100%}}' +
+    '#aceHowtoBox .ht-steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:8px}#aceHowtoBox .ht-steps li{counter-increment:s;position:relative;padding-left:32px;font-size:.92rem;line-height:1.5}' +
+    '#aceHowtoBox .ht-steps li:before{content:counter(s);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#1e0b3a;font-weight:800;font-size:.75rem;display:grid;place-items:center}';
+  document.head.appendChild(st);
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function role() { try { return String((loggedUserInfo && loggedUserInfo.role) || ''); } catch (e) { return ''; } }
+  function visible() { var r = role(); return G.filter(function (g) { return g.roles.indexOf(r) >= 0 || (r && ALL.indexOf(r) < 0 && g.roles === ALL); }); }
+  function steps(g) { return '<ol class="ht-steps">' + g.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>'; }
+
+  var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+  FEAT_PAGES.howto = { btn: 'navBtnHowto', page: 'pageHowto', roles: ['SUPER_ADMIN', 'ADMIN', 'OP'], load: function () { render(); } };
+  var main = document.getElementById('mainAppContent');
+  if (main && !document.getElementById('pageHowto')) {
+    var div = document.createElement('div'); div.id = 'pageHowto'; div.className = 'hidden'; main.appendChild(div);
+  }
+  var after = document.getElementById('navBtnAppVersion') || document.getElementById('navBtnChangePassword');
+  if (after && !document.getElementById('navBtnHowto')) {
+    var b = document.createElement('button'); b.id = 'navBtnHowto'; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+    b.setAttribute('onclick', "switchNavPage('howto')");
+    b.innerHTML = '<i class="fa-solid fa-circle-question text-base"></i><span>วิธีใช้งาน</span>';
+    after.parentNode.insertBefore(b, after.nextSibling);
+  }
+  try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+
+  var list = [];
+  function render() {
+    var host = document.getElementById('pageHowto'); if (!host) return;
+    list = visible();
+    var secs = SECTIONS.filter(function (s) { return list.some(function (g) { return g.sec === s.id; }); });
+    var guide = document.getElementById('aceGuideLink');
+    var html = '<section class="ht-hero"><h2><i class="fa-solid fa-circle-question"></i> วิธีใช้งาน ACE LIVE Tracking</h2>' +
+      '<p>ภาพหน้าจอจริงพร้อมขั้นตอน ตัวเลขสีส้มในภาพตรงกับขั้นตอนด้านล่าง แตะภาพเพื่อขยาย ชื่อและยอดในภาพเป็นข้อมูลตัวอย่าง</p><div class="ht-nav">' +
+      secs.map(function (s) { return '<button type="button" data-ht-go="' + s.id + '">' + esc(s.title) + '</button>'; }).join('') +
+      (guide && guide.href ? '<a href="' + esc(guide.href) + '" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> คู่มือฉบับเต็ม</a>' : '') + '</div></section>';
+    secs.forEach(function (s) {
+      html += '<section class="ht-sec" id="ht-sec-' + s.id + '"><h3>' + esc(s.title) + '</h3><p>' + esc(s.sub) + '</p><div class="ht-grid">';
+      list.forEach(function (g, i) {
+        if (g.sec !== s.id) return;
+        html += '<article class="ht-card' + (g.mobile ? ' mob' : '') + '"><button type="button" class="ht-shot" data-ht-i="' + i + '" aria-label="ขยายภาพ ' + esc(g.title) + '">' +
+          '<img loading="lazy" src="' + IMG + g.img + '.jpg" alt=""><span class="ht-tag">' + (g.mobile ? 'มือถือ' : 'คอมพิวเตอร์') + ' · แตะเพื่อขยาย</span></button>' +
+          '<div class="ht-body"><h4>' + esc(g.title) + '</h4>' + steps(g) + (g.tip ? '<div class="ht-tip">' + esc(g.tip) + '</div>' : '') +
+          (FEAT_PAGES[g.page] || document.querySelector('[onclick="switchNavPage(\'' + g.page + '\')"]') ? '<button type="button" class="ht-open" data-ht-page="' + g.page + '">เปิดหน้านี้ <i class="fa-solid fa-arrow-right"></i></button>' : '') + '</div></article>';
+      });
+      html += '</div></section>';
+    });
+    host.innerHTML = html;
+    host.onclick = function (e) {
+      var t = e.target.closest('[data-ht-i],[data-ht-go],[data-ht-page]'); if (!t) return;
+      if (t.hasAttribute('data-ht-i')) return show(+t.getAttribute('data-ht-i'));
+      if (t.hasAttribute('data-ht-go')) { var s = document.getElementById('ht-sec-' + t.getAttribute('data-ht-go')); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      switchNavPage(t.getAttribute('data-ht-page'));
+    };
+  }
+
+  var box, k = 0;
+  function show(i) {
+    if (!list.length) return;
+    k = (i + list.length) % list.length;
+    if (!box) {
+      box = document.createElement('div'); box.id = 'aceHowtoBox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.tabIndex = -1;
+      box.innerHTML = '<div class="hb-bar"><strong id="hbTitle"></strong><button type="button" data-hb="-1">ก่อนหน้า</button><button type="button" data-hb="1">ถัดไป</button><button type="button" data-hb="0">ปิด</button></div>' +
+        '<div class="hb-main"><div class="hb-img"><img id="hbImg" alt=""></div><div class="hb-steps" id="hbSteps"></div></div>';
+      document.body.appendChild(box);
+      box.onclick = function (e) { var b = e.target.closest('[data-hb]'); if (!b) return; var d = +b.getAttribute('data-hb'); if (d) show(k + d); else close(); };
+      box.onkeydown = function (e) { if (e.key === 'ArrowLeft') show(k - 1); else if (e.key === 'ArrowRight') show(k + 1); else if (e.key === 'Escape') close(); };
+    }
+    var g = list[k];
+    document.getElementById('hbTitle').textContent = g.title + ' (' + (k + 1) + '/' + list.length + ')';
+    var img = document.getElementById('hbImg'); img.src = IMG + g.img + '.jpg'; img.alt = g.title;
+    document.getElementById('hbSteps').innerHTML = steps(g) + (g.tip ? '<p style="margin:10px 0 0;color:#fde68a;font-size:.85rem">' + esc(g.tip) + '</p>' : '');
+    box.querySelector('.hb-main').scrollTop = 0;
+    box.classList.add('on'); box.focus();
+  }
+  function close() { if (box) box.classList.remove('on'); }
+})();
+</script>
