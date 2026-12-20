@@ -3,11 +3,12 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-15-guide74';
+var APP_BUILD_ = '2026-12-20-badge75';
 var APP_DESKTOP_VERSION_ = '1.4.1';
 var APP_ANDROID_VERSION_ = '1.1.0';
 
 var APP_CHANGELOG_ = [
+  { build: '2026-12-20-badge75', date: '2026-12-20', items: ['แก้โค้ดหน้าต่างยืนยันการแชร์แสดงเป็นตัวหนังสือทับหน้าจอ', 'ป้ายอุปกรณ์บอกแอป Desktop พร้อมเลขรุ่นถูกต้อง และแสดงบนมือถือ', 'เปิดลิงก์ที่แชร์แล้วอยู่หน้าเดิม ไม่เด้งไปหน้าอื่น', 'จัดหัวแอปบนมือถือไม่ให้ล้น'] },
   { build: '2026-12-15-guide74', date: '2026-12-15', items: ['แสดงเวอร์ชันแอป Desktop และ Android ควบคู่กับเวอร์ชันระบบ'] },
   { build: '2026-12-15-guide73', date: '2026-12-15', items: ['ปรับสีปุ่มหัวข้อในคู่มือให้อ่านชัดขึ้น'] },
   { build: '2026-12-15-guide72', date: '2026-12-15', time: '19:30', items: ['แจ้งเตือนให้อัปเดตเว็บและแอปซ้ำเมื่อยังใช้เวอร์ชันเก่า', 'เปิดคู่มือเป็นหน้าต่าง popup ภายในแอป'] },
