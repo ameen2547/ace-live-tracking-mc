@@ -1,0 +1,139 @@
+    <script id="ace-line-oa-summary-js">
+      /* LINE OA per user: my notification switch (account page) + admin summary page (LineOA.gs) */
+      (function () {
+        if (!document.getElementById('ace-loa-css')) {
+          var st = document.createElement('style'); st.id = 'ace-loa-css';
+          st.textContent = '.loa-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}' +
+            '.loa-kpi{background:#faf5ff;border:1px solid #e9d8fd;border-radius:14px;padding:12px 14px}' +
+            '.loa-kpi .l{font-size:.74rem;color:#6b4f94;font-weight:700}.loa-kpi .v{font-size:1.45rem;font-weight:800;color:#3b0764;margin-top:4px}' +
+            '.loa-kpi .s{font-size:.72rem;color:#7c6a99}.loa-tbl{width:100%;font-size:.8rem;border-collapse:collapse}' +
+            '.loa-tbl th{font-size:.72rem;color:#6b4f94;text-align:left;padding:6px 8px;border-bottom:2px solid #ede4fa;white-space:nowrap}' +
+            '.loa-tbl td{padding:6px 8px;border-bottom:1px solid #f1ebfa;white-space:nowrap}.loa-tbl td.n,.loa-tbl th.n{text-align:right}' +
+            '.loa-wrap{overflow-x:auto}.loa-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:.7rem;font-weight:700}' +
+            '.loa-ok{background:#dcfce7;color:#166534}.loa-no{background:#fee2e2;color:#991b1b}.loa-mute{background:#fef3c7;color:#92400e}' +
+            '.loa-spark{display:flex;align-items:flex-end;gap:3px;height:80px;margin-top:6px}.loa-spark div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:1px}' +
+            '.loa-spark i{display:block;border-radius:3px 3px 0 0}.loa-filter{display:flex;gap:6px;flex-wrap:wrap}' +
+            '@media (max-width:640px){.loa-kpis{grid-template-columns:repeat(2,1fr)}.loa-kpi .v{font-size:1.2rem}}';
+          document.head.appendChild(st);
+        }
+        function q(id) { return document.getElementById(id); }
+        function esc(s) { return typeof featEsc === 'function' ? featEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+        function when(iso) {
+          if (!iso) return '-';
+          var d = new Date(iso); if (isNaN(d)) return '-';
+          return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        /* ---- 1) My notifications switch, added under the existing LINE OA card ---- */
+        function addMySwitch() {
+          var body = q('loaBody');
+          if (!body || q('loaMyPrefs') || body.innerHTML.indexOf('✅') < 0) return;
+          var d = document.createElement('div'); d.id = 'loaMyPrefs'; d.style.marginTop = '10px';
+          d.innerHTML = '<label style="display:flex;gap:8px;align-items:center;font-size:.85rem"><input type="checkbox" id="loaMuteChk"> ปิดแจ้งเตือนส่วนตัวทาง LINE ชั่วคราว</label>' +
+            '<div class="feat-note" style="margin-top:6px">คำสั่งในแชท OA: สถานะ · ปิดแจ้งเตือน · เปิดแจ้งเตือน · ยกเลิกผูก</div>';
+          body.appendChild(d);
+          featCall('getMyLineOaPrefs', [], function (r) { q('loaMuteChk').checked = !!(r.prefs && r.prefs.mute); });
+          q('loaMuteChk').onchange = function () {
+            var on = this.checked;
+            featCall('setLineOaPrefs', [{ mute: on }], function () { showToast(on ? 'ปิดแจ้งเตือน LINE แล้ว' : 'เปิดแจ้งเตือน LINE แล้ว', 'success'); });
+          };
+        }
+        setInterval(addMySwitch, 1500);
+
+        /* ---- 2) Admin summary page ---- */
+        (function boot() {
+          if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') return void setTimeout(boot, 80);
+          var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+          var p = { key: 'lineOaSummary', btn: 'navBtnLineOaSummary', page: 'pageLineOaSummary', label: 'สรุป LINE OA', roles: ['SUPER_ADMIN'] };
+          FEAT_PAGES[p.key] = { btn: p.btn, page: p.page, roles: p.roles, load: function () { loaSumLoad(); } };
+          var main = q('mainAppContent');
+          if (main && !q(p.page)) {
+            var div = document.createElement('div');
+            div.id = p.page; div.className = 'hidden space-y-6';
+            div.innerHTML = '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-brands fa-line"></i> สรุป LINE OA รายบุคคล</h2>' +
+              '<p class="feat-sub">ใครผูก LINE แล้ว/ยังไม่ผูก · ข้อความเข้า-ออก · ส่งไม่สำเร็จ · ปิดแจ้งเตือน · ประวัติล่าสุด</p></div>' +
+              '<div class="feat-row"><select id="loaSumDays" class="feat-input" onchange="loaSumLoad()"><option value="1">วันนี้</option><option value="7">7 วัน</option><option value="30" selected>30 วัน</option><option value="90">90 วัน</option></select>' +
+              '<button type="button" class="feat-btn" onclick="loaSumLoad()"><i class="fa-solid fa-rotate"></i> รีเฟรช</button></div></div></section>' +
+              '<div id="loaSumBody" class="space-y-6"></div>';
+            main.appendChild(div);
+          }
+          (function addNav(tries) {
+            var after = q('navBtnPerfMonitor') || q('navBtnAppVersion') || (tries > 40 && q('navBtnDayLock'));
+            if (!after && tries < 80) return void setTimeout(function () { addNav(tries + 1); }, 250);
+            if (after && !q(p.btn)) {
+              var b = document.createElement('button');
+              b.id = p.btn; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+              b.setAttribute('onclick', "switchNavPage('" + p.key + "')");
+              b.innerHTML = '<i class="fa-brands fa-line text-base"></i><span>' + p.label + '</span>';
+              after.parentNode.insertBefore(b, after.nextSibling);
+            }
+            try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+          })(0);
+        })();
+
+        var data = null, filter = 'all';
+        window.loaSumLoad = function () {
+          if (!data) featLoading('loaSumBody', 'กำลังโหลดสรุป LINE OA...');
+          featCall('getLineOaAdminSummary', [Number((q('loaSumDays') || {}).value || 30)], function (r) { data = r; render(); },
+            function (m) { q('loaSumBody').innerHTML = '<section class="feat-card"><div class="feat-note">' + esc(m) + '</div></section>'; });
+        };
+        window.loaSumFilter = function (f) { filter = f; render(); };
+        window.loaSumSend = function (u, name) {
+          var t = prompt('ข้อความ LINE ถึง ' + name);
+          if (!t) return;
+          featCall('sendLineOaToUser', [u, t], function (r) { showToast(r.message, 'success'); loaSumLoad(); });
+        };
+        window.loaSumUnlink = function (u, name) {
+          if (!confirm('ยกเลิกการผูก LINE ของ ' + name + '?')) return;
+          featCall('unlinkLine', [u], function (r) { showToast(r.message, 'success'); loaSumLoad(); });
+        };
+        function kpi(l, v, s) { return '<div class="loa-kpi"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + (s || '&nbsp;') + '</div></div>'; }
+        function render() {
+          var r = data, u = r.users || [], t = r.totals || {};
+          var linked = u.filter(function (x) { return x.linked; }).length;
+          var active = u.filter(function (x) { return !x.disabled; }).length;
+          var muted = u.filter(function (x) { return x.mute; }).length;
+          var warn = [];
+          if (!r.tokenSet) warn.push('ยังไม่ได้ตั้ง LINE_CHANNEL_ACCESS_TOKEN');
+          if (!r.lineEnabled) warn.push('LINE ถูกปิดอยู่ (LINE_ENABLED=false)');
+          if (!r.webhookReady) warn.push('ยังไม่ได้สร้าง Webhook URL (เปิดหน้า บัญชีของฉัน)');
+          var max = 1; (r.daily || []).forEach(function (d) { max = Math.max(max, d.inN + d.outN); });
+          var html = '<section class="feat-card">' + (warn.length ? '<div class="feat-note" style="background:#fef2f2;color:#991b1b;margin-bottom:10px">⚠️ ' + warn.map(esc).join(' · ') + '</div>' : '') +
+            '<div class="loa-kpis">' +
+            kpi('ผูก LINE แล้ว', linked + ' / ' + u.length, Math.round(linked * 100 / Math.max(1, u.length)) + '% ของผู้ใช้ (ไม่รวม VJ)') +
+            kpi('ยังไม่ผูก', u.length - linked, 'บัญชีที่ใช้งานอยู่ ' + active) +
+            kpi('ข้อความเข้า', t.inN || 0, (t.unknownIn || 0) + ' จาก LINE ที่ยังไม่ผูก') +
+            kpi('ส่งออก', t.outN || 0, 'ไม่สำเร็จ ' + (t.failN || 0)) +
+            kpi('ปิดแจ้งเตือน', muted, 'คน') +
+            kpi('กลุ่มรับแจ้งเตือน', r.groups, 'MC ในรายการเตือน ' + r.mcReminderIds) +
+            '</div><div style="margin-top:14px;font-size:.78rem;color:#6b4f94;font-weight:700">ข้อความต่อวัน (<span style="color:#7c3aed">■</span> ส่งออก <span style="color:#22c55e">■</span> เข้า)</div><div class="loa-spark">' +
+            (r.daily || []).map(function (d) {
+              return '<div title="' + esc(d.day) + ' เข้า ' + d.inN + ' ออก ' + d.outN + '"><i style="height:' + (d.outN * 76 / max) + 'px;background:#a855f7"></i><i style="height:' + (d.inN * 76 / max) + 'px;background:#22c55e"></i></div>';
+            }).join('') + '</div></section>';
+
+          var rows = u.filter(function (x) { return filter === 'all' || (filter === 'yes' ? x.linked : filter === 'no' ? !x.linked : filter === 'mute' ? x.mute : x.failN > 0); })
+            .sort(function (a, b) { return (b.linked - a.linked) || String(a.name).localeCompare(String(b.name), 'th'); });
+          var fb = [['all', 'ทั้งหมด'], ['yes', 'ผูกแล้ว'], ['no', 'ยังไม่ผูก'], ['mute', 'ปิดแจ้งเตือน'], ['fail', 'ส่งไม่สำเร็จ']];
+          html += '<section class="feat-card"><div class="feat-head"><h3 class="feat-section-title">รายบุคคล</h3><div class="loa-filter">' +
+            fb.map(function (f) { return '<button type="button" class="feat-btn' + (filter === f[0] ? '' : ' feat-btn-ghost') + '" style="padding:4px 12px;font-size:.75rem' + (filter === f[0] ? '' : ';background:#fff;color:#5b2f9c;border:1px solid #d8c4f3') + '" onclick="loaSumFilter(\'' + f[0] + '\')">' + f[1] + '</button>'; }).join('') +
+            '</div></div><div class="loa-wrap" style="margin-top:8px"><table class="loa-tbl"><thead><tr><th>ชื่อ</th><th>สิทธิ์</th><th>LINE</th><th>ผูกเมื่อ</th><th class="n">เข้า</th><th class="n">ส่งออก</th><th class="n">ไม่สำเร็จ</th><th>ล่าสุด</th><th></th></tr></thead><tbody>' +
+            (rows.length ? rows.map(function (x) {
+              var st = x.linked ? (x.mute ? '<span class="loa-pill loa-mute">ผูกแล้ว · ปิดเตือน</span>' : '<span class="loa-pill loa-ok">ผูกแล้ว</span>') : '<span class="loa-pill loa-no">ยังไม่ผูก</span>';
+              var last = x.lastIn > x.lastOut ? x.lastIn : x.lastOut;
+              var nm = esc(x.name) + (x.disabled ? ' <span style="color:#9ca3af">(ปิดบัญชี)</span>' : '') + (x.orphan ? ' <span style="color:#9ca3af">(ไม่พบใน Admin_Users)</span>' : '');
+              var act = x.linked ? '<button type="button" class="feat-btn" style="padding:3px 10px;font-size:.72rem" data-u="' + esc(x.username) + '" data-n="' + esc(x.name) + '" onclick="loaSumSend(this.dataset.u,this.dataset.n)">ส่งข้อความ</button> ' +
+                '<button type="button" class="feat-btn" style="padding:3px 10px;font-size:.72rem;background:#fff;color:#b91c1c;border:1px solid #fecaca" data-u="' + esc(x.username) + '" data-n="' + esc(x.name) + '" onclick="loaSumUnlink(this.dataset.u,this.dataset.n)">ยกเลิกผูก</button>' : '';
+              return '<tr><td>' + nm + '</td><td>' + esc(x.role) + '</td><td>' + st + '</td><td>' + (x.linkedAt ? esc(String(x.linkedAt).slice(0, 10)) : '-') + '</td><td class="n">' + x.inN + '</td><td class="n">' + x.outN + '</td><td class="n"' + (x.failN ? ' style="color:#dc2626;font-weight:700"' : '') + '>' + x.failN + '</td><td>' + when(last) + '</td><td>' + act + '</td></tr>';
+            }).join('') : '<tr><td colspan="9" style="text-align:center;color:#9ca3af;padding:16px">ไม่มีรายการ</td></tr>') +
+            '</tbody></table></div></section>';
+
+          html += '<section class="feat-card"><h3 class="feat-section-title">ประวัติข้อความล่าสุด</h3><div class="loa-wrap" style="margin-top:8px;max-height:420px;overflow-y:auto"><table class="loa-tbl"><thead><tr><th>เวลา</th><th></th><th>ผู้ใช้</th><th>ประเภท</th><th>ข้อความ</th></tr></thead><tbody>' +
+            ((r.recent || []).length ? r.recent.map(function (m) {
+              return '<tr><td>' + when(m.at) + '</td><td>' + (m.dir === 'IN' ? '<span class="loa-pill loa-ok">เข้า</span>' : '<span class="loa-pill" style="background:#ede9fe;color:#5b21b6">ออก</span>') + (m.ok ? '' : ' <span class="loa-pill loa-no">ไม่สำเร็จ</span>') +
+                '</td><td>' + esc(m.name || m.username || 'ยังไม่ผูก') + '</td><td>' + esc(m.kind) + '</td><td style="white-space:normal;min-width:220px">' + esc(m.text) + '</td></tr>';
+            }).join('') : '<tr><td colspan="5" style="text-align:center;color:#9ca3af;padding:16px">ยังไม่มีประวัติ (เริ่มเก็บหลังติดตั้งเวอร์ชันนี้)</td></tr>') +
+            '</tbody></table></div></section>';
+          q('loaSumBody').innerHTML = html;
+        }
+      })();
+    </script>
