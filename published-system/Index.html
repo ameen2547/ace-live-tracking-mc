@@ -8076,6 +8076,7 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
             <div class="feat-field" style="max-width:180px"><label class="feat-label" for="featAutoDailyHour">ส่งเวลา</label><select id="featAutoDailyHour" class="feat-input"></select></div>
             <label class="feat-switch"><input type="checkbox" id="featAutoSumEmail" /> อีเมล</label>
             <label class="feat-switch"><input type="checkbox" id="featAutoSumLine" /> LINE</label>
+            <label class="feat-switch"><input type="checkbox" id="featAutoSumResigned" /> แสดงคนลาออกในสรุปรายวัน</label>
             <button type="button" class="feat-btn small" onclick="featRunAutomation('daily')">ทดสอบรายวัน</button>
             <button type="button" class="feat-btn small" onclick="featRunAutomation('weekly')">ทดสอบรายสัปดาห์</button>
           </div>
@@ -10112,6 +10113,7 @@ function featLoadAutomation() {
     featHourOptions('featAutoDailyHour', 23, s.dailySummaryHour);
     document.getElementById('featAutoSumEmail').checked = s.summaryEmail;
     document.getElementById('featAutoSumLine').checked = s.summaryLine;
+    var resEl = document.getElementById('featAutoSumResigned'); if (resEl) resEl.checked = !!s.summaryShowResigned;
     document.getElementById('featAutoBackupOn').checked = s.backupEnabled;
     featHourOptions('featAutoBackupHour', 23, s.backupHour);
     document.getElementById('featAutoKeep').value = s.backupKeepDays;
@@ -10138,7 +10140,7 @@ function featSaveAutomation() {
     reportEmails: v('featAutoEmails'),
     reminderEnabled: c('featAutoRemOn'), reminderHour: v('featAutoRemHour'), reminderLine: c('featAutoRemLine'), reminderEmail: c('featAutoRemEmail'),
     dailySummaryEnabled: c('featAutoDailyOn'), dailySummaryHour: v('featAutoDailyHour'), weeklySummaryEnabled: c('featAutoWeeklyOn'),
-    summaryEmail: c('featAutoSumEmail'), summaryLine: c('featAutoSumLine'),
+    summaryEmail: c('featAutoSumEmail'), summaryLine: c('featAutoSumLine'), summaryShowResigned: !!(document.getElementById('featAutoSumResigned') || {}).checked,
     backupEnabled: c('featAutoBackupOn'), backupHour: v('featAutoBackupHour'), backupKeepDays: v('featAutoKeep')
   }], function (res) { showToast(res.message || 'บันทึกแล้ว', 'success'); featLoadAutomation(); }, null, document.getElementById('featAutoSave'));
 }

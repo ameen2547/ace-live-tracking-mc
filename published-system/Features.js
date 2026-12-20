@@ -31,6 +31,7 @@ var FEAT_DEFAULTS_ = {
   weeklySummaryEnabled: false,
   summaryLine: false,
   summaryEmail: true,
+  summaryShowResigned: false,
   backupEnabled: false,
   backupHour: 2,
   backupKeepDays: 30
@@ -870,6 +871,7 @@ function featGetSettings_() {
     weeklySummaryEnabled: featBool_(p.FEAT_WEEKLY_SUMMARY_ENABLED, d.weeklySummaryEnabled),
     summaryLine: featBool_(p.FEAT_SUMMARY_LINE, d.summaryLine),
     summaryEmail: featBool_(p.FEAT_SUMMARY_EMAIL, d.summaryEmail),
+    summaryShowResigned: featBool_(p.FEAT_SUMMARY_SHOW_RESIGNED, d.summaryShowResigned),
     backupEnabled: featBool_(p.FEAT_BACKUP_ENABLED, d.backupEnabled),
     backupHour: hour(p.FEAT_BACKUP_HOUR, d.backupHour, 23),
     backupKeepDays: Math.max(1, Math.min(365, parseInt(p.FEAT_BACKUP_KEEP_DAYS, 10) || d.backupKeepDays))
@@ -936,6 +938,7 @@ function saveAutomationSettings(settings, sessionToken) {
       FEAT_WEEKLY_SUMMARY_ENABLED: b(settings.weeklySummaryEnabled),
       FEAT_SUMMARY_LINE: b(settings.summaryLine),
       FEAT_SUMMARY_EMAIL: b(settings.summaryEmail),
+      FEAT_SUMMARY_SHOW_RESIGNED: b(settings.summaryShowResigned),
       FEAT_BACKUP_ENABLED: b(settings.backupEnabled),
       FEAT_BACKUP_HOUR: h(settings.backupHour, 2, 23),
       FEAT_BACKUP_KEEP_DAYS: String(Math.max(1, Math.min(365, parseInt(settings.backupKeepDays, 10) || 30)))
@@ -1317,6 +1320,8 @@ function featIsResignedVj_(name) {
 function featSummaryReport_(start, end, title) {
   // Daily summary hides resigned VJs; longer summaries keep them marked "ลาออกแล้ว".
   var isDaily = Math.round((end - start) / 86400000) === 0;
+  // Backend switch (SUPER_ADMIN): show resigned VJs in the daily summary, marked.
+  var hideResigned = isDaily && !featGetSettings_().summaryShowResigned;
   var range = featCollectRange_(start, end);
   var prevLen = Math.round((end - start) / 86400000) + 1;
   var prev = featCollectRange_(featAddDays_(start, -prevLen), featAddDays_(start, -1));
@@ -1328,10 +1333,10 @@ function featSummaryReport_(start, end, title) {
     .sort(function (a, b) {
       return b.total - a.total;
     });
-  var topVjs = featTop_(range.byVj, isDaily ? 50 : 5)
+  var topVjs = featTop_(range.byVj, hideResigned ? 50 : 5)
     .filter(function (v) {
       v.resigned = featIsResignedVj_(v.vj);
-      return !(isDaily && v.resigned);
+      return !(hideResigned && v.resigned);
     })
     .slice(0, 5);
   var vjLabel = function (v) {
@@ -1347,7 +1352,7 @@ function featSummaryReport_(start, end, title) {
   var behind = forecast
     ? forecast.vjs
         .filter(function (v) {
-          return v.target > 0 && v.status === 'behind' && !featIsResignedVj_(v.vj);
+          return v.target > 0 && v.status === 'behind' && !(hideResigned && featIsResignedVj_(v.vj));
         })
         .slice(0, 10)
     : [];
@@ -2986,8 +2991,8 @@ function featGoalSummaryBlock_(day) {
 function featSubmissionBlock_(day) {
   try {
     var r = featPendingTeams_(day);
-    // Resigned VJs never appear in the daily summary.
-    r.partial = r.partial
+    // Resigned VJs are hidden from the daily summary unless the backend switch is on.
+    if (!featGetSettings_().summaryShowResigned) r.partial = r.partial
       .map(function (p) {
         p.vjs = (p.vjs || []).filter(function (n) { return !featIsResignedVj_(n && n.name ? n.name : n); });
         return p;
