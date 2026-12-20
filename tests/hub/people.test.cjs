@@ -43,7 +43,8 @@ test('sync creates ids, no passwords, formula-safe, idempotent', () => {
   const sh = base(), c = load(sh);
   const r = c.hubPeopleSync('t'); assert.strictEqual(r.added, 4);
   const rows = sh.HUB_People.rows;
-  assert.deepStrictEqual(rows[1].slice(0, 4), ['P-000001', 'E001', 'Lily', 'VJ']);
+  assert.deepStrictEqual(rows[1].slice(0, 4), ['E001', 'E001', 'Lily', 'VJ']);
+  assert.match(rows.find(x => x[2] === 'Op One')[0], /^P-0000\d\d$/);
   assert.ok(!JSON.stringify(rows).includes('secret'));
   assert.ok(!rows.some(x => String(x[2]).startsWith('=')));
   assert.strictEqual(rows.find(x => x[2] === 'MC Beam')[6], 'beam');
@@ -53,7 +54,7 @@ test('rename keeps id via employee code, old name kept as alias', () => {
   const sh = base(), c = load(sh); c.hubPeopleSync('t');
   sh['vj mc all'].rows[1] = row('Lily Rose', 'ACE MOON', 'VJ', '@lily', 'active', 'E001');
   const r = c.hubPeopleSync('t'); assert.strictEqual(r.added, 0);
-  const lily = sh.HUB_People.rows.find(x => x[0] === 'P-000001');
+  const lily = sh.HUB_People.rows.find(x => x[0] === 'E001');
   assert.strictEqual(lily[2], 'Lily Rose'); assert.strictEqual(lily[4], 'ACE MOON'); assert.strictEqual(lily[8], 'Lily');
 });
 test('non super admin cannot sync; list works for MC', () => {

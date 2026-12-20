@@ -3,7 +3,7 @@
  * Sheet HUB_People (created only by hubPeopleSync, never duplicated). Sources are read-only:
  *   vj mc all  : B name, C team, D kind ("MC" = MC, else VJ), H TikTok ID, M status, N employee code
  *   Admin_Users: username + display name + role (OP / ADMIN=MC). Passwords are never read.
- * Rows are matched by name key; IDs (P-000001…) are never reused or deleted.
+ * Rows are matched by employee code, then name. ID = employee code when present, else P-000001…; IDs are never reused or deleted.
  * Requires HUB_ENABLED (see HubKpi). Writes only by SUPER_ADMIN, under LockService.
  */
 
@@ -64,7 +64,7 @@ function hubPeopleRead_(sheet) {
   if (!sheet || sheet.getLastRow() < 2) return { map: map, maxId: 0, rows: rows };
   rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, HUB_PEOPLE_HEADERS_.length).getDisplayValues();
   rows.forEach(function (r, i) {
-    var n = Number(String(r[0]).replace(/\D/g, '')) || 0;
+    var n = /^P-\d+$/.test(String(r[0])) ? Number(String(r[0]).slice(2)) : 0;
     if (n > maxId) maxId = n;
     if (r[1]) map['code:' + hubPeopleKey_(r[1])] = { row: i + 2, values: r };
     [r[2]].concat(String(r[8] || '').split('|')).forEach(function (a) {
@@ -133,10 +133,14 @@ function hubPeopleSync(sessionToken) {
         Object.keys(u.changes).forEach(function (h) { sheet.getRange(u.row, col[h]).setValue(hubPeopleTxt_(u.changes[h])); });
         sheet.getRange(u.row, col.Updated_At).setValue(now);
       });
-      var next = plan.maxId;
+      var next = plan.maxId, used = {};
+      hubPeopleRead_(sheet).rows.forEach(function (r) { used[hubPeopleKey_(r[0])] = true; });
       var rows = plan.adds.map(function (p) {
-        next++;
-        return ['P-' + ('000000' + next).slice(-6), p.code, p.name, p.kind, p.team, p.tiktok, p.username, p.status, '', p.source, now, now].map(hubPeopleTxt_);
+        // Owner rule 2026-12-20: use the existing employee code as the ID; generate P-xxxxxx only when missing or taken.
+        var id = p.code && !used[hubPeopleKey_(p.code)] ? p.code : '';
+        if (!id) { next++; id = 'P-' + ('000000' + next).slice(-6); }
+        used[hubPeopleKey_(id)] = true;
+        return [id, p.code, p.name, p.kind, p.team, p.tiktok, p.username, p.status, '', p.source, now, now].map(hubPeopleTxt_);
       });
       if (rows.length) sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, HUB_PEOPLE_HEADERS_.length).setValues(rows);
       featAudit_('HUB_PEOPLE_SYNC', user, HUB_PEOPLE_SHEET_, 'added ' + rows.length + ', updated ' + plan.updates.length);

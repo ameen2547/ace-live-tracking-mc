@@ -122,7 +122,7 @@
   }
   function hubRenderPeople(r) {
     var host = document.getElementById('hubBody');
-    var tools = r.isSuperAdmin ? '<section class="feat-card"><b>ซิงก์ทะเบียนจาก vj mc all + บัญชีผู้ใช้</b><p class="hub-note">กด "ตรวจล่วงหน้า" ก่อน ระบบจะแสดงสิ่งที่จะเปลี่ยนโดยยังไม่เขียนอะไร · ไม่ลบข้อมูล · รหัสประจำตัวไม่เปลี่ยนแม้เปลี่ยนชื่อ</p>' +
+    var tools = r.isSuperAdmin ? '<section class="feat-card"><b>ซิงก์ทะเบียนจาก vj mc all + บัญชีผู้ใช้</b><p class="hub-note">กด "ตรวจล่วงหน้า" ก่อน ระบบจะแสดงสิ่งที่จะเปลี่ยนโดยยังไม่เขียนอะไร · ไม่ลบข้อมูล · ใช้รหัสพนักงานเดิมเป็นรหัสประจำตัว (ไม่มีรหัส = สร้าง P-xxxxxx) และไม่เปลี่ยนแม้เปลี่ยนชื่อ</p>' +
       '<button type="button" class="feat-btn" onclick="hubPeopleDry()"><i class="fa-solid fa-magnifying-glass"></i> ตรวจล่วงหน้า</button><div id="hubPeopleSync" style="margin-top:8px"></div></section>' : '';
     if (!r.ready) { host.innerHTML = tools + '<section class="feat-card"><b>ยังไม่มีทะเบียนบุคลากร</b><p class="feat-sub">ให้ SUPER_ADMIN กดซิงก์ครั้งแรก</p></section>'; return; }
     var c = r.counts || {};
