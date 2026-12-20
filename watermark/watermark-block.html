@@ -1,0 +1,42 @@
+<!-- ACE watermark: paste before the LAST </body> in Index.html -->
+<style id="ace-watermark-style">
+#aceWatermark{position:fixed;inset:0;z-index:2147483000;pointer-events:none!important;user-select:none;background-repeat:repeat;opacity:1;display:none}
+@media print{#aceWatermark{display:block!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+<script id="ace-watermark-js">
+(function(){
+  var LOGO='https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
+  var logoImg=null, logoTried=false, lastKey='', info={}, infoFor='';
+  function el(){var d=document.getElementById('aceWatermark');if(!d){d=document.createElement('div');d.id='aceWatermark';d.setAttribute('aria-hidden','true');document.body.appendChild(d);}return d;}
+  function loadLogo(cb){if(logoTried)return cb();logoTried=true;var im=new Image();im.crossOrigin='anonymous';im.onload=function(){logoImg=im;cb();};im.onerror=function(){cb();};im.src=LOGO;setTimeout(cb,4000);}
+  function pad(n){return n<10?'0'+n:''+n}
+  function render(u){
+    var lines=['ID: '+(u.username||'-')];
+    if(info.employeeCode)lines.push('รหัสพนักงาน: '+info.employeeCode);
+    if(u.name&&u.name!==u.username)lines.push(u.name);
+    var d=new Date();lines.push(d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()));
+    var key=lines.join('|')+(logoImg?'L':'');if(key===lastKey)return;lastKey=key;
+    var dpr=Math.min(window.devicePixelRatio||1,2),W=340,H=240,c=document.createElement('canvas');
+    c.width=W*dpr;c.height=H*dpr;var x=c.getContext('2d');x.scale(dpr,dpr);
+    x.translate(W/2,H/2);x.rotate(-25*Math.PI/180);
+    x.globalAlpha=0.09;x.fillStyle='#4b3a73';x.textAlign='center';x.textBaseline='middle';
+    var y0=-(lines.length*18)/2+(logoImg?14:0);
+    if(logoImg){try{var lh=30,lw=lh*(logoImg.width/logoImg.height||1);x.drawImage(logoImg,-lw/2,y0-lh-8,lw,lh);}catch(e){}}
+    lines.forEach(function(t,i){x.font=(i===0?'600 15px':'13px')+' "IBM Plex Sans Thai",sans-serif';x.fillText(t,0,y0+i*18+9);});
+    var url;try{url=c.toDataURL('image/png');}catch(e){logoImg=null;lastKey='';return render(u);}
+    var w=el();w.style.backgroundImage='url('+url+')';w.style.backgroundSize=W+'px '+H+'px';
+  }
+  function tick(){
+    var u=(typeof loggedUserInfo!=='undefined')?loggedUserInfo:null,w=el();
+    if(!u||!u.username){w.style.display='none';lastKey='';return;}
+    w.style.display='block';
+    if(document.body.lastElementChild!==w)document.body.appendChild(w);
+    if(infoFor!==u.username){infoFor=u.username;info={};
+      try{google.script.run.withSuccessHandler(function(r){if(r&&r.username===u.username){info=r;lastKey='';render(u);}}).withFailureHandler(function(){}).getWatermarkInfo(u.sessionToken);}catch(e){}
+    }
+    loadLogo(function(){render(u);});
+  }
+  function start(){if(!document.body)return setTimeout(start,300);tick();setInterval(tick,1500);}
+  start();
+})();
+</script>

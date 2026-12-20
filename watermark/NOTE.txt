@@ -1,0 +1,2 @@
+ลายน้ำ: 1) วาง watermark-block.html ก่อน </body> ตัวสุดท้ายใน Index.html  2) วาง Watermark.gs ต่อท้าย Features.gs (หรือไฟล์ใหม่)
+3) ถ้าอยากให้มีรหัสพนักงาน: เพิ่มคอลัมน์หัว "รหัสพนักงาน" ในชีต Admin_Users  4) bump build strings + ACE_WEB_DEPLOY ตอน deploy
