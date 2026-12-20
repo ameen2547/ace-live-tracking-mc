@@ -16,7 +16,8 @@
         '<div class="feat-row"><select id="hubMonth" class="feat-input" onchange="hubLoad()"></select>' +
         '<button type="button" class="feat-btn" onclick="hubLoad()"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button></div></div>' +
         '<div class="hub-tabs" style="margin-top:10px"><button type="button" class="feat-btn on" data-hubtab="kpi" onclick="hubTab(\'kpi\')">KPI</button>' +
-        '<button type="button" class="feat-btn" data-hubtab="mc" onclick="hubTab(\'mc\')">MC (Column D + คิวรายวัน)</button></div></section>' +
+        '<button type="button" class="feat-btn" data-hubtab="mc" onclick="hubTab(\'mc\')">MC (Column D + คิวรายวัน)</button>' +
+        '<button type="button" class="feat-btn" data-hubtab="people" onclick="hubTab(\'people\')">บุคลากร (รหัสประจำตัว)</button></div></section>' +
         '<div id="hubBody" class="space-y-4"></div>';
       main.appendChild(div);
     }
@@ -58,6 +59,10 @@
   }
   function hubMonthVal() { var s = document.getElementById('hubMonth'); return s ? s.value : ''; }
   function hubLoad() {
+    if (hubState.tab === 'people') {
+      featLoading('hubBody', 'กำลังโหลดทะเบียนบุคลากร...');
+      return featCall('hubListPeople', [{ q: hubState.q || '', kind: hubState.kind || '' }], hubRenderPeople, function (m) { featError('hubBody', m); });
+    }
     if (hubState.tab === 'mc') {
       featLoading('hubBody', 'กำลังอ่านรายชื่อ MC...');
       return featCall('hubGetMcRoster', [hubMonthVal()], hubRenderMc, function (m) { featError('hubBody', m); });
@@ -95,6 +100,39 @@
     var trace = '<section class="feat-card"><details><summary class="feat-sub">วิธีคำนวณ (Calculation Trace)</summary><ul class="hub-note">' +
       r.trace.map(function (t) { return '<li>' + featEsc(t) + '</li>'; }).join('') + '</ul><div class="hub-note">สร้างเมื่อ ' + featEsc(r.generatedAt) + '</div></details></section>';
     host.innerHTML = head + teams + vjs + trace;
+  }
+  function hubPeopleDry() {
+    featLoading('hubPeopleSync', 'กำลังตรวจ (ยังไม่เขียนข้อมูล)...');
+    featCall('hubPeopleDryRun', [], function (r) {
+      var host = document.getElementById('hubPeopleSync');
+      host.innerHTML = '<div class="feat-sub">ผลตรวจล่วงหน้า: จะเพิ่ม <b>' + r.toAdd + '</b> คน · อัปเดต <b>' + r.toUpdate + '</b> คน' + (r.sheetExists ? '' : ' · จะสร้างชีต ' + featEsc(r.sheet)) +
+        (r.duplicates.length ? ' · <span style="color:#dc2626">ชื่อซ้ำใน vj mc all: ' + featEsc(r.duplicates.join(', ')) + '</span>' : '') + '</div>' +
+        (r.sampleAdds.length ? '<div class="hub-note">ตัวอย่างที่จะเพิ่ม: ' + featEsc(r.sampleAdds.map(function (p) { return p.name + ' (' + p.kind + (p.code ? ', ' + p.code : '') + ')'; }).join(', ')) + '</div>' : '') +
+        ((r.toAdd || r.toUpdate || !r.sheetExists) ? '<button type="button" class="feat-btn" style="margin-top:8px" onclick="hubPeopleRun()"><i class="fa-solid fa-check"></i> ยืนยันซิงก์</button>' : '<div class="hub-note">ข้อมูลตรงกันแล้ว</div>');
+    }, function (m) { featError('hubPeopleSync', m); });
+  }
+  function hubPeopleRun() {
+    featLoading('hubPeopleSync', 'กำลังซิงก์...');
+    featCall('hubPeopleSync', [], function (r) { hubLoad(); }, function (m) { featError('hubPeopleSync', m); });
+  }
+  function hubPeopleFilter() {
+    hubState.q = (document.getElementById('hubPeopleQ') || {}).value || '';
+    hubState.kind = (document.getElementById('hubPeopleKind') || {}).value || '';
+    hubLoad();
+  }
+  function hubRenderPeople(r) {
+    var host = document.getElementById('hubBody');
+    var tools = r.isSuperAdmin ? '<section class="feat-card"><b>ซิงก์ทะเบียนจาก vj mc all + บัญชีผู้ใช้</b><p class="hub-note">กด "ตรวจล่วงหน้า" ก่อน ระบบจะแสดงสิ่งที่จะเปลี่ยนโดยยังไม่เขียนอะไร · ไม่ลบข้อมูล · รหัสประจำตัวไม่เปลี่ยนแม้เปลี่ยนชื่อ</p>' +
+      '<button type="button" class="feat-btn" onclick="hubPeopleDry()"><i class="fa-solid fa-magnifying-glass"></i> ตรวจล่วงหน้า</button><div id="hubPeopleSync" style="margin-top:8px"></div></section>' : '';
+    if (!r.ready) { host.innerHTML = tools + '<section class="feat-card"><b>ยังไม่มีทะเบียนบุคลากร</b><p class="feat-sub">ให้ SUPER_ADMIN กดซิงก์ครั้งแรก</p></section>'; return; }
+    var c = r.counts || {};
+    host.innerHTML = tools + '<section class="feat-card"><div class="hub-kpis">' + hubStat('ทั้งหมด', r.people.length) + hubStat('VJ', c.VJ || 0) + hubStat('MC', c.MC || 0) + hubStat('OP / Staff', (c.OP || 0) + (c.STAFF || 0)) + '</div>' +
+      '<div class="feat-row" style="margin-top:10px"><input id="hubPeopleQ" class="feat-input" placeholder="ค้นหาชื่อ รหัส ทีม TikTok" value="' + featEsc(hubState.q || '') + '" onchange="hubPeopleFilter()">' +
+      '<select id="hubPeopleKind" class="feat-input" onchange="hubPeopleFilter()">' + ['', 'VJ', 'MC', 'OP', 'STAFF'].map(function (k) { return '<option value="' + k + '"' + (k === (hubState.kind || '') ? ' selected' : '') + '>' + (k || 'ทุกประเภท') + '</option>'; }).join('') + '</select></div></section>' +
+      '<section class="feat-card"><div class="hub-wrap"><table class="hub-tbl"><tr><th>รหัสประจำตัว</th><th>รหัสพนักงาน</th><th>ชื่อ</th><th>ประเภท</th><th>ทีม</th><th>TikTok</th><th>เข้าระบบ</th><th>สถานะ</th></tr>' +
+      r.people.slice(0, 500).map(function (p) {
+        return '<tr><td><b>' + featEsc(p.id) + '</b></td><td>' + featEsc(p.code || '–') + '</td><td>' + featEsc(p.name) + '</td><td>' + featEsc(p.kind) + '</td><td>' + featEsc(p.team || '–') + '</td><td>' + (p.tiktok ? '@' + featEsc(p.tiktok) : '–') + '</td><td>' + (p.hasLogin ? '✓' : '') + '</td><td>' + featEsc(p.status) + '</td></tr>';
+      }).join('') + '</table></div>' + (r.people.length > 500 ? '<div class="hub-note">แสดง 500 รายการแรก ใช้ช่องค้นหาเพื่อกรอง</div>' : '') + '</section>';
   }
   function hubRenderMc(r) {
     var host = document.getElementById('hubBody');
