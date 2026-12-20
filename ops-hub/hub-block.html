@@ -1,21 +1,7 @@
 <!-- ACE OPERATIONS HUB V2.1 — Phase 1 slice 1 (paste before the LAST </body> of Index.html) -->
-<style id="ace-hub">
-  .hub-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-  .hub-risk{display:inline-block;min-width:22px;text-align:center;border-radius:6px;padding:1px 7px;font-size:.72rem;font-weight:700;color:#fff}
-  .hub-r0{background:#16a34a}.hub-r1{background:#ca8a04}.hub-r2{background:#ea580c}.hub-r3{background:#dc2626}
-  .hub-tbl{width:100%;border-collapse:collapse;font-size:.82rem}
-  .hub-tbl th,.hub-tbl td{padding:6px 8px;border-bottom:1px solid #ede9fe;text-align:right;white-space:nowrap}
-  .hub-tbl th:first-child,.hub-tbl td:first-child{text-align:left}
-  .hub-tbl th{color:#6d28d9;font-weight:700;position:sticky;top:0;background:#faf5ff}
-  .hub-wrap{overflow-x:auto;max-width:100%}
-  .hub-tabs{display:flex;gap:6px;flex-wrap:wrap}
-  .hub-tabs button.on{background:#6d28d9;color:#fff}
-  .hub-bar{height:8px;border-radius:6px;background:#ede9fe;overflow:hidden;min-width:60px}
-  .hub-bar>div{height:100%;background:linear-gradient(90deg,#7c3aed,#c026d3)}
-  .hub-up{color:#16a34a}.hub-down{color:#dc2626}
-  .hub-note{font-size:.72rem;color:#6b7280}
-</style>
+
 <script id="ace-hub-js">
+  (function(){if(document.getElementById('ace-hub'))return;var st=document.createElement('style');st.id='ace-hub';st.textContent='.hub-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px} .hub-risk{display:inline-block;min-width:22px;text-align:center;border-radius:6px;padding:1px 7px;font-size:.72rem;font-weight:700;color:#fff} .hub-r0{background:#16a34a}.hub-r1{background:#ca8a04}.hub-r2{background:#ea580c}.hub-r3{background:#dc2626} .hub-tbl{width:100%;border-collapse:collapse;font-size:.82rem} .hub-tbl th,.hub-tbl td{padding:6px 8px;border-bottom:1px solid #ede9fe;text-align:right;white-space:nowrap} .hub-tbl th:first-child,.hub-tbl td:first-child{text-align:left} .hub-tbl th{color:#6d28d9;font-weight:700;position:sticky;top:0;background:#faf5ff} .hub-wrap{overflow-x:auto;max-width:100%} .hub-tabs{display:flex;gap:6px;flex-wrap:wrap} .hub-tabs button.on{background:#6d28d9;color:#fff} .hub-bar{height:8px;border-radius:6px;background:#ede9fe;overflow:hidden;min-width:60px} .hub-bar>div{height:100%;background:linear-gradient(90deg,#7c3aed,#c026d3)} .hub-up{color:#16a34a}.hub-down{color:#dc2626} .hub-note{font-size:.72rem;color:#6b7280}';document.head.appendChild(st);})();
   (function () {
     if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
     var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
