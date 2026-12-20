@@ -1305,7 +1305,18 @@ function featTop_(map, n) {
     .slice(0, n);
 }
 
+function featIsResignedVj_(name) {
+  try {
+    var key = String(name || '').trim().replace(/^@/, '').toLowerCase();
+    return !!key && getVJInactiveStatusMap_()[key] === true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function featSummaryReport_(start, end, title) {
+  // Daily summary hides resigned VJs; longer summaries keep them marked "ลาออกแล้ว".
+  var isDaily = Math.round((end - start) / 86400000) === 0;
   var range = featCollectRange_(start, end);
   var prevLen = Math.round((end - start) / 86400000) + 1;
   var prev = featCollectRange_(featAddDays_(start, -prevLen), featAddDays_(start, -1));
@@ -1317,7 +1328,15 @@ function featSummaryReport_(start, end, title) {
     .sort(function (a, b) {
       return b.total - a.total;
     });
-  var topVjs = featTop_(range.byVj, 5);
+  var topVjs = featTop_(range.byVj, isDaily ? 50 : 5)
+    .filter(function (v) {
+      v.resigned = featIsResignedVj_(v.vj);
+      return !(isDaily && v.resigned);
+    })
+    .slice(0, 5);
+  var vjLabel = function (v) {
+    return v.vj + (v.resigned ? ' (ลาออกแล้ว)' : '');
+  };
 
   // Month forecast vs KPI for the month of `end`.
   var forecast = null;
@@ -1328,7 +1347,7 @@ function featSummaryReport_(start, end, title) {
   var behind = forecast
     ? forecast.vjs
         .filter(function (v) {
-          return v.target > 0 && v.status === 'behind';
+          return v.target > 0 && v.status === 'behind' && !featIsResignedVj_(v.vj);
         })
         .slice(0, 10)
     : [];
@@ -1342,7 +1361,7 @@ function featSummaryReport_(start, end, title) {
   });
   text.push('', '⭐ VJ ท็อป 5');
   topVjs.forEach(function (v, i) {
-    text.push(i + 1 + '. ' + v.vj + ' (' + v.team + ') ' + featFmt_(v.total));
+    text.push(i + 1 + '. ' + vjLabel(v) + ' (' + v.team + ') ' + featFmt_(v.total));
   });
   if (forecast) {
     text.push(
@@ -1375,7 +1394,7 @@ function featSummaryReport_(start, end, title) {
     }).join('') +
     '</table><h3>⭐ VJ ท็อป 5</h3><table>' +
     topVjs.map(function (v, i) {
-      return row([i + 1, featEsc_(v.vj), featEsc_(v.team), featFmt_(v.total)]);
+      return row([i + 1, featEsc_(vjLabel(v)), featEsc_(v.team), featFmt_(v.total)]);
     }).join('') +
     '</table>' +
     (forecast
@@ -2967,6 +2986,17 @@ function featGoalSummaryBlock_(day) {
 function featSubmissionBlock_(day) {
   try {
     var r = featPendingTeams_(day);
+    // Resigned VJs never appear in the daily summary.
+    r.partial = r.partial
+      .map(function (p) {
+        p.vjs = (p.vjs || []).filter(function (n) { return !featIsResignedVj_(n && n.name ? n.name : n); });
+        return p;
+      })
+      .filter(function (p) {
+        if (p.vjs.length) return true;
+        r.submitted.push(p);
+        return false;
+      });
     var total = r.pending.length + r.partial.length + r.submitted.length;
     if (!total) return null;
     var text = ['', '📝 การส่งยอด: ส่งครบ ' + r.submitted.length + '/' + total + ' ทีม'];
