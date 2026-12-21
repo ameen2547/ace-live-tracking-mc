@@ -13069,47 +13069,94 @@ function featCopyAppLink() {
       })();
     </script>
     <script id="aceMenuGroups">
-      /* ===== One menu grouping for desktop sidebar + mobile sheet ===== */
+      /* ===== Grouped sidebar + mobile sheet (v2: 6 groups, icons, counts) ===== */
       (function () {
-        // Keep the original ver 117 navigation groups as the canonical layout.
-        // Pages added later stay inside these same four groups on desktop and mobile.
+        // [key, label, icon, accent, pages]. Pages not listed fall into 'more'.
         var G = [
-          ['daily', 'งานหลัก', ['form', 'scoreCalc', 'sendUser', 'opsToday', 'shiftSwap', 'mcTools']],
-          ['reports', 'รายงานและวิเคราะห์', ['summary', 'reports', 'downloads', 'kpi', 'revenue', 'bonus', 'op', 'myPerf', 'leaderboard', 'mcSchedule', 'forecast', 'teamReport', 'execDash', 'monthCompare', 'audit', 'dayLock']],
-          ['tracking', 'ติดตามและผู้ใช้', ['logs', 'editHistory', 'auditLog', 'roleAccess', 'users', 'profiles', 'notificationCenter']],
-          ['settings', 'ตั้งค่าระบบ', ['notifications', 'animation', 'chatSettings', 'teamManagement', 'opAccess', 'studioSettings', 'automation', 'health', 'restore', 'desktop', 'changePassword', 'appVersion']]
+          ['daily', 'งานประจำวัน', 'fa-pen-to-square', '#8b5cf6', ['form', 'scoreCalc', 'sendUser', 'opsToday', 'shiftSwap', 'mcTools', 'dailyAudit', 'audit', 'dayLock']],
+          ['reports', 'แดชบอร์ด & รายงาน', 'fa-chart-pie', '#3b82f6', ['summary', 'execDash', 'kpi', 'hubKpi', 'reports', 'teamReport', 'downloads', 'monthCompare', 'forecast']],
+          ['money', 'รายได้ & ผลงาน', 'fa-sack-dollar', '#10b981', ['revenue', 'bonus', 'op', 'myPerf', 'leaderboard']],
+          ['people', 'ทีม & บุคลากร', 'fa-users', '#f59e0b', ['mcSchedule', 'teamManagement', 'teamMove', 'hubPeople', 'people', 'profiles', 'users', 'roleAccess', 'opAccess']],
+          ['tracking', 'ติดตาม & ประวัติ', 'fa-clock-rotate-left', '#ec4899', ['notificationCenter', 'logs', 'editHistory', 'auditLog', 'health', 'perfMonitor', 'lineOaSummary']],
+          ['settings', 'ตั้งค่าระบบ', 'fa-gear', '#64748b', ['notifications', 'automation', 'chatSettings', 'animation', 'studioSettings', 'restore', 'desktop', 'changePassword', 'appVersion', 'howto']],
+          ['more', 'อื่นๆ', 'fa-ellipsis', '#a78bfa', []]
         ];
-        var byKey = {};
-        G.forEach(function (g) { g[2].forEach(function (k, i) { byKey[k.toLowerCase()] = { g: g[0], i: i }; }); });
+        var byKey = {}, meta = {};
+        G.forEach(function (g) { meta[g[0]] = g; g[4].forEach(function (k, i) { byKey[k.toLowerCase()] = { g: g[0], i: i }; }); });
         function keyOf(el) {
           var m = String(el.getAttribute('onclick') || '').match(/switchNavPage\('([^']+)'\)/);
           if (m) return m[1].toLowerCase();
           return el.id ? el.id.replace(/^navBtn/, '').toLowerCase() : '';
+        }
+        function ord(el) { var x = byKey[keyOf(el)]; return x ? x.i : 99; }
+        function groupOf(el) { var x = byKey[keyOf(el)]; return x ? x.g : 'more'; }
+        function css() {
+          if (document.getElementById('aceMenuGroupsCss')) return;
+          var s = document.createElement('style'); s.id = 'aceMenuGroupsCss';
+          var b = '#sidebarMenuScroll:not(#_m1):not(#_m2) ';
+          s.textContent =
+            b + '.nav-group-title{display:flex!important;align-items:center;gap:8px;width:100%;margin:14px 0 4px!important;padding:6px 8px!important;border:0!important;border-radius:10px;background:transparent!important;color:rgba(237,233,254,.72)!important;font-size:12px!important;font-weight:700!important;letter-spacing:.02em;text-transform:none;cursor:pointer;transition:background .15s}' +
+            b + '.nav-group-title:first-child{margin-top:4px!important}' +
+            b + '.nav-group-title:hover{background:rgba(255,255,255,.06)!important}' +
+            b + '.nav-group-title .amg-ic{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:11px;color:#fff;background:var(--amg,#8b5cf6);box-shadow:0 2px 6px -2px var(--amg,#8b5cf6)}' +
+            b + '.nav-group-title>span{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+            b + '.nav-group-title .amg-n{flex:none;min-width:20px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.1);color:#ddd6fe;font-size:10.5px;font-style:normal;text-align:center}' +
+            b + '.nav-group-title>i.fa-chevron-down{font-size:10px;opacity:.6;transition:transform .2s}' +
+            b + '.nav-group-title[aria-expanded="false"]>i.fa-chevron-down{transform:rotate(-90deg)}' +
+            b + '.nav-group-title+.nav-item,' + b + '.nav-item+.nav-group-title{}' +
+            b + '.nav-group-title:not(:first-child){border-top:1px solid rgba(255,255,255,.08)!important;border-radius:0 0 10px 10px;padding-top:12px!important}' +
+            b + '[data-sidebar-group]{position:relative}' +
+            b + '[data-sidebar-group]:not(.hidden):not(.sidebar-group-folded){margin-left:6px!important;width:calc(100% - 6px)!important}' +
+            'body.sidebar-compact ' + b + '.nav-group-title>span,body.sidebar-compact ' + b + '.nav-group-title .amg-n,body.sidebar-compact ' + b + '.nav-group-title>i.fa-chevron-down{display:none!important}' +
+            'body.sidebar-compact ' + b + '.nav-group-title{justify-content:center;padding:6px 0!important}' +
+            'body.sidebar-compact ' + b + '[data-sidebar-group]{margin-left:0!important;width:100%!important}' +
+            '#mobileMenuItems .ace-mgroup{display:flex!important;align-items:center;gap:8px;grid-column:1/-1;margin:12px 2px 2px;font-size:12px;font-weight:700;color:#5b4691}' +
+            '#mobileMenuItems .ace-mgroup:first-child{margin-top:0}' +
+            '#mobileMenuItems .ace-mgroup .amg-ic{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:10px;color:#fff;background:var(--amg,#8b5cf6)}' +
+            '#mobileMenuItems .ace-mgroup .amg-n{margin-left:auto;font-size:10.5px;color:#7c6aa8;font-weight:600;font-style:normal}';
+          document.head.appendChild(s);
+        }
+        function decorate(h, g) {
+          h.style.setProperty('--amg', g[3]);
+          h.title = g[1];
+          var ic = h.querySelector('.amg-ic');
+          if (!ic) { ic = document.createElement('b'); ic.className = 'amg-ic'; ic.innerHTML = '<i class="fa-solid"></i>'; h.insertBefore(ic, h.firstChild); }
+          ic.firstChild.className = 'fa-solid ' + g[2];
+          var sp = h.querySelector('span'); if (sp) sp.textContent = g[1];
+          var n = h.querySelector('.amg-n');
+          if (!n) { n = document.createElement('em'); n.className = 'amg-n'; h.insertBefore(n, h.querySelector('i.fa-chevron-down')); }
+          return n;
         }
         var busy = false;
         function sidebar() {
           var box = document.getElementById('sidebarMenuScroll'); if (!box || busy) return;
           busy = true;
           try {
+            css();
             var toggle = document.getElementById('mobileMenuToggle');
             var btns = Array.prototype.filter.call(box.children, function (c) { return !c.hasAttribute('data-sidebar-group-toggle') && c !== toggle; });
             var heads = {};
             Array.prototype.forEach.call(box.querySelectorAll('[data-sidebar-group-toggle]'), function (h) { heads[h.dataset.sidebarGroupToggle] = h; });
-            var proto = heads.daily;
-            var frag = document.createDocumentFragment(), lost = [];
+            var proto = heads.daily || box.querySelector('[data-sidebar-group-toggle]');
+            var frag = document.createDocumentFragment();
             G.forEach(function (g) {
               var h = heads[g[0]];
               if (!h && proto) {
                 h = proto.cloneNode(true); h.dataset.sidebarGroupToggle = g[0];
                 h.setAttribute('onclick', "toggleSidebarGroup('" + g[0] + "')");
+                h.removeAttribute('data-ace-i18n');
               }
-              if (h) { h.querySelector('span').textContent = g[1]; frag.appendChild(h); }
-              btns.filter(function (b) { var x = byKey[keyOf(b)]; return x && x.g === g[0]; })
-                .sort(function (a, b) { return byKey[keyOf(a)].i - byKey[keyOf(b)].i; })
-                .forEach(function (b) { b.dataset.sidebarGroup = g[0]; frag.appendChild(b); });
+              delete heads[g[0]];
+              var mine = btns.filter(function (b) { return groupOf(b) === g[0]; })
+                .sort(function (a, b) { return ord(a) - ord(b); });
+              if (h) {
+                var n = decorate(h, g);
+                n.textContent = mine.filter(function (b) { return !b.classList.contains('hidden'); }).length;
+                frag.appendChild(h);
+              }
+              mine.forEach(function (b) { b.dataset.sidebarGroup = g[0]; frag.appendChild(b); });
             });
-            btns.forEach(function (b) { if (!byKey[keyOf(b)]) { b.dataset.sidebarGroup = b.dataset.sidebarGroup || 'settings'; lost.push(b); } });
-            lost.forEach(function (b) { frag.appendChild(b); });
+            Object.keys(heads).forEach(function (k) { heads[k].style.setProperty('display', 'none', 'important'); frag.appendChild(heads[k]); });
             if (toggle) frag.appendChild(toggle);
             box.appendChild(frag);
             if (typeof updateDesktopSidebar === 'function') updateDesktopSidebar();
@@ -13117,20 +13164,26 @@ function featCopyAppLink() {
         }
         function mobile() {
           var items = document.getElementById('mobileMenuItems'); if (!items) return;
+          css();
           var tiles = Array.prototype.slice.call(items.querySelectorAll('.mobile-menu-item'));
           Array.prototype.forEach.call(items.querySelectorAll('.ace-mgroup'), function (h) { h.remove(); });
           var frag = document.createDocumentFragment();
-          G.concat([['other', 'อื่นๆ', []]]).forEach(function (g) {
-            var mine = tiles.filter(function (t) { var x = byKey[keyOf(t)]; return g[0] === 'other' ? !x : x && x.g === g[0]; })
-              .sort(function (a, b) { return ((byKey[keyOf(a)] || {}).i || 0) - ((byKey[keyOf(b)] || {}).i || 0); });
+          G.forEach(function (g) {
+            var mine = tiles.filter(function (t) { return groupOf(t) === g[0]; })
+              .sort(function (a, b) { return ord(a) - ord(b); });
             if (!mine.length) return;
-            var h = document.createElement('div'); h.className = 'ace-mgroup'; h.textContent = g[1]; frag.appendChild(h);
-            mine.forEach(function (t) { frag.appendChild(t); });
+            var h = document.createElement('div'); h.className = 'ace-mgroup'; h.style.setProperty('--amg', g[3]);
+            var ic = document.createElement('b'); ic.className = 'amg-ic'; ic.innerHTML = '<i class="fa-solid ' + g[2] + '"></i>';
+            var t = document.createElement('span'); t.textContent = g[1];
+            var n = document.createElement('em'); n.className = 'amg-n'; n.textContent = mine.length;
+            h.appendChild(ic); h.appendChild(t); h.appendChild(n); frag.appendChild(h);
+            mine.forEach(function (x) { frag.appendChild(x); });
           });
           var empty = document.getElementById('aceMenuEmpty');
           items.appendChild(frag); if (empty) items.appendChild(empty);
         }
         window.aceMenuGroupsMobile = mobile;
+        window.aceMenuGroupsSidebar = sidebar;
         (function hook() {
           if (typeof refreshMobileMenuItems !== 'function' || typeof updateDesktopSidebar !== 'function') return void setTimeout(hook, 150);
           var orig = refreshMobileMenuItems;
