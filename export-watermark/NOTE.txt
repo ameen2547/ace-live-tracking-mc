@@ -1,0 +1,1 @@
+ลายน้ำในไฟล์ส่งออก: วาง export-watermark-block.html ก่อน </body> ตัวสุดท้ายใน Index.html (ต้องมี getWatermarkInfo ที่ live อยู่แล้ว). ไม่มี <style> / keydown. bump build strings + ACE_WEB_DEPLOY ตอน deploy.
