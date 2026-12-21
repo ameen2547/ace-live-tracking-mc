@@ -1,0 +1,2 @@
+QR sign-up with expiry. Install: (1) append SignupQr.gs to END of live Features.gs (or new editor file), (2) paste signup-qr-block.html before the LAST </body> of live Index.html, (3) deploy new version. No Code.gs change.
+QR link = <exec url>?join=<code>; new accounts are written to Admin_Users as DISABLED:<role> until SUPER_ADMIN approves on page "QR สมัครสมาชิก" (after "ผู้ใช้" menu). Invites in Script Properties SIGNUP_INV_<code>.
