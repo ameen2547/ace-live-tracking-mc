@@ -1,0 +1,60 @@
+<script id="ace-modal-fit-js">
+/* ACE modal fit: every popup/modal sits above the fixed header and fits the window */
+(function () {
+  if (window.__aceModalFit) return; window.__aceModalFit = 1;
+  var HEADER_Z = 9998, BASE = 10000;
+  var css =
+    '.ace-fit-ov{align-items:safe center!important;justify-content:safe center!important;overflow:auto!important;' +
+    'overscroll-behavior:contain;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))!important}' +
+    '.ace-fit-ov>.ace-fit-panel{max-height:calc(100dvh - 20px)!important;' +
+    'overflow-y:auto!important;margin:auto!important;flex-shrink:1;min-height:0}' +
+    '@media (max-width:640px){.ace-fit-ov{padding:6px!important}.ace-fit-ov>.ace-fit-panel{max-height:calc(100dvh - 12px)!important}}';
+  function addCss() {
+    if (document.getElementById('ace-modal-fit-css')) return;
+    var st = document.createElement('style'); st.id = 'ace-modal-fit-css'; st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function isOverlay(el) {
+    if (!el || el.nodeType !== 1 || el.id === 'appHeader') return false;
+    var cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return false;
+    var r = el.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+    if (r.width < vw * 0.9 || r.height < vh * 0.9) return false;
+    if (/lg:hidden/.test(el.className || '') && !el.children.length) return false;
+    return el.children.length > 0 && (el.getAttribute('role') === 'dialog' || cs.display === 'flex' || el.className.indexOf && /modal|overlay|ov\b|dialog/i.test(el.id + ' ' + el.className));
+  }
+  function fit(el) {
+    var cs = getComputedStyle(el);
+    var z = parseInt(cs.zIndex, 10) || 0;
+    if (z < HEADER_Z && !el.__aceFitZ) { el.__aceFitZ = 1; el.style.setProperty('z-index', String(BASE + z), 'important'); }
+    if (cs.display === 'flex' && cs.flexDirection !== 'column') {
+      if (!el.classList.contains('ace-fit-ov')) el.classList.add('ace-fit-ov');
+      for (var i = 0; i < el.children.length; i++) {
+        var c = el.children[i];
+        if (/^(SCRIPT|STYLE|TEMPLATE)$/.test(c.tagName)) continue;
+        if (!c.classList.contains('ace-fit-panel')) c.classList.add('ace-fit-panel');
+      }
+    } else if (cs.display === 'flex') {
+      if (el.style.maxHeight !== '100dvh') el.style.setProperty('max-height', '100dvh');
+    }
+  }
+  var queued = false;
+  function scan() {
+    queued = false; addCss();
+    var all = document.body ? document.body.querySelectorAll('div,section,aside,dialog') : [];
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (el.parentElement && el.parentElement.classList.contains('ace-fit-ov')) continue;
+      if (el.style.position !== 'fixed' && !/\bfixed\b|modal|-ov\b|overlay/i.test(el.className || '') ) continue;
+      if (isOverlay(el)) fit(el);
+    }
+  }
+  function q() { if (!queued) { queued = true; requestAnimationFrame(scan); } }
+  function start() {
+    addCss(); scan();
+    new MutationObserver(q).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    addEventListener('resize', q);
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+</script>
