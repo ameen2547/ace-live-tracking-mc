@@ -1,0 +1,224 @@
+<!-- ACE Global Document Engine: replace the previous ace-export-watermark-js block, never stack. -->
+<script id="ace-global-document-engine">
+(function () {
+  'use strict';
+  if (window.AceDocumentEngine) return;
+  if (window.__aceExportWm) { console.error('ACE: remove legacy export watermark before enabling engine'); return; }
+  const NS = {
+    pkg:'http://schemas.openxmlformats.org/package/2006/relationships',
+    rel:'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+    ct:'http://schemas.openxmlformats.org/package/2006/content-types',
+    x:'http://schemas.openxmlformats.org/spreadsheetml/2006/main',
+    w:'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+  };
+  const LIBS={PDFLib:'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',JSZip:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'};
+  const W=340,H=240,SCALE=2;
+  const pending=new Map();
+  const messages={
+    th:'ไม่สามารถใส่ลายน้ำเอกสารได้ จึงยกเลิกการดาวน์โหลด กรุณาลองใหม่',
+    en:'Watermark could not be applied. Download cancelled. Please try again.',
+    zh:'无法添加文档水印，已取消下载。请重试。'
+  };
+  function lang(){const l=(document.documentElement.lang||'th').toLowerCase();return l.startsWith('en')?'en':/^(zh|cn|zn)/.test(l)?'zh':'th';}
+  function fail(err){console.warn('ACE document export:',err?.message||err);try{if(typeof showToast==='function')showToast(messages[lang()],'error');else window.alert(messages[lang()]);}catch(e){}}
+  function user(){return typeof loggedUserInfo!=='undefined'?loggedUserInfo:null}
+  function date(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+  function current(u){const a=user();return !!(a&&u&&a.username===u.username&&a.sessionToken===u.sessionToken);}
+  function identity(){
+    const u=user(); if(!u?.username||!u.sessionToken)return Promise.reject(Error('No authenticated session'));
+    const snapshot={username:u.username, sessionToken:u.sessionToken};
+    return new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(Error('Identity timeout')),10000);
+      try{google.script.run.withSuccessHandler(r=>{
+        clearTimeout(timeout);
+        if(!current(snapshot)||!r||r.username!==snapshot.username)return reject(Error('Identity changed'));
+        resolve(Object.freeze({username:r.username,name:r.name||'',employeeCode:r.employeeCode||'',date:date()}));
+      }).withFailureHandler(()=>{clearTimeout(timeout);reject(Error('Identity lookup failed'));}).getWatermarkInfo(snapshot.sessionToken);}
+      catch(e){clearTimeout(timeout);reject(e);}
+    });
+  }
+  function lines(i){return ['ID: '+i.username,...(i.employeeCode?['รหัสพนักงาน: '+i.employeeCode]:[]),...(i.name&&i.name!==i.username?[i.name]:[]),i.date]}
+  function stamp(i){return 'ACE LIVE · '+lines(i).join(' · ');}
+  function library(name){
+    if(window[name])return Promise.resolve(window[name]);
+    if(pending.has(name))return pending.get(name);
+    const p=new Promise((res,rej)=>{
+      const s=document.createElement('script');s.src=LIBS[name];s.async=true;
+      const timer=setTimeout(()=>{s.remove();rej(Error('Library timeout: '+name));},15000);
+      s.onload=()=>{clearTimeout(timer);window[name]?res(window[name]):rej(Error(name));};
+      s.onerror=()=>{clearTimeout(timer);s.remove();rej(Error(name));};document.head.appendChild(s);
+    }).catch(e=>{pending.delete(name);throw e});
+    pending.set(name,p);return p;
+  }
+  async function logo(){
+    // Existing embedded ACE logo avoids sending identity to an external image host.
+    const src=[...document.querySelectorAll('img[alt="ACE"]')].find(n=>/^data:image\//i.test(n.src))?.src;
+    if(!src)return null;
+    return new Promise(resolve=>{const im=new Image();const t=setTimeout(()=>resolve(null),3000);im.onload=()=>{clearTimeout(t);resolve(im)};im.onerror=()=>{clearTimeout(t);resolve(null)};im.src=src;});
+  }
+  function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+  function tile(i,im){
+    const c=canvas(W*SCALE,H*SCALE),x=c.getContext('2d');x.scale(SCALE,SCALE);x.translate(W/2,H/2);x.rotate(-25*Math.PI/180);
+    x.globalAlpha=.09;x.fillStyle='#4b3a73';x.textAlign='center';x.textBaseline='middle';
+    const l=lines(i),y0=-(l.length*18)/2+(im?14:0);
+    if(im){const lh=30,lw=Math.min(120,lh*im.width/im.height);x.drawImage(im,-lw/2,y0-lh-8,lw,lh);}
+    l.forEach((t,n)=>{x.font=(n===0?'600 15px':'13px')+' "IBM Plex Sans Thai",sans-serif';x.fillText(t,0,y0+n*18+9,290);});
+    return c;
+  }
+  function fill(c,t,tw=W*SCALE,th=H*SCALE){const x=c.getContext('2d');for(let y=0;y<c.height;y+=th)for(let a=0;a<c.width;a+=tw)x.drawImage(t,a,y,tw,th);return c;}
+  function png(c){return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('Canvas failed')),'image/png'))}
+  async function bytes(c){return new Uint8Array(await (await png(c)).arrayBuffer())}
+  function xml(s){const d=new DOMParser().parseFromString(s,'application/xml');if(d.getElementsByTagName('parsererror').length)throw Error('Invalid package XML');return d}
+  function serialize(d){return new XMLSerializer().serializeToString(d)}
+  function els(n,ns,local){return [...n.getElementsByTagNameNS(ns,local)]}
+  function child(n,ns,local){return [...n.children].find(e=>e.namespaceURI===ns&&e.localName===local)}
+  function add(d,n,ns,name,attrs={}){const e=d.createElementNS(ns,name);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));n.appendChild(e);return e;}
+  function rId(d,type,target){const root=d.documentElement,used=new Set(els(root,NS.pkg,'Relationship').map(e=>e.getAttribute('Id')));let n=1;while(used.has('rIdAceWm'+n))n++;const id='rIdAceWm'+n;add(d,root,NS.pkg,'Relationship',{Id:id,Type:NS.rel+'/'+type,Target:target});return id;}
+  function relPath(path){const p=path.lastIndexOf('/');return path.slice(0,p+1)+'_rels/'+path.slice(p+1)+'.rels'}
+  function resolvePath(path,target){if(target.startsWith('/'))return target.slice(1);const p=path.split('/');p.pop();for(const a of target.split('/')){if(a==='..')p.pop();else if(a!=='.')p.push(a)}return p.join('/')}
+  async function readXml(z,n,defaultXml){const f=z.file(n);if(!f&&!defaultXml)throw Error('Missing package part: '+n);return xml(f?await f.async('string'):defaultXml)}
+  function saveXml(z,n,d){z.file(n,serialize(d))}
+  const emptyRels='<Relationships xmlns="'+NS.pkg+'"/>';
+  function contentType(d,ext,type){if(!els(d,NS.ct,'Default').some(e=>e.getAttribute('Extension').toLowerCase()===ext))add(d,d.documentElement,NS.ct,'Default',{Extension:ext,ContentType:type});}
+  function order(r,e,after){const next=[...r.children].find(x=>after.includes(x.localName));r.insertBefore(e,next||null);}
+  const afterHF=['rowBreaks','colBreaks','customProperties','cellWatches','ignoredErrors','smartTags','drawing','legacyDrawing','legacyDrawingHF','picture','oleObjects','controls','webPublishItems','tableParts','extLst'];
+  const afterVML=['picture','oleObjects','controls','webPublishItems','tableParts','extLst'];
+  const afterPic=['oleObjects','controls','webPublishItems','tableParts','extLst'];
+  function vml(landscape){return '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/><v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/><v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/><v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/><v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype><v:shape id="CH" o:spid="_x0000_s1025" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:520pt;height:' +(landscape?367:730)+'pt;z-index:1"><v:imagedata o:relid="rId1" o:title="ACE watermark"/><o:lock v:ext="edit" rotation="t"/></v:shape></xml>'}
+  async function xlsx(blob,t){
+    const Z=await library('JSZip'),z=await Z.loadAsync(await blob.arrayBuffer()),ct=await readXml(z,'[Content_Types].xml');
+    const base='aceDocEngine'+Date.now().toString(36);
+    contentType(ct,'png','image/png');contentType(ct,'vml','application/vnd.openxmlformats-officedocument.vmlDrawing');
+    z.file('xl/media/'+base+'.png',await bytes(t));
+    z.file('xl/media/'+base+'Print.png',await bytes(fill(canvas(1387,1947),t)));
+    z.file('xl/media/'+base+'Landscape.png',await bytes(fill(canvas(1387,979),t)));
+    const sheets=Object.keys(z.files).filter(n=>/^xl\/worksheets\/[^/]+\.xml$/.test(n));
+    if(!sheets.length)throw Error('No worksheets');
+    for(let j=0;j<sheets.length;j++){
+      const path=sheets[j],d=await readXml(z,path),root=d.documentElement;
+      if(root.namespaceURI!==NS.x||root.localName!=='worksheet')throw Error('Unsupported worksheet');
+      const rp=relPath(path),r=await readXml(z,rp,emptyRels);
+      // Never overwrite existing sheet backgrounds/print illustrations silently.
+      if(child(root,NS.x,'picture')||child(root,NS.x,'legacyDrawingHF'))throw Error('Existing background/header illustration needs migration');
+      const pic=d.createElementNS(NS.x,'picture');pic.setAttributeNS(NS.rel,'r:id',rId(r,'image','../media/'+base+'.png'));order(root,pic,afterPic);
+      let hf=child(root,NS.x,'headerFooter');if(!hf){hf=d.createElementNS(NS.x,'headerFooter');order(root,hf,afterHF);}
+      // Preserve text; center header must be free of a pre-existing center section.
+      for(const kind of ['oddHeader','evenHeader','firstHeader']){
+        let h=child(hf,NS.x,kind);
+        const active=kind==='oddHeader'||hf.getAttribute(kind==='evenHeader'?'differentOddEven':'differentFirst')==='1'||hf.getAttribute(kind==='evenHeader'?'differentOddEven':'differentFirst')==='true';
+        if(!active)continue;
+        if(kind!=='oddHeader')throw Error('Custom first/even print headers need migration');
+        if(!h){h=d.createElementNS(NS.x,kind);order(hf,h,['oddFooter','evenHeader','evenFooter','firstHeader','firstFooter']);}
+        if(/&C|&G/.test(h.textContent))throw Error('Existing center print header needs migration');
+        if(h.textContent&&!/^&[LR]/.test(h.textContent))h.textContent='&L'+h.textContent;
+        h.textContent+='&C&G';
+      }
+      const vpath='xl/drawings/'+base+j+'.vml';
+      const landscape=child(root,NS.x,'pageSetup')?.getAttribute('orientation')==='landscape';
+      z.file(vpath,vml(landscape));z.file(relPath(vpath),'<Relationships xmlns="'+NS.pkg+'"><Relationship Id="rId1" Type="'+NS.rel+'/image" Target="../media/'+base+(landscape?'Landscape':'Print')+'.png"/></Relationships>');
+      const v=d.createElementNS(NS.x,'legacyDrawingHF');v.setAttributeNS(NS.rel,'r:id',rId(r,'vmlDrawing','../drawings/'+base+j+'.vml'));order(root,v,afterVML);
+      saveXml(z,path,d);saveXml(z,rp,r);
+    }
+    saveXml(z,'[Content_Types].xml',ct);return new Blob([await z.generateAsync({type:'uint8array',compression:'DEFLATE'})],{type:blob.type});
+  }
+  async function pdf(blob,t){
+    const P=await library('PDFLib'),d=await P.PDFDocument.load(await blob.arrayBuffer()),im=await d.embedPng(await bytes(t));
+    for(const p of d.getPages()){const {width,height}=p.getSize();for(let y=0;y<height;y+=180)for(let x=0;x<width;x+=255)p.drawImage(im,{x,y:height-y-180,width:255,height:180});}
+    return new Blob([await d.save()],{type:'application/pdf'});
+  }
+  function drawing(rid,w,h,id){
+    const cx=w*635,cy=h*635;
+    return '<w:p xmlns:w="'+NS.w+'" xmlns:r="'+NS.rel+'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="'+id+'" name="ACE Watermark"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="ACE Watermark"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>';
+  }
+  async function docx(blob,t){
+    const Z=await library('JSZip'),z=await Z.loadAsync(await blob.arrayBuffer()),path='word/document.xml',d=await readXml(z,path),r=await readXml(z,relPath(path),emptyRels),ct=await readXml(z,'[Content_Types].xml');
+    contentType(ct,'png','image/png');const base='aceDocEngine'+Date.now().toString(36);let seq=0;
+    const sections=els(d,NS.w,'sectPr');if(!sections.length)throw Error('No Word sections');
+    const inherited={};
+    for(const s of sections){
+      const pg=child(s,NS.w,'pgSz'),w=+(pg?.getAttributeNS(NS.w,'w')||11906),h=+(pg?.getAttributeNS(NS.w,'h')||16838);
+      if(w<1000||h<1000||w>40000||h>40000)throw Error('Unsupported page size');
+      for(const ref of els(s,NS.w,'headerReference'))inherited[ref.getAttributeNS(NS.w,'type')]=ref.getAttributeNS(NS.rel,'id');
+      // Create a new header per section and type, cloning inherited contents and relationships.
+      for(const type of ['default','first','even']){
+        const old=inherited[type], existing=old&&els(r,NS.pkg,'Relationship').find(e=>e.getAttribute('Id')===old);
+        if(old&&!existing)throw Error('Broken header relationship');
+        const oldPath=existing?resolvePath(path,existing.getAttribute('Target')):null;
+        const id=++seq,hpath='word/'+base+id+'.xml',img='word/media/'+base+id+'.png';
+        const hd=oldPath?await readXml(z,oldPath):xml('<w:hdr xmlns:w="'+NS.w+'"/>');
+        if(oldPath&&!/^word\/[^/]+\.xml$/.test(oldPath))throw Error('Nonstandard header path');
+        const hr=oldPath?await readXml(z,relPath(oldPath),emptyRels):xml(emptyRels);
+        const rid=rId(hr,'image','media/'+base+id+'.png');
+        const maxId=Math.max(0,...[...hd.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing','docPr')].map(n=>+n.getAttribute('id')||0));
+        hd.documentElement.appendChild(hd.importNode(xml(drawing(rid,w,h,Math.max(maxId+1,100000+id))).documentElement,true));
+        const cw=Math.round(w/15*SCALE),ch=Math.round(h/15*SCALE);z.file(img,await bytes(fill(canvas(cw,ch),t)));
+        saveXml(z,hpath,hd);saveXml(z,relPath(hpath),hr);
+        add(ct,ct.documentElement,NS.ct,'Override',{PartName:'/'+hpath,ContentType:'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml'});
+        const newId=rId(r,'header',base+id+'.xml');
+        let ref=els(s,NS.w,'headerReference').find(e=>e.getAttributeNS(NS.w,'type')===type);
+        if(!ref){ref=d.createElementNS(NS.w,'w:headerReference');ref.setAttributeNS(NS.w,'w:type',type);s.insertBefore(ref,s.firstChild);}
+        ref.setAttributeNS(NS.rel,'r:id',newId);
+      }
+    }
+    saveXml(z,path,d);saveXml(z,relPath(path),r);saveXml(z,'[Content_Types].xml',ct);
+    return new Blob([await z.generateAsync({type:'uint8array',compression:'DEFLATE'})],{type:blob.type});
+  }
+  async function image(blob,t,kind){
+    const im=await createImageBitmap(blob);try{if(im.width*im.height>40e6)throw Error('Image too large');const c=canvas(im.width,im.height);c.getContext('2d').drawImage(im,0,0);fill(c,t,W,H);return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('Image export failed')),kind==='png'?'image/png':'image/jpeg',.95));}finally{im.close();}
+  }
+  function html(text,t,i){
+    const d=new DOMParser().parseFromString(text,'text/html');
+    const watermark=d.createElement('div');watermark.setAttribute('aria-hidden','true');watermark.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:9999;background-repeat:repeat;background-size:340px 240px;print-color-adjust:exact;-webkit-print-color-adjust:exact;background-image:url('+t.toDataURL('image/png')+')';
+    d.body.appendChild(watermark);const f=d.createElement('p');f.textContent=stamp(i);f.style.cssText='color:#4b3a73;font-size:9pt';d.body.appendChild(f);
+    return '<!doctype html>'+d.documentElement.outerHTML;
+  }
+  const kind=name=>(String(name||'').toLowerCase().match(/\.(pdf|xlsx|docx|html?|doc|xls|png|jpe?g|csv)$/)||[])[1]||'';
+  async function transform(blob,name){
+    const k=kind(name);if(k==='csv')return blob; // CSV is a data format; no image watermark without altering data.
+    if(!k)throw Error('Unsupported document format');
+    const u=user();const snapshot=u&&{username:u.username,sessionToken:u.sessionToken};
+    const i=await identity();if(document.fonts?.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]);const t=tile(i,await logo());let out;
+    if(k==='pdf')out=await pdf(blob,t);
+    else if(k==='xlsx')out=await xlsx(blob,t);
+    else if(k==='docx')out=await docx(blob,t);
+    else if(/^(png|jpe?g)$/.test(k))out=await image(blob,t,k);
+    else{const text=await blob.text();if(!/^\s*(?:\ufeff)?\s*(?:<!doctype html|<html|<head|<body|<table)/i.test(text))throw Error('Only HTML-based legacy documents supported');out=new Blob(['\ufeff',html(text,t,i)],{type:blob.type});}
+    if(!current(snapshot))throw Error('Session changed during export');return out;
+  }
+  const patched=new WeakSet(),seen=new WeakMap();
+  function patch(win){
+    try{
+      if(!win?.document||patched.has(win))return;patched.add(win);
+      const urls=new Map(),api=win.URL,create=api.createObjectURL,revoke=api.revokeObjectURL;
+      api.createObjectURL=function(b){const u=create.call(this,b);if(b&&typeof b.arrayBuffer==='function'){urls.set(u,b);setTimeout(()=>urls.delete(u),120000)}return u;};
+      api.revokeObjectURL=function(u){urls.delete(u);return revoke.call(this,u);};
+      const proto=win.HTMLAnchorElement.prototype,click=proto.click,dispatch=win.EventTarget.prototype.dispatchEvent;
+      function intercept(a){
+        const k=kind(a.download),href=a.href;if(!a.hasAttribute('download')||!k||k==='csv'||!user()||!/^blob:|^data:/i.test(href))return false;
+        if(seen.get(a)===href)return true;seen.set(a,href);
+        const name=a.download, captured=urls.get(href);
+        const input=captured?Promise.resolve(captured):win.fetch(href).then(r=>{if(!r.ok)throw Error('Download URL unavailable');return r.blob()});
+        input.then(b=>transform(b,name)).then(b=>{
+          const url=create.call(api,b),link=win.document.createElement('a');link.href=url;link.download=name;
+          win.document.body.appendChild(link);click.call(link);link.remove();setTimeout(()=>revoke.call(api,url),30000);
+        }).catch(fail).finally(()=>seen.delete(a));return true;
+      }
+      proto.click=function(){if(intercept(this))return;return click.apply(this,arguments)};
+      win.EventTarget.prototype.dispatchEvent=function(e){if(e.type==='click'&&this instanceof win.HTMLAnchorElement&&intercept(this))return false;return dispatch.apply(this,arguments)};
+      // Native mouse clicks, in addition to FileSaver/jsPDF/XLSX synthetic downloads.
+      win.document.addEventListener('click',e=>{if(e.isTrusted){const a=e.target.closest?.('a[download]');if(a&&intercept(a)){e.preventDefault();e.stopImmediatePropagation();}}},true);
+      const nativePrint=win.print;
+      win.print=function(){if(!user())return nativePrint.call(win);const u=user(),snapshot={username:u.username,sessionToken:u.sessionToken};return identity().then(async i=>{
+        const t=tile(i,await logo());if(!current(snapshot))throw Error('Session changed');
+        const d=win.document,mark=d.createElement('img');mark.src=fill(canvas(1588,2246),t).toDataURL('image/png');
+        mark.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:2147483646;pointer-events:none;object-fit:fill';
+        const css=d.createElement('style');css.textContent='@media print {#aceWatermark{display:none!important}}';d.head.appendChild(css);d.body.appendChild(mark);
+        try{await mark.decode();nativePrint.call(win);}finally{mark.remove();css.remove();}
+      }).catch(fail);};
+    }catch(e){console.warn('ACE: inaccessible export frame');}
+  }
+  function scan(){patch(window);for(const f of document.querySelectorAll('iframe')){try{patch(f.contentWindow)}catch(e){}}}
+  window.AceDocumentEngine=Object.freeze({transform,kind});
+  scan();new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('load',scan,true);
+})();
+</script>
