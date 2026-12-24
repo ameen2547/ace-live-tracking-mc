@@ -157,7 +157,7 @@ function hubListPeople(filter, sessionToken) {
     var user = hubRequire_(sessionToken, 'TEAM_READ');
     var scope = mcAccessScope_(user);
     var sheet = openAppSpreadsheet_().getSheetByName(HUB_PEOPLE_SHEET_);
-    if (!sheet) return { success: true, ready: false, people: [] };
+    if (!sheet) return { success: true, ready: false, people: [], counts: {}, isSuperAdmin: String(user.role || '').toUpperCase() === 'SUPER_ADMIN' };
     var q = hubPeopleKey_(filter && filter.q), kind = String((filter && filter.kind) || '').toUpperCase();
     var people = hubPeopleRead_(sheet).rows.filter(function (r) {
       if (r[4] && !scope.all && !mcCanSeeTeam_(scope, r[4])) return false;
@@ -169,6 +169,6 @@ function hubListPeople(filter, sessionToken) {
     });
     var counts = {};
     people.forEach(function (p) { counts[p.kind] = (counts[p.kind] || 0) + 1; });
-    return { success: true, ready: true, people: people, counts: counts, isSuperAdmin: user.role === 'SUPER_ADMIN' };
+    return { success: true, ready: true, people: people, counts: counts, isSuperAdmin: String(user.role || '').toUpperCase() === 'SUPER_ADMIN' };
   });
 }

@@ -114,6 +114,7 @@ function hubGetSmartKpi(monthName, sessionToken) {
     return {
       success: true,
       sheetName: legacy.sheetName,
+      allSheets: getMonthlySheets_(ss).map(function (x) { return x.getName(); }),
       unit: 'DIAMOND',
       calcVersion: HUB_CALC_VERSION_,
       legacyCalc: HUB_LEGACY_CALC_,
@@ -180,6 +181,7 @@ function hubGetMcRoster(monthName, sessionToken) {
     return {
       success: true,
       sheetName: sched.sheetName,
+      allSheets: sched.allSheets,
       countedDays: sched.countedDays,
       header: header,
       mcs: list,

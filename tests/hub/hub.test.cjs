@@ -13,7 +13,7 @@ function load(props) {
     requireRole_=function(t,r){ if(r==='SUPER_ADMIN'&&__role!=='SUPER_ADMIN') throw new Error('no'); return {role:__role,name:'x'}; };
     mcAccessScope_=function(){return {all:true};}; featCanSee_=function(){return true;};
     openAppSpreadsheet_=function(){return {};}; featMonthSheetByName_=function(){return {getName:function(){return 'DECEMBER 2026';}};};
-    featClosedDaysInMonth_=function(){return 10;}; getMonthIndexFromSheetName_=function(){return 12;}; featAudit_=function(){}; withAppRequest_=undefined;
+    featClosedDaysInMonth_=function(){return 10;}; getMonthIndexFromSheetName_=function(){return 12;}; getMonthlySheets_=function(){return [];}; featAudit_=function(){}; withAppRequest_=undefined;
     getKPIDataMap_=function(){return {a:3100,b:1000};}; kpiNameKey_=function(v){return v;};
     featParseMonth_=function(){ var d1={},d2={}; for(var i=1;i<=10;i++){d1[i]=100; d2[i]= i<=8?10:'';} 
       return {vjs:[{team:'T1',vj:'a',days:d1},{team:'T1',vj:'b',days:d2}],dayCols:{},mcRows:{},mcDays:{}}; };

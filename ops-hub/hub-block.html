@@ -76,7 +76,9 @@
   function hubRisk(r) { var t = ['ปกติ', 'เฝ้าดู', 'เสี่ยง', 'วิกฤต'][r] || '–'; return '<span class="hub-risk hub-r' + r + '">' + t + '</span>'; }
   function hubBar(p) { p = Math.max(0, Math.min(100, p || 0)); return '<div class="hub-bar"><div style="width:' + p + '%"></div></div>'; }
   function hubStat(k, v, s) { return '<div class="feat-stat"><div class="k">' + featEsc(k) + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
+  function hubSyncMonths(r) { try { if (r && r.allSheets && r.allSheets.length) featFillMonths('hubMonth', false, r.allSheets, r.sheetName); } catch (e) {} }
   function hubRenderKpi(r) {
+    hubSyncMonths(r);
     var o = r.overall, host = document.getElementById('hubBody');
     var head = '<section class="feat-card"><div class="feat-sub">' + featEsc(r.sheetName) + ' · ปิดแล้ว ' + r.closedDays + '/' + r.daysInMonth + ' วัน · หน่วย ' + featEsc(r.unit) +
       ' · Calc ' + featEsc(r.calcVersion) + (r.provisional ? ' · <b style="color:#ea580c">ข้อมูลยังไม่ครบ ' + r.missingCoverageVJs + ' คน (provisional)</b>' : '') + '</div>' +
@@ -135,6 +137,7 @@
       }).join('') + '</table></div>' + (r.people.length > 500 ? '<div class="hub-note">แสดง 500 รายการแรก ใช้ช่องค้นหาเพื่อกรอง</div>' : '') + '</section>';
   }
   function hubRenderMc(r) {
+    hubSyncMonths(r);
     var host = document.getElementById('hubBody');
     host.innerHTML = '<section class="feat-card"><div class="feat-sub">' + featEsc(r.sheetName) + ' · นับ ' + r.countedDays + ' วัน · Column D ของ vj mc all = "' + featEsc(r.header.status || '') + '"</div>' +
       '<div class="hub-kpis" style="margin-top:10px">' + hubStat('MC ทั้งหมด', r.mcs.length) + hubStat('มีคิวแต่ไม่อยู่ใน Column D', r.notInMaster.length) + hubStat('วันที่ทีมไม่มี MC', r.daysWithoutMc.length) + '</div></section>' +
