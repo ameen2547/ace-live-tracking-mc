@@ -174,14 +174,6 @@ function doGet(e) {
   var output = HtmlService.createHtmlOutputFromFile(page)
     .setTitle(title)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
-  // Expand a first-party short page link into client metadata without putting
-  // sharer details or the destination into the visible URL.
-  var shareMeta = null;
-  try { shareMeta = getSharePageLinkMeta_(e && e.parameter && e.parameter.s); } catch (ignore) {}
-  if (shareMeta) {
-    var safeMeta = encodeURIComponent(JSON.stringify(shareMeta));
-    output.append('<script>window.ACE_SHARE_LINK_META=JSON.parse(decodeURIComponent("' + safeMeta + '"));</script>');
-  }
   // Features.gs: home-screen meta tags and optional app icon (App_Config app_icon_url).
   // Desktop gate test link: <url>?web=1 lifts the computer-browser gate (Index.html #aceDesktopGate).
   if (e && e.parameter && e.parameter.web === '1') {
@@ -3367,6 +3359,7 @@ function readTeamDailyVJs_(teamName, date, targetSheetName, sessionToken, dailyE
           ? exportMeta.mc
           : detectedMC,
       mcScheduleDeleted: mcScheduleDeleted,
+      mcScheduleExplicit: mcScheduleExplicit,
       vjs: result,
       hiddenResignedCount: hiddenResignedCount,
       exportMeta: exportMeta,
@@ -3577,6 +3570,15 @@ function saveDailyDataImpl_(payload, sessionToken) {
       .getRange(1, 1, Math.max(sheetRows, 1), Math.max(sheet.getLastColumn(), dateColIndex))
       .getValues();
     var currentCols = detectTeamAndVJColumns_(currentData);
+    if (sessionUser.role === 'SUPER_ADMIN') {
+      var lockCols = detectTeamAndVJColumns_(currentData);
+      var lockRow = findMCRowForTeam_(currentData, lockCols, teamName);
+      var lockCell = lockRow > 0 ? String((currentData[lockRow - 1] || [])[dateColIndex - 1] || '').trim() : '';
+      if (lockCell && !isNoMCSchedule_(lockCell) && !isHeaderOrReserved_(lockCell) && !/^OFF$|^HOLIDAY$|^\d+$/i.test(lockCell)) {
+        mcName = lockCell;
+        payload = Object.assign({}, payload, { mcName: mcName });
+      }
+    }
     if (sessionUser.role !== 'SUPER_ADMIN') {
       var assignedMC =
         getSavedDailyMC_(ss, sheet.getName(), teamName, date) ||
