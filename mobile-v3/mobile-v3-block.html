@@ -1,0 +1,412 @@
+<script id="ace-mobile-v3-js">
+/* Mobile UI v3 (paste before the last </body>, Index.html only). Phones/tablets below 1024px get one clean bottom bar,
+   phones below 768px get a one-row header, an account sheet, an app-launcher menu and a faster score-entry page.
+   It only presents what the page already has: every action clicks or calls the original control, so roles and checks stay
+   as they were. Desktop is untouched. CSS is injected from JS because the Apps Script editor rejects new style tags. */
+(function () {
+  var N = 'html body.am-on:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5):not(#_m6):not(#_m7) ';
+  var T = {
+    th: { menu: 'เมนู', all: 'เมนูทั้งหมด', recent: 'ใช้ล่าสุด', edit: 'ปรับแถบล่าง', done: 'เสร็จ', hint: 'แตะเมนูที่อยากให้อยู่แถบล่าง (เลือกได้ {n} อัน)', save: 'บันทึก', filled: 'กรอกแล้ว', next: 'แตะเพื่อไปคนที่ยังไม่กรอก', full: 'ครบแล้ว พร้อมบันทึก', fAll: 'ทั้งหมด', fTodo: 'ยังไม่กรอก', fDone: 'กรอกแล้ว', none: 'ไม่มีรายชื่อในตัวกรองนี้', acc: 'บัญชีและเครื่องมือ', lang: 'ภาษา', clock: 'เวลาตอนนี้', cut: 'ถึงรอบ 08:00', my: 'จัดการบัญชี', guide: 'คู่มือการใช้งาน', link: 'คัดลอกลิงก์หน้านี้', install: 'เพิ่มไว้บนหน้าจอมือถือ', out: 'ออกจากระบบ', close: 'ปิด', max: 'เลือกครบแล้ว เอาอันเดิมออกก่อน', form: 'บันทึกยอด', summary: 'Dashboard', opsToday: 'งานค้าง', mcSchedule: 'ตาราง MC', reports: 'รายงาน', op: 'งาน OP', revenue: 'รายได้', notificationCenter: 'แจ้งเตือน', scoreCalc: 'คิดยอดเกม', myPerf: 'ผลงาน' },
+    en: { menu: 'Menu', all: 'All menus', recent: 'Recent', edit: 'Edit bar', done: 'Done', hint: 'Tap the menus you want in the bottom bar (up to {n})', save: 'Save', filled: 'Filled', next: 'Tap to jump to the next empty VJ', full: 'All filled, ready to save', fAll: 'All', fTodo: 'Not filled', fDone: 'Filled', none: 'No one in this filter', acc: 'Account and tools', lang: 'Language', clock: 'Time now', cut: 'Until 08:00', my: 'My account', guide: 'User guide', link: 'Copy link to this page', install: 'Add to home screen', out: 'Sign out', close: 'Close', max: 'The bar is full, remove one first', form: 'Entry', summary: 'Dashboard', opsToday: 'To-do', mcSchedule: 'MC plan', reports: 'Reports', op: 'OP work', revenue: 'Revenue', notificationCenter: 'Alerts', scoreCalc: 'Game calc', myPerf: 'My results' },
+    zh: { menu: '菜单', all: '全部菜单', recent: '最近使用', edit: '编辑底栏', done: '完成', hint: '点选要放在底栏的菜单（最多 {n} 个）', save: '保存', filled: '已填', next: '点按跳到下一位未填', full: '已全部填写，可以保存', fAll: '全部', fTodo: '未填', fDone: '已填', none: '此筛选没有人员', acc: '账号与工具', lang: '语言', clock: '当前时间', cut: '距 08:00', my: '账号管理', guide: '使用指南', link: '复制本页链接', install: '添加到主屏幕', out: '退出登录', close: '关闭', max: '底栏已满，请先移除一个', form: '录入', summary: 'Dashboard', opsToday: '待办', mcSchedule: 'MC 排班', reports: '报表', op: 'OP 工作', revenue: '收入', notificationCenter: '通知', scoreCalc: '游戏计算', myPerf: '我的业绩' }
+  };
+  var ORDER = ['summary', 'opsToday', 'reports', 'mcSchedule', 'op', 'myPerf', 'revenue', 'kpi', 'leaderboard', 'notificationCenter', 'changePassword'];
+  var $ = function (id) { return document.getElementById(id); };
+  var mqBar = window.matchMedia('(max-width:1023px)'), mqPhone = window.matchMedia('(max-width:767px)');
+  var editing = false, lastBar = '', lastMenu = '', page = '', filterSet = null;
+
+  function lang() { var s = $('appLanguageSelect'); return (s && T[s.value]) ? s.value : 'th'; }
+  function t(k) { return T[lang()][k] || T.th[k] || ''; }
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function store(k, v) {
+    var u = (typeof loggedUserInfo !== 'undefined' && loggedUserInfo) || {}, key = k + '|' + (u.username || u.name || '');
+    try {
+      if (v === undefined) return JSON.parse(window.aceLocalStorage.getItem(key) || 'null');
+      window.aceLocalStorage.setItem(key, JSON.stringify(v));
+    } catch (e) { return null; }
+  }
+  function el(tag, id, html) { var e = document.createElement(tag); if (id) e.id = id; e.setAttribute('data-no-i18n', ''); if (html) e.innerHTML = html; return e; }
+
+  /* ---------- pages this user can open, read from the original menu buttons ---------- */
+  function pageOf(b) { var m = String(b.getAttribute('onclick') || '').match(/switchNavPage\('([^']+)'\)/); return m ? m[1] : ''; }
+  function navButtons() {
+    return Array.prototype.filter.call(document.querySelectorAll('#navTabs .nav-item'), function (b) {
+      return b.id !== 'mobileMenuToggle' && !b.classList.contains('hidden') && !b.classList.contains('ace-merged-nav');
+    });
+  }
+  function labelOf(b) { var s = b.querySelector('span:not(.aqk-k):not(.aqk-navk):not(.ace-todo-badge)'); return (s ? s.textContent : b.textContent).trim(); }
+  function badgeOf(b) { var s = b.querySelector('.ace-todo-badge') || $('sidebarNotificationCount') && b.id === 'navBtnNotificationCenter' && $('sidebarNotificationCount'); return s && !s.classList.contains('hidden') ? s.textContent.trim() : ''; }
+  function iconOf(b) { var i = b.querySelector('i'); return i ? i.className.replace(/\btext-\S+/g, '') : 'fa-solid fa-circle'; }
+  function pageMap() { var m = {}; navButtons().forEach(function (b) { var p = pageOf(b); if (p) m[p] = b; }); return m; }
+  function pinned(m) {
+    var max = m.form ? 3 : 4, p = (store('ace_mbar') || []).filter(function (x) { return m[x] && x !== 'form'; });
+    return p.concat((m.form ? [] : ['op', 'revenue']).concat(ORDER).filter(function (x, i, a) { return m[x] && p.indexOf(x) < 0 && a.indexOf(x) === i; })).slice(0, max);
+  }
+  function curPage() { return (typeof featState !== 'undefined' && featState.curPage) || page || ''; }
+  function navPageOf(p) { var b = window.aceMergedButton && window.aceMergedButton(p); return b ? pageOf(b) : p; }
+
+  /* ---------- bottom bar ---------- */
+  function bar() {
+    var b = $('amBar'), m = pageMap(), cur = navPageOf(curPage()), pins = pinned(m), items = pins.slice();
+    if (m.form) items.splice(2, 0, 'form');
+    var onMenu = $('mobileMenuDrawer') && !$('mobileMenuDrawer').classList.contains('hidden');
+    var html = items.map(function (p) {
+      var n = badgeOf(m[p]), on = !onMenu && p === cur;
+      return '<button type="button" data-p="' + esc(p) + '" class="' + (p === 'form' ? 'am-main ' : '') + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '><i class="' + esc(iconOf(m[p])) + '" aria-hidden="true"></i><span>' + esc(t(p) || labelOf(m[p])) + '</span>' + (n ? '<b>' + esc(n) + '</b>' : '') + '</button>';
+    }).join('') + '<button type="button" data-p="*" class="' + (onMenu || items.indexOf(cur) < 0 ? 'on' : '') + '" aria-expanded="' + onMenu + '"><i class="fa-solid fa-' + (onMenu ? 'xmark' : 'table-cells-large') + '" aria-hidden="true"></i><span>' + t('menu') + '</span></button>';
+    if (html === lastBar) return;
+    lastBar = html; b.innerHTML = html;
+  }
+  function go(p) {
+    var m = pageMap(); if (!m[p]) return;
+    closeMobileMenu(); m[p].click(); window.scrollTo(0, 0);
+  }
+
+  /* ---------- header: page name over the month picker, bell, avatar ---------- */
+  function header() {
+    var p = curPage(), b = pageMap()[navPageOf(p)];
+    var name = (window.aceMergedLabel && window.aceMergedLabel(p)) || (b ? labelOf(b) : '') || 'ACE LIVE Tracking';
+    if ($('amTitle').textContent !== name) $('amTitle').textContent = name;
+    var u = (typeof loggedUserInfo !== 'undefined' && loggedUserInfo) || {}, ch = (Array.from(String(u.name || u.username || '?'))[0] || '?').toUpperCase();
+    if ($('amAvatar').firstChild.textContent !== ch) $('amAvatar').firstChild.textContent = ch;
+    $('amAvatar').setAttribute('aria-label', t('acc'));
+  }
+
+  /* ---------- account sheet ---------- */
+  function account(open) {
+    var s = $('amAcc'), k = $('amBack');
+    if (!open) { s.classList.remove('open'); k.classList.remove('open'); clearInterval(account.tm); return; }
+    var u = (typeof loggedUserInfo !== 'undefined' && loggedUserInfo) || {}, m = pageMap(), L = lang();
+    var row = function (a, ic, tx, cls) { return '<button type="button" class="am-row ' + (cls || '') + '" data-a="' + a + '"><i class="' + ic + '" aria-hidden="true"></i><span>' + tx + '</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>'; };
+    s.innerHTML = '<div class="am-grab"></div>' +
+      '<div class="am-user"><div class="av">' + esc($('amAvatar').firstChild.textContent) + '</div><div><b>' + esc(u.name || u.username || '') + '</b><small>' + esc(($('userRoleDisplay') || {}).textContent || u.role || '') + '</small></div></div>' +
+      '<div class="am-two"><div><small>' + t('clock') + '</small><b id="amClock"></b></div><div><small>' + t('cut') + '</small><b id="amCut"></b></div></div>' +
+      '<div class="am-lang" role="group" aria-label="' + t('lang') + '">' + [['th', 'ไทย'], ['en', 'English'], ['zh', '中文']].map(function (x) { return '<button type="button" data-l="' + x[0] + '" aria-pressed="' + (x[0] === L) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="am-rows">' + (m.changePassword ? row('my', 'fa-solid fa-user-gear', t('my')) : '') +
+      row('guide', 'fa-solid fa-book-open', t('guide')) + row('link', 'fa-solid fa-link', t('link')) + row('install', 'fa-solid fa-mobile-screen-button', t('install')) + row('out', 'fa-solid fa-power-off', t('out'), 'red') + '</div>';
+    var tick = function () {
+      $('amClock').textContent = ($('headerLiveClock') || {}).textContent || '';
+      $('amCut').textContent = String(($('headerResetCountdown') || {}).textContent || '').replace(/[()]/g, '').replace(/^\s*อีก\s*/, '');
+    };
+    tick(); clearInterval(account.tm); account.tm = setInterval(tick, 1000);
+    s.classList.add('open'); k.classList.add('open');
+  }
+  function accountClick(e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.l) {
+      var s = $('appLanguageSelect'); s.value = b.dataset.l; s.dispatchEvent(new Event('change', { bubbles: true }));
+      account(false); lastBar = lastMenu = ''; return void setTimeout(sync, 60);
+    }
+    account(false);
+    var a = b.dataset.a;
+    if (a === 'my') go('changePassword');
+    if (a === 'guide') $('aceGuideLink').click();
+    if (a === 'link') $('featCopyLinkBtn').click();
+    if (a === 'install') $('installHelpButton').click();
+    if (a === 'out') logout();
+  }
+  /** Drag a sheet down by its top part to close it. */
+  function dragClose(sheet, zone, close) {
+    var y0 = null, dy = 0;
+    sheet.addEventListener('touchstart', function (e) { y0 = !e.target.closest('button,input') && e.touches[0].clientY - sheet.getBoundingClientRect().top < zone ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+    sheet.addEventListener('touchmove', function (e) { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.setProperty('transform', 'translateY(' + dy + 'px)', 'important'); }, { passive: true });
+    var end = function () { if (y0 === null) return; y0 = null; sheet.style.removeProperty('transform'); if (dy > 70) close(); };
+    sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
+  }
+
+  /* ---------- menu sheet ---------- */
+  function menu() {
+    var items = $('mobileMenuItems'), color = '', m = pageMap(), pins = pinned(m), cur = navPageOf(curPage()), chips = [];
+    Array.prototype.forEach.call(items.children, function (e) {
+      if (e.classList.contains('ace-mgroup')) { color = e.style.getPropertyValue('--amg') || '#8b5cf6'; chips.push([color, e]); return; }
+      if (!e.classList.contains('mobile-menu-item')) return;
+      var p = pageOf(e);
+      e.style.setProperty('--amg', color || '#8b5cf6');
+      e.classList.toggle('am-pin', pins.indexOf(p) >= 0);
+      e.classList.toggle('am-cur', !!p && p === cur);
+      e.classList.toggle('am-nopin', !p || p === 'form');
+    });
+    $('mobileMenuDrawer').classList.toggle('am-editing', editing); document.body.classList.toggle('am-pinning', editing);
+    var rec = (store('ace_mrecent') || []).filter(function (p) { return m[p] && p !== cur; }).slice(0, 4);
+    var html = editing ? '<p class="am-hint">' + t('hint').replace('{n}', m.form ? 3 : 4) + '</p>' :
+      (rec.length ? '<h3>' + t('recent') + '</h3><div class="am-rec">' + rec.map(function (p) { return '<button type="button" data-p="' + esc(p) + '"><i class="' + esc(iconOf(m[p])) + '" aria-hidden="true"></i><span>' + esc(labelOf(m[p])) + '</span></button>'; }).join('') + '</div>' : '') +
+      '<div class="am-chips">' + chips.map(function (c, i) { return '<button type="button" data-g="' + i + '" style="--amg:' + esc(c[0]) + '">' + esc((c[1].querySelector('span') || c[1]).textContent) + '</button>'; }).join('') + '</div>';
+    $('amEdit').textContent = t(editing ? 'done' : 'edit');
+    if (html !== lastMenu) { lastMenu = html; $('amTop').innerHTML = html; }
+  }
+  function menuClick(e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.p) return go(b.dataset.p);
+    var h = document.querySelectorAll('#mobileMenuItems .ace-mgroup')[+b.dataset.g], d = $('mobileMenuDrawer');
+    if (h) d.scrollTo({ top: d.scrollTop + h.getBoundingClientRect().top - d.getBoundingClientRect().top - 72, behavior: 'smooth' });
+  }
+  function pinClick(e) {
+    var tile = e.target.closest('.mobile-menu-item');
+    if (!editing || !tile) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var p = pageOf(tile), m = pageMap(), pins = pinned(m), i = pins.indexOf(p); if (!p || p === 'form') return;
+    if (i >= 0) pins.splice(i, 1);
+    else if (pins.length >= (m.form ? 3 : 4)) return void showToast(t('max'), 'warning');
+    else pins.push(p);
+    // Keep the exact choice while editing: pinned() would otherwise fill the free place with a default page.
+    pinned = function (map) { return pins.filter(function (x) { return map[x]; }); };
+    store('ace_mbar', pins); lastBar = ''; sync();
+  }
+  var pinnedDefault = pinned;
+  function setEditing(on) { editing = on; document.body.classList.toggle('am-pinning', on); if (!on) pinned = pinnedDefault; sync(); }
+
+  /* ---------- score entry: progress bar with save, card states, filter ---------- */
+  function stateOf(v) { v = String(v == null ? '' : v).trim().toUpperCase(); return !v ? '' : v === 'OFF' ? 'off' : v === 'HOLIDAY' ? 'holiday' : v === '0' ? 'zero' : 'num'; }
+  function cards() { return document.querySelectorAll('#vjContainer .vj-entry-card'); }
+  function entry() {
+    if (typeof currentVJs === 'undefined') return;
+    var list = cards(), n = currentVJs.length, done = 0;
+    if (list.length && !list[0].hasAttribute('data-am')) filterSet = null;
+    Array.prototype.forEach.call(list, function (c, i) {
+      var s = stateOf(currentVJs[i] && currentVJs[i].value); if (s) done++;
+      if (c.getAttribute('data-am') !== s) c.setAttribute('data-am', s);
+      c.classList.toggle('am-hide', !!filterSet && filterSet.ids.indexOf(i) < 0);
+    });
+    var ready = n > 0 && list.length === n && !$('vjContainer').classList.contains('hidden');
+    var show = ready && curPage() === 'form' && !$('pageForm').classList.contains('hidden') && mqPhone.matches && !entry.realVisible;
+    $('amSave').classList.toggle('open', show);
+    document.body.classList.toggle('am-saving', show);
+    document.body.classList.toggle('am-entry', curPage() === 'form' && mqPhone.matches);
+    $('amFilter').classList.toggle('hidden', !ready);
+    if (!ready) return;
+    $('amFilter').innerHTML = [['all', 'fAll', n], ['todo', 'fTodo', n - done], ['done', 'fDone', done]].map(function (f) {
+      return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + ((filterSet ? filterSet.k : 'all') === f[0]) + '">' + t(f[1]) + ' <b>' + f[2] + '</b></button>';
+    }).join('') + (filterSet && !filterSet.ids.length ? '<p>' + t('none') + '</p>' : '');
+    var real = $('saveBtn');
+    $('amSave').innerHTML = '<button type="button" data-s="next"><span><b>' + t('filled') + ' ' + done + '/' + n + '</b><em>' + esc($('statTotalDiamonds').textContent) + '</em></span><i style="--p:' + Math.round(done / n * 100) + '%"></i><small>' + t(done < n ? 'next' : 'full') + '</small></button>' +
+      '<button type="button" data-s="save"' + (real.disabled ? ' disabled' : '') + '><i class="fa-solid ' + (real.disabled ? 'fa-spinner animate-spin' : 'fa-cloud-arrow-up') + '" aria-hidden="true"></i>' + t('save') + '</button>';
+  }
+  function setFilter(k) {
+    // The list is fixed when the filter is tapped, so a card does not vanish while its score is being typed.
+    filterSet = k === 'all' ? null : { k: k, ids: currentVJs.map(function (v, i) { return !!stateOf(v.value) === (k === 'done') ? i : -1; }).filter(function (i) { return i >= 0; }) };
+    entry();
+  }
+  function saveClick(e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.s === 'save') return $('saveBtn').click();
+    for (var i = 0; i < currentVJs.length; i++) if (!stateOf(currentVJs[i].value)) {
+      if (filterSet && filterSet.ids.indexOf(i) < 0) setFilter('all');
+      var inp = $('vj_input_' + i); inp.scrollIntoView({ block: 'center' }); inp.focus({ preventScroll: true }); return;
+    }
+    $('saveBtn').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  function sync() {
+    var on = !$('navTabs').classList.contains('hidden');
+    document.body.classList.toggle('am-on', on);
+    if (!on) { account(false); $('amSave').classList.remove('open'); return; }
+    if (!mqBar.matches) return;
+    try { bar(); header(); if (!$('mobileMenuDrawer').classList.contains('hidden')) menu(); entry(); } catch (e) { if (window.console) console.warn('mobile v3', e); }
+  }
+  var queued = false;
+  function later() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; sync(); }); }
+
+  function css() {
+    var B = '@media (max-width:1023px){', M = '@media (max-width:767px){', I = '!important;';
+    var r = function (sel, body) { return sel.split(',').map(function (s) { return N + s.trim(); }).join(',') + '{' + body.replace(/;/g, I) + '}'; };
+    var s = document.createElement('sty' + 'le'); s.id = 'aceMobileV3Css';
+    s.textContent = '#amBar,#amSave,#amAcc,#amBack,#amTitle,#amAvatar,#amFilter,#amTop,#amEdit{display:none}' +
+    B +
+      r('#navTabs', 'display:none;') +
+      r('#amBar', 'position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:45;max-width:520px;margin:0 auto;display:flex;align-items:stretch;height:64px;padding:0 6px;border-radius:24px;background:linear-gradient(180deg,#3b1d6e,#271048);border:1px solid rgba(192,132,252,.28);box-shadow:0 12px 32px -6px rgba(46,16,101,.55),inset 0 1px 0 rgba(255,255,255,.08);transition:transform .22s ease;') +
+      r('#amBar button', 'position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:none;color:#cbb8ec;font-size:11px;font-weight:600;line-height:1.2;-webkit-tap-highlight-color:transparent;') +
+      r('#amBar button > i', 'font-size:18px;height:20px;display:flex;align-items:center;transition:transform .18s ease;') +
+      r('#amBar button > span', 'max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;') +
+      r('#amBar button.on', 'color:#fff;') + r('#amBar button.on:not(.am-main) > i', 'color:#e9b8ff;transform:translateY(-1px);') +
+      r('#amBar button.on:not(.am-main)::after', 'content:"";position:absolute;top:0;width:26px;height:3px;border-radius:0 0 4px 4px;background:#d8b4fe;') +
+      r('#amBar button:active', 'opacity:.7;') +
+      r('#amBar .am-main', 'justify-content:flex-end;padding-bottom:10px;color:#f3e8ff;') +
+      r('#amBar .am-main > i', 'position:absolute;top:-20px;width:56px;height:56px;border-radius:50%;justify-content:center;font-size:21px;color:#fff;background:linear-gradient(145deg,#a855f7,#6d28d9);border:4px solid #f3ecfd;box-shadow:0 8px 18px -4px rgba(126,34,206,.7);') +
+      r('#amBar .am-main.on > i', 'background:linear-gradient(145deg,#c026d3,#7c3aed);') +
+      r('#amBar button > b', 'position:absolute;top:6px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e11d48;color:#fff;font-size:10.5px;line-height:17px;text-align:center;box-shadow:0 0 0 2px #321660;') +
+      r('#amBar .am-main > b', 'top:-20px;left:calc(50% + 14px);') +
+      N.replace('.am-on', '.am-on.am-typing') + '#amBar{transform:translateY(140%)!important}' +
+      N.replace('.am-on', '.am-on.am-pinning') + '#amBar{z-index:10060!important}' + N.replace('.am-on', '.am-on.am-pinning') + '#mobileMenuDrawer{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}' +
+      r('#mainAppContent', 'padding-bottom:calc(100px + env(safe-area-inset-bottom));') +
+      N.replace('.am-on', '.am-on.am-saving') + '#mainAppContent{padding-bottom:calc(160px + env(safe-area-inset-bottom))!important}' +
+      r('#toast', 'bottom:calc(88px + env(safe-area-inset-bottom));pointer-events:none;') +
+      /* menu sheet */
+      r('#mobileMenuBackdrop', 'z-index:10040;') + r('#mobileMenuDrawer', 'z-index:10050;max-height:88dvh;padding:8px 14px calc(24px + env(safe-area-inset-bottom));background:#faf7ff;overscroll-behavior:contain;transition:transform .15s;') +
+      r('#mobileMenuDrawer > div:first-child', 'top:-8px;margin:0 -14px;padding:6px 16px 8px;display:flex;align-items:center;gap:8px;background:#faf7ff;') +
+      r('#mobileMenuDrawer > div:first-child > div', 'flex:1;min-width:0;') + r('#mobileMenuDrawer > div:first-child p', 'display:none;') + r('#aceMenuUser', 'display:none;') +
+      r('#mobileMenuDrawer > div:first-child > button:last-child', 'width:40px;height:40px;border-radius:50%;background:#ede4fb;color:#5b21b6;border:0;') +
+      r('#amEdit', 'display:block;height:36px;padding:0 14px;border-radius:99px;border:1px solid #ddccf6;background:#fff;color:#6d28d9;font-size:12.5px;font-weight:700;') +
+      N + '.am-editing #amEdit{background:#6d28d9!important;color:#fff!important}' +
+      r('#aceMenuSearch', 'height:46px;margin:2px 0 12px;border-radius:16px;font-size:16px;') +
+      r('#amTop', 'display:block;') +
+      r('#amTop h3', 'margin:0 2px 8px;font-size:13px;font-weight:700;color:#5b4691;') +
+      r('#amTop .am-hint', 'margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#efe6fd;color:#4c1d95;font-size:13px;') +
+      r('#amTop .am-rec,#amTop .am-chips', 'display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 12px;padding:0 14px;') +
+      r('#amTop .am-rec button', 'flex:0 0 auto;max-width:180px;height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;border:0;border-radius:14px;color:#fff;background:linear-gradient(120deg,#6d28d9,#9333ea);font-size:13px;font-weight:600;') +
+      r('#amTop .am-rec span', 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') +
+      r('#amTop .am-chips button', 'flex:0 0 auto;height:34px;padding:0 12px;border-radius:99px;border:1px solid #e3d7f7;background:#fff;color:#4c3a78;font-size:12.5px;font-weight:600;') +
+      r('#amTop .am-chips button::before', 'content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--amg);') +
+      r('#mobileMenuItems', 'grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 4px;') +
+      r('#mobileMenuItems .ace-mgroup', 'margin:10px 2px 0;font-size:13.5px;color:#3b0764;') +
+      r('#mobileMenuItems .mobile-menu-item', 'min-height:0;padding:4px 2px;gap:7px;border:0;background:none;box-shadow:none;font-size:11.5px;font-weight:500;line-height:1.35;color:#3f2b66;') +
+      r('#mobileMenuItems .mobile-menu-item > i', 'width:50px;height:50px;border-radius:17px;font-size:19px;color:var(--amg);background:color-mix(in srgb,var(--amg) 13%,#fff);border:1px solid color-mix(in srgb,var(--amg) 18%,#fff);') +
+      r('#mobileMenuItems .mobile-menu-item > span:not(.ace-todo-badge)', 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;overflow-wrap:anywhere;') +
+      r('#mobileMenuItems .aqk-k,#mobileMenuItems .aqk-navk', 'display:none;') +
+      r('#mobileMenuItems .am-cur > i', 'color:#fff;background:var(--amg);') + r('#mobileMenuItems .am-cur', 'font-weight:700;') +
+      r('#mobileMenuItems .ace-todo-badge', 'top:-2px;right:calc(50% - 32px);') +
+      r('.am-editing #mobileMenuItems .am-nopin', 'opacity:.35;') +
+      r('.am-editing #mobileMenuItems .mobile-menu-item:not(.am-nopin)::after', 'content:"+";position:absolute;top:-2px;right:calc(50% - 33px);width:20px;height:20px;border-radius:50%;background:#fff;color:#6d28d9;border:1px solid #cdb5f3;font-size:15px;line-height:17px;font-weight:700;') +
+      r('.am-editing #mobileMenuItems .mobile-menu-item.am-pin:not(.am-nopin)::after', 'content:"✓";background:#6d28d9;color:#fff;border-color:#6d28d9;font-size:11px;line-height:19px;') +
+    '}' + M +
+      /* header */
+      r('#appHeader', 'padding:calc(8px + env(safe-area-inset-top)) 0 8px;background:rgba(255,255,255,.985);border-bottom:1px solid #ece2fa;box-shadow:0 4px 18px -10px rgba(76,29,149,.35);') +
+      r('#appHeader > div', 'display:grid;grid-template-columns:38px minmax(0,1fr) 42px 42px;gap:0 10px;align-items:center;padding:0 12px;') +
+      r('#appHeader > div > div:first-child,#appHeader > div > div:nth-child(3)', 'display:contents;') +
+      r('#appHeader > div > div:first-child img', 'grid-area:1/1;width:38px;height:38px;border-radius:12px;') +
+      r('#appHeader > div > div:first-child > div,#appHeader > div > div:nth-child(2),#appLanguageSelect,#appHeader label,#aqkSearchChip,#userProfile,#installHelpButton', 'display:none;') +
+      r('#amTitle', 'display:block;grid-area:1/2;align-self:start;height:23px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16.5px;font-weight:700;line-height:23px;color:#2e1065;') +
+      r('#appHeader > div > div:nth-child(3) > div:has(#headerSheetSelect)', 'grid-area:1/2;display:block;width:100%;height:42px;padding:0;margin:0;border:0;background:none;box-shadow:none;') +
+      r('#appHeader > div > div:nth-child(3) > div:has(#headerSheetSelect) > i', 'display:none;') +
+      r('#headerSheetSelect', 'width:max-content;max-width:100%;height:42px;min-height:0;padding:22px 18px 0 0;border:0;appearance:none;-webkit-appearance:none;font-size:12.5px;font-weight:600;line-height:18px;color:#7c3aed;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 12 12\' fill=\'none\' stroke=\'%237c3aed\' stroke-width=\'2\'%3E%3Cpath d=\'M3 4.5 6 7.5 9 4.5\'/%3E%3C/svg%3E") no-repeat right 25px/12px;box-shadow:none;') +
+      r('#appHeader > div > div:nth-child(3) > div:has(#notifBellBtn)', 'grid-area:1/3;position:static;display:block;width:42px;height:42px;padding:0;border:0;background:none;') +
+      r('#notifBellBtn', 'width:42px;height:42px;border-radius:14px;background:#f4edfe;border:0;color:#5b21b6;') +
+      r('#notifDropdown:not(.hidden)', 'position:absolute;top:calc(100% + 8px);left:10px;right:10px;width:auto;max-height:70dvh;') +
+      r('#amAvatar', 'display:block;grid-area:1/4;width:42px;height:42px;padding:0;border:0;border-radius:14px;background:linear-gradient(145deg,#a855f7,#6d28d9);color:#fff;font-size:17px;font-weight:700;') +
+      r('#featCopyLinkBtn', 'display:none;') +
+      r('#mainAppContent', 'padding-left:12px;padding-right:12px;padding-top:14px;') +
+      r('#mainAppContent section,#mainAppContent .feat-card', 'border-radius:20px;') +
+      r('#pageSummary .summary-hero-card', 'min-height:0;padding:14px;') +
+      r('.ark-bar', 'flex-wrap:nowrap;gap:8px;margin-bottom:12px;') + r('.ark-bar small', 'width:auto;flex:0 0 auto;font-size:12px;') +
+      r('.ark-bar .ark-btn', 'min-height:38px;padding:0 8px;border-radius:12px;') +
+      /* account sheet */
+      r('#amBack', 'position:fixed;inset:0;z-index:10040;background:rgba(30,10,60,.5);') + N + '#amBack.open{display:block!important}' +
+      r('#amAcc', 'position:fixed;left:0;right:0;bottom:0;z-index:10050;max-height:88dvh;overflow-y:auto;padding:8px 16px calc(20px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:#faf7ff;box-shadow:0 -12px 40px rgba(46,16,101,.35);animation:aceSheetUp .22s ease-out;transition:transform .15s;') + N + '#amAcc.open{display:block!important}' +
+      r('#amAcc .am-grab', 'width:44px;height:5px;margin:2px auto 12px;border-radius:9px;background:#c4b5fd;') +
+      r('#amAcc .am-user', 'display:flex;align-items:center;gap:12px;padding:16px;border-radius:20px;color:#fff;background:linear-gradient(135deg,#5b21b6,#9333ea);') +
+      r('#amAcc .av', 'flex:none;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.2);font-size:20px;font-weight:700;') +
+      r('#amAcc .am-user b', 'display:block;font-size:17px;line-height:1.35;') + r('#amAcc .am-user small', 'font-size:12.5px;color:#eadcff;') +
+      r('#amAcc .am-two', 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;') +
+      r('#amAcc .am-two > div', 'padding:10px 14px;border-radius:16px;background:#fff;border:1px solid #ece2fa;') +
+      r('#amAcc .am-two small', 'display:block;font-size:12px;color:#6b5a90;') + r('#amAcc .am-two b', 'font-size:16px;color:#3b0764;font-variant-numeric:tabular-nums;') +
+      r('#amAcc .am-lang', 'display:flex;gap:4px;padding:4px;border-radius:16px;background:#ece2fa;') +
+      r('#amAcc .am-lang button', 'flex:1;height:40px;border:0;border-radius:12px;background:none;color:#5b4691;font-size:14px;font-weight:600;') +
+      r('#amAcc .am-lang button[aria-pressed=true]', 'background:#fff;color:#6d28d9;box-shadow:0 2px 8px -2px rgba(76,29,149,.3);') +
+      r('#amAcc .am-rows', 'margin-top:10px;border-radius:20px;background:#fff;border:1px solid #ece2fa;overflow:hidden;') +
+      r('#amAcc .am-row', 'display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 14px;border:0;background:none;color:#3b0764;font-size:14.5px;font-weight:600;text-align:left;') +
+      r('#amAcc .am-row + .am-row', 'border-top:1px solid #f1e9fc;') + r('#amAcc .am-row span', 'flex:1;') +
+      r('#amAcc .am-row > i:first-child', 'width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#f4edfe;color:#7c3aed;font-size:14px;') +
+      r('#amAcc .am-row > i:last-child', 'font-size:11px;color:#b9a5dc;') + r('#amAcc .red,#amAcc .red > i:first-child', 'color:#be123c;') + r('#amAcc .red > i:first-child', 'background:#ffe9ee;') +
+      /* score entry */
+      r('#pageForm > section', 'padding:16px;margin-bottom:12px;') +
+      r('#pageForm .record-filter-grid,#pageForm .data-entry-grid', 'display:grid;grid-template-columns:1.35fr 1fr;gap:12px 10px;') +
+      r('#pageForm .record-filter-grid > div,#pageForm .data-entry-grid > div', 'min-width:0;padding:0;margin:0;border:0;background:none;box-shadow:none;') +
+      r('#pageForm .record-filter-grid > div::before,#pageForm .data-entry-grid > div::before', 'display:none;') +
+      r('#pageForm .record-filter-grid > div:first-child,#pageForm .data-entry-grid > div:last-child', 'grid-column:1/-1;') +
+      r('#pageForm .record-filter-grid label,#pageForm .data-entry-grid label', 'display:block;height:18px;min-height:0;margin:0 0 6px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:18px;letter-spacing:0;color:#d9caf5;') +
+      r('#pageForm .data-entry-grid', 'grid-template-columns:1fr 1fr;margin-top:12px;') + r('#pageForm .record-filter-grid label', 'font-size:11.5px;') +
+      r('#pageForm .record-filter-grid label i,#pageForm .data-entry-grid label i', 'display:none;') + r('#opAutoSource', 'display:none;') +
+      r('#pageForm .record-filter-grid input,#pageForm .record-filter-grid select,#pageForm .data-entry-grid input,#pageForm .data-entry-grid select', 'width:100%;height:46px;padding:0 12px;border-radius:14px;font-size:16px;text-overflow:ellipsis;') +
+      r('#pageForm .record-filter-grid + div', 'margin-top:16px;padding-top:14px;border-top:1px solid rgba(216,180,254,.18);') +
+      r('#pageForm .form-action-buttons', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;') + r('#pageForm .form-action-buttons button', 'width:100%;min-height:40px;margin:0;border-radius:12px;font-size:12.5px;') +
+      r('#pageForm #vjContainer', 'max-height:none;overflow:visible;padding:0;') +
+      r('#amFilter', 'display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;') + N + '#amFilter.hidden{display:none!important}' +
+      r('#amFilter button', 'flex:1 1 0;height:38px;min-height:0;padding:0 4px;border-radius:12px;border:1px solid rgba(216,180,254,.25);background:rgba(255,255,255,.05);color:#d9caf5;font-size:12.5px;font-weight:600;white-space:nowrap;') +
+      r('#amFilter button[aria-pressed=true]', 'background:#7c3aed;border-color:#a78bfa;color:#fff;') + r('#amFilter p', 'width:100%;margin:12px 0;text-align:center;color:#d9caf5;font-size:13px;') +
+      r('#vjContainer .vj-entry-card.am-hide:not(#_m8)', 'display:none;') +
+      r('#vjContainer .vj-entry-card', 'display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px;align-items:center;padding:12px;margin:0 0 10px;border-radius:18px;border:1px solid rgba(216,180,254,.18);background:rgba(255,255,255,.055);transition:border-color .2s;') +
+      r('#vjContainer .vj-entry-card[data-am]:not([data-am=""])', 'border-color:rgba(74,222,128,.45);') +
+      r('#vjContainer .vj-entry-card[data-am=off],#vjContainer .vj-entry-card[data-am=zero]', 'border-color:rgba(251,191,36,.45);') + r('#vjContainer .vj-entry-card[data-am=holiday]', 'border-color:rgba(96,165,250,.5);') +
+      r('#vjContainer .vj-entry-person', 'width:auto;min-width:0;margin:0;padding:0;border:0;') + r('#vjContainer .vj-entry-person .text-xs', 'font-size:15px;') + r('#vjContainer .vj-entry-person span + span', 'font-size:12px;color:#c9b3ee;') +
+      r('#vjContainer .vj-entry-actions', 'display:contents;') +
+      r('#vjContainer .vj-diamond-input', 'width:100%;height:48px;min-height:0;margin:0;border-radius:14px;font-size:18px;font-weight:700;text-align:center;') +
+      r('#vjContainer .vj-diamond-input:focus', 'border-color:#c084fc;box-shadow:0 0 0 3px rgba(192,132,252,.35);') +
+      r('#vjContainer .vj-status-actions', 'grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:3px;border-radius:13px;background:rgba(12,4,28,.45);') +
+      r('#vjContainer .vj-status-actions button', 'width:100%;height:36px;min-height:0;margin:0;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:#c9b8e8;font-size:12px;font-weight:700;') +
+      r('#vjContainer [data-am=off] .vj-status-actions button:nth-child(1)', 'background:#f59e0b;color:#2a1500;') + r('#vjContainer [data-am=holiday] .vj-status-actions button:nth-child(2)', 'background:#3b82f6;color:#fff;') + r('#vjContainer [data-am=zero] .vj-status-actions button:nth-child(3)', 'background:#cbd5e1;color:#1e1b2e;') +
+      r('#saveBtn', 'flex-direction:row;min-height:52px;font-size:15px;border-radius:16px;') +
+      r('#amSave', 'position:fixed;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:44;gap:8px;padding:8px;border-radius:20px;background:#fff;border:1px solid #e0cffa;box-shadow:0 12px 30px -8px rgba(46,16,101,.5);') + N + '#amSave.open{display:flex!important}' +
+      N.replace('.am-on', '.am-on.am-typing') + '#amSave{bottom:8px!important}' +
+      N.replace('.am-on', '.am-on.am-entry') + '#amBar .am-main > i{position:static!important;width:auto!important;height:20px!important;border:0!important;background:none!important;box-shadow:none!important;font-size:18px!important;color:#e9b8ff!important}' + N.replace('.am-on', '.am-on.am-entry') + '#amBar .am-main{justify-content:center!important;padding-bottom:0!important}' + N.replace('.am-on', '.am-on.am-entry') + '#amBar .am-main > b{top:6px!important;left:calc(50% + 6px)!important}' +
+      r('#amSave button', 'border:0;background:none;padding:0 6px;text-align:left;') +
+      r('#amSave [data-s=next]', 'flex:1;min-width:0;') + r('#amSave [data-s=next] span', 'display:flex;justify-content:space-between;gap:8px;font-size:13.5px;color:#3b0764;') + r('#amSave em', 'font-style:normal;font-weight:700;color:#047857;') +
+      r('#amSave [data-s=next] > i', 'display:block;height:6px;margin:5px 0 3px;border-radius:9px;background:linear-gradient(90deg,#a855f7,#6d28d9) no-repeat 0/var(--p) 100% #ece2fa;') +
+      r('#amSave small', 'display:block;font-size:11.5px;color:#6b5a90;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') +
+      r('#amSave [data-s=save]', 'flex:none;min-width:96px;height:52px;padding:0 16px;border-radius:15px;color:#fff;font-size:15px;font-weight:700;background:linear-gradient(135deg,#9333ea,#6d28d9);display:flex;align-items:center;justify-content:center;gap:8px;') + r('#amSave [data-s=save]:disabled', 'opacity:.6;') +
+    '}' +
+    '@media (max-width:767px) and (max-height:480px){' + N + '#amSave{display:none!important}}' +
+    '@media print{#amBar,#amSave,#amAcc,#amBack{display:none!important}}' +
+    '@media (prefers-reduced-motion:reduce){#amBar,#amAcc{transition:none!important;animation:none!important}}';
+    document.head.appendChild(s);
+  }
+
+  /** Sign-in on phones: the form fits the first screen; the welcome message that SUPER_ADMIN writes stays. */
+  function loginCss() {
+    var L = 'html body.login-screen:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5):not(#_m6):not(#_m7) ';
+    var r = function (sel, body) { return sel.split(',').map(function (x) { return L + x.trim(); }).join(',') + '{' + body.replace(/;/g, '!important;') + '}'; };
+    var s = document.createElement('sty' + 'le'); s.id = 'aceMobileV3Login';
+    s.textContent = '@media (max-width:767px){' +
+      r('#loginOverlay', 'padding:0;align-items:stretch;background:#fff;') +
+      r('.login-shell', 'display:flex;flex-direction:column;width:100%;max-width:none;height:auto;min-height:100dvh;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;overflow-y:auto;background:#fff;') +
+      r('.login-info-panel', 'flex:none;display:block;min-height:0;padding:calc(26px + env(safe-area-inset-top)) 22px 46px;border-radius:0;background:linear-gradient(140deg,#4c1d95,#7e22ce);') +
+      r('.login-feature-list,#loginSystemYear,#loginSystemTitle,#loginSystemDescription,.login-info-panel > div:last-child', 'display:none;') +
+      r('#loginSystemOrganization', 'font-size:18px;color:#fff;') + r('#loginSystemSubtitle', 'font-size:13px;color:#eadcff;') +
+      r('.login-form-panel', 'flex:1;display:block;position:relative;margin-top:-26px;padding:20px 22px calc(28px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:#fff;') +
+      r('.login-form-panel > div:nth-child(2)', 'text-align:left;margin-bottom:22px;') + r('.login-form-panel > div:nth-child(2) img', 'display:none;') +
+      r('.login-form-panel > div:first-child', 'position:absolute;top:20px;right:22px;margin:0;') +
+      r('.login-form-panel h2', 'font-size:24px;line-height:39px;color:#2e1065;') + r('.login-form-panel h2 + p', 'font-size:14px;margin-top:4px;') +
+      r('#loginForm label', 'font-size:14px;letter-spacing:0;text-transform:none;') + r('#loginUsername,#loginPassword', 'height:54px;border-radius:16px;font-size:16px;') +
+      r('#loginBtn', 'height:54px;border-radius:16px;font-size:16px;margin-top:22px;') +
+    '}';
+    document.head.appendChild(s);
+  }
+  loginCss();
+
+  (function start() {
+    if (typeof switchNavPage !== 'function' || typeof updateReportText !== 'function' || typeof refreshMobileMenuItems !== 'function' || !window.aceMenuGroupsMobile || !$('aceMenuSearch') || !$('featCopyLinkBtn')) return void setTimeout(start, 120);
+    if ($('amBar')) return;
+    css();
+    var bb = el('nav', 'amBar'); bb.setAttribute('aria-label', 'เมนูหลัก'); document.body.appendChild(bb);
+    bb.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.p === '*') { setEditing(false); toggleMobileMenu(); } else go(b.dataset.p); });
+    var hd = document.querySelector('#appHeader > div'); hd.appendChild(el('div', 'amTitle'));
+    var av = el('button', 'amAvatar', '<span>?</span>'); av.type = 'button'; av.onclick = function () { account(true); }; hd.appendChild(av);
+    var bk = el('div', 'amBack'); bk.onclick = function () { account(false); }; document.body.appendChild(bk);
+    var ac = el('section', 'amAcc'); ac.setAttribute('role', 'dialog'); ac.addEventListener('click', accountClick); document.body.appendChild(ac); dragClose(ac, 120, function () { account(false); });
+    var dr = $('mobileMenuDrawer'), items = $('mobileMenuItems');
+    var ed = el('button', 'amEdit'); ed.type = 'button'; ed.onclick = function () { setEditing(!editing); }; dr.firstElementChild.insertBefore(ed, dr.firstElementChild.lastElementChild);
+    var top = el('div', 'amTop'); top.addEventListener('click', menuClick); items.parentNode.insertBefore(top, items);
+    $('aceMenuSearch').addEventListener('input', function () { top.style.setProperty('display', this.value.trim() ? 'none' : 'block', 'important'); });
+    items.addEventListener('click', pinClick, true); dragClose(dr, 60, closeMobileMenu);
+    var fl = el('div', 'amFilter'); fl.className = 'hidden'; fl.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setFilter(b.dataset.f); }); $('vjContainer').parentNode.insertBefore(fl, $('vjContainer'));
+    var sv = el('div', 'amSave'); sv.addEventListener('click', saveClick); document.body.appendChild(sv);
+
+    // The phone menu lists every page, also the ones the old bottom bar held.
+    var orig = refreshMobileMenuItems;
+    refreshMobileMenuItems = window.refreshMobileMenuItems = function () {
+      var add = mqBar.matches ? navButtons().filter(function (b) { return !b.hasAttribute('data-mobile-overflow'); }) : [];
+      add.forEach(function (b) { b.setAttribute('data-mobile-overflow', 'true'); });
+      try { return orig.apply(this, arguments); } finally { add.forEach(function (b) { b.removeAttribute('data-mobile-overflow'); }); top.style.setProperty('display', 'block', 'important'); later(); }
+    };
+    var sw = switchNavPage, wrapped = function (p) {
+      var out = sw.apply(this, arguments); page = p;
+      var now = curPage(), m = pageMap();
+      if (now === p && m[p] && p !== 'form') store('ace_mrecent', [p].concat((store('ace_mrecent') || []).filter(function (x) { return x !== p; })).slice(0, 6));
+      later(); return out;
+    };
+    wrapped._ace = sw._ace; switchNavPage = window.switchNavPage = wrapped;
+    var ur = updateReportText; updateReportText = window.updateReportText = function () { var out = ur.apply(this, arguments); later(); return out; };
+
+    new MutationObserver(later).observe($('navTabs'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-current'] });
+    new MutationObserver(later).observe(items, { childList: true });
+    new MutationObserver(function () { if (dr.classList.contains('hidden')) setEditing(false); later(); }).observe(dr, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(later).observe($('saveBtn'), { attributes: true, attributeFilter: ['disabled'] });
+    new MutationObserver(later).observe($('vjContainer'), { attributes: true, attributeFilter: ['class'], childList: true });
+    if (window.IntersectionObserver) new IntersectionObserver(function (x) { entry.realVisible = x[x.length - 1].isIntersecting; later(); }, { rootMargin: '0px 0px -90px 0px' }).observe($('saveBtn'));
+    [mqBar, mqPhone].forEach(function (q) { if (q.addEventListener) q.addEventListener('change', later); });
+    var typing = function (e) { return e.target.matches && e.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=button]),textarea'); };
+    document.addEventListener('focusin', function (e) { if (typing(e)) document.body.classList.add('am-typing'); });
+    document.addEventListener('focusout', function (e) { if (typing(e)) setTimeout(function () { if (!document.activeElement || !typing({ target: document.activeElement })) document.body.classList.remove('am-typing'); }, 80); });
+    $('appLanguageSelect').addEventListener('change', function () { lastBar = lastMenu = ''; setTimeout(later, 60); });
+    sync();
+  })();
+})();
+</script>
