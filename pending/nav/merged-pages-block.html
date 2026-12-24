@@ -1,0 +1,104 @@
+<script id="ace-merged-pages-js">
+/* Similar pages share one menu entry and a tab bar. The pages, their ids, ?page= links and role checks stay as
+   they were: a tab shows only when the page's own menu button is allowed for this user. */
+(function () {
+  var GROUPS = [
+    { label: 'ตารางงาน MC', tabs: [['mcSchedule', 'ตารางงาน MC'], ['bonus', 'โบนัส MC / VJ'], ['shiftSwap', 'แลกกะ MC']] },
+    { label: 'KPI', tabs: [['kpi', 'เป้าหมาย KPI'], ['hubKpi', 'Smart KPI'], ['forecast', 'คาดการณ์สิ้นเดือน']] },
+    { label: 'รายงาน', tabs: [['reports', 'รายงานยอด / Ranking'], ['teamReport', 'รายงานทีม PDF / Excel'], ['downloads', 'ดาวน์โหลดรายงาน'], ['monthCompare', 'เทียบเดือนก่อน']] }
+  ];
+  var BTN = { mcSchedule: 'navBtnMcSchedule', bonus: 'navBtnBonus', shiftSwap: 'navBtnShiftSwap', kpi: 'navBtnKPI', hubKpi: 'navBtnHubKpi',
+    forecast: 'navBtnForecast', reports: 'navBtnReports', teamReport: 'navBtnTeamReport', downloads: 'navBtnDownloads', monthCompare: 'navBtnMonthCompare' };
+  var lastSig = '', lastBar = '';
+  function btn(page) { return document.getElementById(BTN[page]); }
+  function allowed(g) { return g.tabs.filter(function (t) { var b = btn(t[0]); return b && !b.classList.contains('hidden'); }); }
+  function groupOf(page) { return GROUPS.filter(function (g) { return g.tabs.some(function (t) { return t[0] === page; }); })[0]; }
+  /** The menu button that stands for this page (its own button when nothing is merged for this user). */
+  window.aceMergedButton = function (page) {
+    var g = groupOf(page), a = g ? allowed(g) : [];
+    return a.length > 1 && a.some(function (t) { return t[0] === page; }) ? btn(a[0][0]) : null;
+  };
+  window.aceMergedLabel = function (page) {
+    var g = groupOf(page); if (!g) return '';
+    return g.tabs.filter(function (t) { return t[0] === page; })[0][1];
+  };
+  function css() {
+    if (document.getElementById('aceMergedCss')) return;
+    var s = document.createElement('sty' + 'le'); s.id = 'aceMergedCss';
+    s.textContent = 'html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5):not(#_m6) #navTabs .ace-merged-nav{display:none!important}' +
+      '#aceMergedTabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 16px;padding:6px;border:1px solid #e0cdf3;border-radius:16px;background:#fff;box-shadow:0 4px 14px -8px rgba(76,29,149,.35);scrollbar-width:none}' +
+      '#aceMergedTabs::-webkit-scrollbar{display:none}#aceMergedTabs[hidden]{display:none}' +
+      '#aceMergedTabs button{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:0;border-radius:11px;background:transparent;color:#5b2a86;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}' +
+      '#aceMergedTabs button:hover{background:#f3e9fb}#aceMergedTabs button:focus-visible{outline:2px solid #9333ea;outline-offset:-2px}' +
+      '#aceMergedTabs button[aria-current]{background:#7e22ce;color:#fff}' +
+      '#aceMergedTabs .amt-n{min-width:20px;padding:1px 6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;text-align:center}' +
+      '@media(max-width:1023px){#aceMergedTabs button{padding:8px 10px;gap:5px;font-size:13px}' +
+      // The phone bottom bar shows pages only: group headings and Alt+n hints belong to the desktop sidebar.
+      'html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5):not(#_m6) #navTabs .nav-group-title,#navTabs .aqk-navk{display:none!important}}';
+    document.head.appendChild(s);
+  }
+  function setLabel(b, text) {
+    var sp = b.querySelector('span:not(.aqk-k):not(.ace-todo-badge)'); if (!sp) return;
+    if (b.dataset.aceOwnLabel === undefined) b.dataset.aceOwnLabel = sp.textContent;
+    var want = text || b.dataset.aceOwnLabel;
+    if ((b.dataset.aceShownLabel || b.dataset.aceOwnLabel) === want) return;
+    b.dataset.aceShownLabel = want; sp.textContent = want;
+  }
+  function menu() {
+    var sig = GROUPS.map(function (g) { return allowed(g).map(function (t) { return t[0]; }).join(','); }).join('|');
+    if (sig === lastSig) return;
+    lastSig = sig;
+    GROUPS.forEach(function (g) {
+      var a = allowed(g);
+      g.tabs.forEach(function (t) {
+        var b = btn(t[0]); if (!b) return;
+        var pos = a.indexOf(t);
+        b.classList.toggle('ace-merged-nav', a.length > 1 && pos > 0);
+        setLabel(b, a.length > 1 && pos === 0 ? g.label : '');
+      });
+    });
+    if (typeof window.aceMenuGroupsSidebar === 'function') window.aceMenuGroupsSidebar();
+  }
+  function bar() {
+    var main = document.getElementById('mainAppContent'); if (!main) return;
+    var el = document.getElementById('aceMergedTabs');
+    if (!el) {
+      el = document.createElement('nav'); el.id = 'aceMergedTabs'; el.hidden = true; el.setAttribute('aria-label', 'แท็บของหน้านี้');
+      el.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) switchNavPage(b.dataset.page); });
+      main.insertBefore(el, main.firstChild);
+    }
+    var page = featState.curPage, g = groupOf(page), a = g ? allowed(g) : [];
+    var show = a.length > 1 && a.some(function (t) { return t[0] === page; });
+    var todo = show && window.aceTodoCount ? window.aceTodoCount('shiftSwap') : 0;
+    var sig = show ? page + '|' + a.map(function (t) { return t[0]; }).join(',') + '|' + todo : '';
+    if (sig !== lastBar) {
+      lastBar = sig; el.hidden = !show;
+      el.innerHTML = show ? a.map(function (t) {
+        return '<button type="button" data-page="' + t[0] + '"' + (t[0] === page ? ' aria-current="page"' : '') + '><span>' + t[1] + '</span>' +
+          (t[0] === 'shiftSwap' && todo ? '<b class="amt-n">' + todo + '</b>' : '') + '</button>';
+      }).join('') : '';
+      var on = el.querySelector('[aria-current]');
+      if (on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+    }
+    // Keep the shared menu entry lit on every tab, and off everywhere else.
+    GROUPS.forEach(function (x) {
+      var al = allowed(x); if (al.length < 2) return;
+      var rep = btn(al[0][0]), lit = x === g && show;
+      if (lit === rep.classList.contains('bg-purple-600')) return;
+      rep.classList.toggle('bg-purple-600', lit); rep.classList.toggle('text-white', lit); rep.classList.toggle('text-slate-400', !lit);
+      if (lit) rep.setAttribute('aria-current', 'page'); else rep.removeAttribute('aria-current');
+    });
+  }
+  function refresh() { try { menu(); bar(); } catch (e) { if (window.console) console.warn('merged pages', e); } }
+  (function start() {
+    if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function' || typeof switchNavPage !== 'function' || !window.aceMenuGroupsSidebar) return void setTimeout(start, 60);
+    css();
+    var sw = switchNavPage;
+    var wrapped = function () { var out = sw.apply(this, arguments); refresh(); return out; };
+    wrapped._ace = sw._ace;
+    switchNavPage = window.switchNavPage = wrapped;
+    refresh();
+    setInterval(refresh, 1000); // roles, MC access and late feature pages change which buttons are allowed
+  })();
+})();
+</script>
