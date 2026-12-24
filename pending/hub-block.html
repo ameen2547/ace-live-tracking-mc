@@ -1,0 +1,150 @@
+<!-- ACE OPERATIONS HUB V2.1 — Phase 1 slice 1 (paste before the LAST </body> of Index.html) -->
+
+<script id="ace-hub-js">
+  (function(){if(document.getElementById('ace-hub'))return;var st=document.createElement('style');st.id='ace-hub';st.textContent='.hub-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px} .hub-risk{display:inline-block;min-width:22px;text-align:center;border-radius:6px;padding:1px 7px;font-size:.72rem;font-weight:700;color:#fff} .hub-r0{background:#16a34a}.hub-r1{background:#ca8a04}.hub-r2{background:#ea580c}.hub-r3{background:#dc2626} .hub-tbl{width:100%;border-collapse:collapse;font-size:.82rem} .hub-tbl th,.hub-tbl td{padding:6px 8px;border-bottom:1px solid #ede9fe;text-align:right;white-space:nowrap} .hub-tbl th:first-child,.hub-tbl td:first-child{text-align:left} .hub-tbl th{color:#6d28d9;font-weight:700;position:sticky;top:0;background:#faf5ff} .hub-wrap{overflow-x:auto;max-width:100%} .hub-tabs{display:flex;gap:6px;flex-wrap:wrap} .hub-tabs button.on{background:#6d28d9;color:#fff} .hub-bar{height:8px;border-radius:6px;background:#ede9fe;overflow:hidden;min-width:60px} .hub-bar>div{height:100%;background:linear-gradient(90deg,#7c3aed,#c026d3)} .hub-up{color:#16a34a}.hub-down{color:#dc2626} .hub-note{font-size:.72rem;color:#6b7280}';document.head.appendChild(st);})();
+  (function () {
+    if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { var again = arguments.callee; return void setTimeout(again, 60); }
+    var NAV_CLASS = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+    var key = 'hubKpi', btnId = 'navBtnHubKpi', pageId = 'pageHubKpi';
+    FEAT_PAGES[key] = { btn: btnId, page: pageId, roles: ['SUPER_ADMIN', 'ADMIN', 'OP'], load: function () { hubInit(); } };
+    var main = document.getElementById('mainAppContent');
+    if (main && !document.getElementById(pageId)) {
+      var div = document.createElement('div');
+      div.id = pageId; div.className = 'hidden space-y-6';
+      div.innerHTML = '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-chart-line"></i> Smart KPI · Operations Hub</h2>' +
+        '<p class="feat-sub">ยอดเทียบเป้า ยอดที่ควรได้ถึงวันนี้ คาดการณ์สิ้นเดือน ความเสี่ยง และแนวโน้ม (อ่านอย่างเดียว ไม่แก้สูตรเดิม)</p></div>' +
+        '<div class="feat-row"><select id="hubMonth" class="feat-input" onchange="hubLoad()"></select>' +
+        '<button type="button" class="feat-btn" onclick="hubLoad()"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button></div></div>' +
+        '<div class="hub-tabs" style="margin-top:10px"><button type="button" class="feat-btn on" data-hubtab="kpi" onclick="hubTab(\'kpi\')">KPI</button>' +
+        '<button type="button" class="feat-btn" data-hubtab="mc" onclick="hubTab(\'mc\')">MC (Column D + คิวรายวัน)</button>' +
+        '<button type="button" class="feat-btn" data-hubtab="people" onclick="hubTab(\'people\')">บุคลากร (รหัสประจำตัว)</button></div></section>' +
+        '<div id="hubBody" class="space-y-4"></div>';
+      main.appendChild(div);
+    }
+    var after = document.getElementById('navBtnForecast') || document.getElementById('navBtnLeaderboard');
+    if (after && !document.getElementById(btnId)) {
+      var b = document.createElement('button');
+      b.id = btnId; b.type = 'button'; b.className = NAV_CLASS; b.setAttribute('data-mobile-overflow', 'true');
+      b.setAttribute('onclick', "switchNavPage('" + key + "')");
+      b.innerHTML = '<i class="fa-solid fa-chart-line text-base"></i><span>Smart KPI</span>';
+      after.parentNode.insertBefore(b, after.nextSibling);
+    }
+    try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+  })();
+
+  var hubState = { tab: 'kpi', ready: false };
+  function hubInit() {
+    if (!hubState.ready) {
+      try { featFillMonths('hubMonth', false); } catch (e) {}
+      hubState.ready = true;
+    }
+    featLoading('hubBody', 'กำลังตรวจสถานะ Operations Hub...');
+    featCall('hubStatus', [], function (r) {
+      if (!r.enabled) return hubRenderOff(r);
+      hubLoad();
+    }, function (m) { featError('hubBody', m); });
+  }
+  function hubRenderOff(r) {
+    var host = document.getElementById('hubBody');
+    host.innerHTML = '<section class="feat-card"><b>Operations Hub ยังปิดอยู่</b><p class="feat-sub">หน้าเดิมทั้งหมดทำงานตามปกติ</p>' +
+      (r.role === 'SUPER_ADMIN' ? '<button type="button" class="feat-btn" onclick="hubToggle(true)"><i class="fa-solid fa-power-off"></i> เปิดใช้ Operations Hub</button>' : '<p class="feat-sub">ให้ SUPER_ADMIN เปิดใช้งาน</p>') + '</section>';
+  }
+  function hubToggle(on) {
+    featCall('hubSetEnabled', [on], function () { hubInit(); }, function (m) { featError('hubBody', m); });
+  }
+  function hubTab(t) {
+    hubState.tab = t;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hubtab]'), function (b) { b.classList.toggle('on', b.getAttribute('data-hubtab') === t); });
+    hubLoad();
+  }
+  function hubMonthVal() { var s = document.getElementById('hubMonth'); return s ? s.value : ''; }
+  function hubLoad() {
+    if (hubState.tab === 'people') {
+      featLoading('hubBody', 'กำลังโหลดทะเบียนบุคลากร...');
+      return featCall('hubListPeople', [{ q: hubState.q || '', kind: hubState.kind || '' }], hubRenderPeople, function (m) { featError('hubBody', m); });
+    }
+    if (hubState.tab === 'mc') {
+      featLoading('hubBody', 'กำลังอ่านรายชื่อ MC...');
+      return featCall('hubGetMcRoster', [hubMonthVal()], hubRenderMc, function (m) { featError('hubBody', m); });
+    }
+    featLoading('hubBody', 'กำลังคำนวณ Smart KPI...');
+    featCall('hubGetSmartKpi', [hubMonthVal()], hubRenderKpi, function (m) { featError('hubBody', m); });
+  }
+  function hubN(v) { return v === null || v === undefined ? '–' : featN(v); }
+  function hubPct(v) { return v === null || v === undefined ? '–' : v + '%'; }
+  function hubTrend(v) { return v === null || v === undefined ? '–' : '<span class="' + (v >= 0 ? 'hub-up' : 'hub-down') + '">' + (v >= 0 ? '▲' : '▼') + Math.abs(v) + '%</span>'; }
+  function hubRisk(r) { var t = ['ปกติ', 'เฝ้าดู', 'เสี่ยง', 'วิกฤต'][r] || '–'; return '<span class="hub-risk hub-r' + r + '">' + t + '</span>'; }
+  function hubBar(p) { p = Math.max(0, Math.min(100, p || 0)); return '<div class="hub-bar"><div style="width:' + p + '%"></div></div>'; }
+  function hubStat(k, v, s) { return '<div class="feat-stat"><div class="k">' + featEsc(k) + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
+  function hubSyncMonths(r) { try { if (r && r.allSheets && r.allSheets.length) featFillMonths('hubMonth', false, r.allSheets, r.sheetName); } catch (e) {} }
+  function hubRenderKpi(r) {
+    hubSyncMonths(r);
+    var o = r.overall, host = document.getElementById('hubBody');
+    var head = '<section class="feat-card"><div class="feat-sub">' + featEsc(r.sheetName) + ' · ปิดแล้ว ' + r.closedDays + '/' + r.daysInMonth + ' วัน · หน่วย ' + featEsc(r.unit) +
+      ' · Calc ' + featEsc(r.calcVersion) + (r.provisional ? ' · <b style="color:#ea580c">ข้อมูลยังไม่ครบ ' + r.missingCoverageVJs + ' คน (provisional)</b>' : '') + '</div>' +
+      '<div class="hub-kpis" style="margin-top:10px">' +
+      hubStat('ยอดสะสม', hubN(o.mtd), 'เป้า ' + hubN(o.target) + ' · ' + hubPct(o.mtdPct)) +
+      hubStat('ควรได้ถึงวันนี้', hubN(o.expectedToDate), 'ส่วนต่าง ' + hubN(o.gapToDate)) +
+      hubStat('คาดการณ์สิ้นเดือน', hubN(o.projected), hubPct(o.projectedPct) + ' ของเป้า') +
+      hubStat('ต้องทำต่อวัน', hubN(o.requiredPerDay), 'เหลือ ' + o.remainingDays + ' วัน') +
+      hubStat('ความเสี่ยงรวม', hubRisk(o.risk), 'แนวโน้ม ' + hubTrend(o.trend)) + '</div></section>';
+    var teams = '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem">ทีม</h3><div class="hub-wrap"><table class="hub-tbl"><tr><th>ทีม</th><th>ยอด</th><th>เป้า</th><th>% เป้า</th><th>ควรได้ถึงวันนี้</th><th>คาดการณ์</th><th>ต่อวันที่ต้องทำ</th><th>สัดส่วน</th><th>แนวโน้ม</th><th>ความเสี่ยง</th></tr>' +
+      r.teams.map(function (t) {
+        return '<tr><td><b>' + featEsc(t.team) + '</b></td><td>' + hubN(t.mtd) + '</td><td>' + hubN(t.target) + '</td><td>' + hubBar(t.mtdPct) + hubPct(t.mtdPct) + '</td><td>' + hubN(t.expectedToDate) +
+          '</td><td>' + hubN(t.projected) + '</td><td>' + hubN(t.requiredPerDay) + '</td><td>' + t.contribution + '%</td><td>' + hubTrend(t.trend) + '</td><td>' + hubRisk(t.risk) + '</td></tr>';
+      }).join('') + '</table></div></section>';
+    var risky = r.vjs.filter(function (v) { return v.risk >= 2; });
+    var vjs = '<section class="feat-card"><h3 class="feat-title" style="font-size:1rem">VJ ที่มีความเสี่ยงไม่ถึงเป้า (' + risky.length + ')</h3><div class="hub-wrap"><table class="hub-tbl"><tr><th>VJ</th><th>ทีม</th><th>ยอด</th><th>เป้า</th><th>คาดการณ์</th><th>ต่อวันที่ต้องทำ</th><th>เฉลี่ย/วันที่ไลฟ์</th><th>ข้อมูลครบ</th><th>แนวโน้ม</th><th>ความเสี่ยง</th></tr>' +
+      (risky.length ? risky.map(function (v) {
+        return '<tr><td><b>' + featEsc(v.vj) + '</b></td><td>' + featEsc(v.team) + '</td><td>' + hubN(v.mtd) + '</td><td>' + hubN(v.target) + '</td><td>' + hubN(v.projected) + ' (' + hubPct(v.projectedPct) + ')</td><td>' +
+          hubN(v.requiredPerDay) + '</td><td>' + hubN(v.productivity) + '</td><td>' + hubPct(v.coverage) + '</td><td>' + hubTrend(v.trend) + '</td><td>' + hubRisk(v.risk) + '</td></tr>';
+      }).join('') : '<tr><td colspan="10">ไม่มี VJ ที่เสี่ยง 🎉</td></tr>') + '</table></div></section>';
+    var trace = '<section class="feat-card"><details><summary class="feat-sub">วิธีคำนวณ (Calculation Trace)</summary><ul class="hub-note">' +
+      r.trace.map(function (t) { return '<li>' + featEsc(t) + '</li>'; }).join('') + '</ul><div class="hub-note">สร้างเมื่อ ' + featEsc(r.generatedAt) + '</div></details></section>';
+    host.innerHTML = head + teams + vjs + trace;
+  }
+  function hubPeopleDry() {
+    featLoading('hubPeopleSync', 'กำลังตรวจ (ยังไม่เขียนข้อมูล)...');
+    featCall('hubPeopleDryRun', [], function (r) {
+      var host = document.getElementById('hubPeopleSync');
+      host.innerHTML = '<div class="feat-sub">ผลตรวจล่วงหน้า: จะเพิ่ม <b>' + r.toAdd + '</b> คน · อัปเดต <b>' + r.toUpdate + '</b> คน' + (r.sheetExists ? '' : ' · จะสร้างชีต ' + featEsc(r.sheet)) +
+        (r.duplicates.length ? ' · <span style="color:#dc2626">ชื่อซ้ำใน vj mc all: ' + featEsc(r.duplicates.join(', ')) + '</span>' : '') + '</div>' +
+        (r.sampleAdds.length ? '<div class="hub-note">ตัวอย่างที่จะเพิ่ม: ' + featEsc(r.sampleAdds.map(function (p) { return p.name + ' (' + p.kind + (p.code ? ', ' + p.code : '') + ')'; }).join(', ')) + '</div>' : '') +
+        ((r.toAdd || r.toUpdate || !r.sheetExists) ? '<button type="button" class="feat-btn" style="margin-top:8px" onclick="hubPeopleRun()"><i class="fa-solid fa-check"></i> ยืนยันซิงก์</button>' : '<div class="hub-note">ข้อมูลตรงกันแล้ว</div>');
+    }, function (m) { featError('hubPeopleSync', m); });
+  }
+  function hubPeopleRun() {
+    featLoading('hubPeopleSync', 'กำลังซิงก์...');
+    featCall('hubPeopleSync', [], function (r) { hubLoad(); }, function (m) { featError('hubPeopleSync', m); });
+  }
+  function hubPeopleFilter() {
+    hubState.q = (document.getElementById('hubPeopleQ') || {}).value || '';
+    hubState.kind = (document.getElementById('hubPeopleKind') || {}).value || '';
+    hubLoad();
+  }
+  function hubRenderPeople(r) {
+    var host = document.getElementById('hubBody');
+    var tools = r.isSuperAdmin ? '<section class="feat-card"><b>ซิงก์ทะเบียนจาก vj mc all + บัญชีผู้ใช้</b><p class="hub-note">กด "ตรวจล่วงหน้า" ก่อน ระบบจะแสดงสิ่งที่จะเปลี่ยนโดยยังไม่เขียนอะไร · ไม่ลบข้อมูล · ใช้รหัสพนักงานเดิมเป็นรหัสประจำตัว (ไม่มีรหัส = สร้าง P-xxxxxx) และไม่เปลี่ยนแม้เปลี่ยนชื่อ</p>' +
+      '<button type="button" class="feat-btn" onclick="hubPeopleDry()"><i class="fa-solid fa-magnifying-glass"></i> ตรวจล่วงหน้า</button><div id="hubPeopleSync" style="margin-top:8px"></div></section>' : '';
+    if (!r.ready) { host.innerHTML = tools + '<section class="feat-card"><b>ยังไม่มีทะเบียนบุคลากร</b><p class="feat-sub">ให้ SUPER_ADMIN กดซิงก์ครั้งแรก</p></section>'; return; }
+    var c = r.counts || {};
+    host.innerHTML = tools + '<section class="feat-card"><div class="hub-kpis">' + hubStat('ทั้งหมด', r.people.length) + hubStat('VJ', c.VJ || 0) + hubStat('MC', c.MC || 0) + hubStat('OP / Staff', (c.OP || 0) + (c.STAFF || 0)) + '</div>' +
+      '<div class="feat-row" style="margin-top:10px"><input id="hubPeopleQ" class="feat-input" placeholder="ค้นหาชื่อ รหัส ทีม TikTok" value="' + featEsc(hubState.q || '') + '" onchange="hubPeopleFilter()">' +
+      '<select id="hubPeopleKind" class="feat-input" onchange="hubPeopleFilter()">' + ['', 'VJ', 'MC', 'OP', 'STAFF'].map(function (k) { return '<option value="' + k + '"' + (k === (hubState.kind || '') ? ' selected' : '') + '>' + (k || 'ทุกประเภท') + '</option>'; }).join('') + '</select></div></section>' +
+      '<section class="feat-card"><div class="hub-wrap"><table class="hub-tbl"><tr><th>รหัสประจำตัว</th><th>รหัสพนักงาน</th><th>ชื่อ</th><th>ประเภท</th><th>ทีม</th><th>TikTok</th><th>เข้าระบบ</th><th>สถานะ</th></tr>' +
+      r.people.slice(0, 500).map(function (p) {
+        return '<tr><td><b>' + featEsc(p.id) + '</b></td><td>' + featEsc(p.code || '–') + '</td><td>' + featEsc(p.name) + '</td><td>' + featEsc(p.kind) + '</td><td>' + featEsc(p.team || '–') + '</td><td>' + (p.tiktok ? '@' + featEsc(p.tiktok) : '–') + '</td><td>' + (p.hasLogin ? '✓' : '') + '</td><td>' + featEsc(p.status) + '</td></tr>';
+      }).join('') + '</table></div>' + (r.people.length > 500 ? '<div class="hub-note">แสดง 500 รายการแรก ใช้ช่องค้นหาเพื่อกรอง</div>' : '') + '</section>';
+  }
+  function hubRenderMc(r) {
+    hubSyncMonths(r);
+    var host = document.getElementById('hubBody');
+    host.innerHTML = '<section class="feat-card"><div class="feat-sub">' + featEsc(r.sheetName) + ' · นับ ' + r.countedDays + ' วัน · Column D ของ vj mc all = "' + featEsc(r.header.status || '') + '"</div>' +
+      '<div class="hub-kpis" style="margin-top:10px">' + hubStat('MC ทั้งหมด', r.mcs.length) + hubStat('มีคิวแต่ไม่อยู่ใน Column D', r.notInMaster.length) + hubStat('วันที่ทีมไม่มี MC', r.daysWithoutMc.length) + '</div></section>' +
+      '<section class="feat-card"><div class="hub-wrap"><table class="hub-tbl"><tr><th>MC</th><th>ทีมประจำ (C)</th><th>ทำงานแล้ว</th><th>วางแผนไว้</th><th>ทีมที่เข้าคิว</th><th>หมายเหตุ</th></tr>' +
+      r.mcs.map(function (m) {
+        var note = !m.inMaster ? '<span class="hub-risk hub-r2">ไม่อยู่ใน Column D</span>' : m.outsideHomeTeam.length ? '<span class="hub-risk hub-r1">ช่วยทีมอื่น</span>' : '';
+        return '<tr><td><b>' + featEsc(m.name) + '</b></td><td>' + featEsc(m.homeTeam || '–') + '</td><td>' + (m.workedDays || 0) + '</td><td>' + (m.plannedDays || 0) + '</td><td>' + featEsc(m.queueTeams.join(', ') || '–') + '</td><td>' + note + '</td></tr>';
+      }).join('') + '</table></div></section>';
+  }
+</script>
