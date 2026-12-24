@@ -499,6 +499,7 @@ function deleteManagedUser(username, sessionToken) {
       if (u.role === 'SUPER_ADMIN') featRequireAnotherSuper_(users, u);
       sheet.deleteRow(u.row);
       featClearRoleCache_();
+      aceSsoUnlinkAccount_(u.username); // a new account with the same name must not inherit the ACE WORK link
       featAudit_('USER_DELETE', me, 'Admin_Users', 'ลบบัญชี ' + u.username + ' (' + u.role + ')');
       return { success: true, message: 'ลบบัญชีแล้ว' };
     });
