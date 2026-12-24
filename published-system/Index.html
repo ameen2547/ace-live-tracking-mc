@@ -3690,6 +3690,48 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
 <style id="ace-overflow-fixes">html,body{max-width:100%;overflow-x:clip}#mainAppContent{box-sizing:border-box;min-width:0;max-width:100%}#mainAppContent>*,#mainAppContent .grid>*,#mainAppContent .flex>*{min-width:0;max-width:100%}#mainAppContent :is(input,select,textarea,button){box-sizing:border-box;max-width:100%}#mainAppContent :is(img,canvas,video,iframe,svg){max-width:100%}#mainAppContent :is(.overflow-x-auto,[class*="table-wrap"],[class*="table-responsive"]){max-width:100%;overscroll-behavior-x:contain}#mainAppContent pre,#mainAppContent code{max-width:100%;overflow-wrap:anywhere}@media(max-width:1023px){#mainAppContent{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;padding-left:12px!important;padding-right:12px!important}}@media(max-width:639px){#mainAppContent .flex:not(.flex-nowrap){flex-wrap:wrap}#mainAppContent :is(input,select,textarea){min-width:0}}</style>
 </head>
   <body class="text-slate-100 min-h-screen flex flex-col justify-between login-screen">
+<script id="aceNetRetry">
+/* ACE net retry (build retry83): when a READ-ONLY server call fails because the
+   connection dropped (NetworkError / HTTP 0), retry it up to 3 times (0.8s, 3.2s, 7.2s)
+   before showing the error. Writes (save/update/delete/...) are never retried, so no
+   double entries. Must run BEFORE #aceFastCache so the cache wraps this runner. */
+(function () {
+  try {
+    if (!window.google || !google.script || !google.script.run || google.script.run.__aceRetry) return;
+    var orig = google.script.run;
+    var WRITE = /save|update|delete|remove|submit|set[A-Z_]|create|add[A-Z_]|approve|reject|revoke|send|reset|import|sync|restore|move|lock|unlock|clear|change|upload|log[A-Z_]|record|mark|confirm|review/;
+    var READ = /^(get|list|validate|accountHello|search|check|load|fetch|read|find|lookup|preview|calc)/i;
+    function isRead(n) { return READ.test(n) && !WRITE.test(n.replace(/^(get|list)/i, '')); }
+    function isNet(e) { return /NetworkError|HTTP 0|connection|Failed to fetch|timed? ?out/i.test(String(e && e.message || e || '')); }
+    function make(st) {
+      var r = { __aceRetry: true };
+      r.withSuccessHandler = function (f) { return make({ s: f, f: st.f, u: st.u, hu: st.hu }); };
+      r.withFailureHandler = function (f) { return make({ s: st.s, f: f, u: st.u, hu: st.hu }); };
+      r.withUserObject = function (u) { return make({ s: st.s, f: st.f, u: u, hu: true }); };
+      for (var k in orig) {
+        if (typeof orig[k] !== 'function' || /^with/.test(k) || k === '__aceRetry') continue;
+        (function (name) {
+          r[name] = function () {
+            var args = Array.prototype.slice.call(arguments), tries = 0, retry = isRead(name);
+            (function go() {
+              var x = orig;
+              if (st.hu) x = x.withUserObject(st.u);
+              x = x.withSuccessHandler(function (v, u) { if (st.s) st.s(v, u); })
+                   .withFailureHandler(function (err, u) {
+                     if (retry && tries < 3 && isNet(err)) { tries++; setTimeout(go, 800 * tries * tries); return; }
+                     if (st.f) st.f(err, u); else if (window.console) console.error(err);
+                   });
+              x[name].apply(x, args);
+            })();
+          };
+        })(k);
+      }
+      return r;
+    }
+    google.script.run = make({});
+  } catch (e) { if (window.console) console.warn('aceNetRetry off', e); }
+})();
+</script>
 <script id="aceFastCache">
 /* ACE fast pages (build perf1): reuse recent read-only server answers so switching pages
    does not wait 2-8 s for Apps Script again. Only listed read calls are cached, only
@@ -13673,7 +13715,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-24-signup82'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-24-tiktok84'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีอัปเดตใหม่', head: 'มีเวอร์ชันใหม่', now: 'ตอนนี้', when: 'อัปเดตเมื่อ', whatsNew: 'มีอะไรใหม่:', none: 'ปรับปรุงระบบ', msg: 'กดอัปเดตเลยเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ไว้ทีหลัง', page: 'ดูหน้าเวอร์ชัน' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
@@ -14377,7 +14419,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
 <script id="ace-version-badge-js">
 (function(){
   // ต้องแก้เลขนี้ทุกครั้งที่ Deploy เวอร์ชันใหม่ (ตรงกับเลขใน Manage deployments)
-  var ACE_WEB_DEPLOY = 77;
+  var ACE_WEB_DEPLOY = 79;
   function desktopVer(){ var m = /ACELiveDesktop\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function mobileAppVer(){ var m = /ACELiveAndroid\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function standalone(){ try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /github\.io/.test(document.referrer||''); } catch(e){ return false; } }
@@ -16273,6 +16315,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       info.textContent = 'สิทธิ์: ' + r.roleLabel + ' · QR ใช้ได้ถึง ' + fmt(r.exp) + (r.left != null ? ' · เหลือ ' + r.left + ' ที่' : '');
       body.innerHTML = '<label>ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)</label><input id="sqU" autocomplete="username" autocapitalize="none" placeholder="a-z 0-9 . _ -">' +
         '<label>ชื่อที่แสดง</label><input id="sqN" autocomplete="name">' +
+        '<label>TikTok ID (ไม่ต้องใส่ @)</label><input id="sqT" autocapitalize="none" placeholder="เช่น ace.mc01">' +
         '<label>รหัสผ่าน (อย่างน้อย 8 ตัว)</label><input id="sqP" type="password" autocomplete="new-password">' +
         '<label>ยืนยันรหัสผ่าน</label><input id="sqP2" type="password" autocomplete="new-password">' +
         '<button type="button" id="sqGo">สมัครสมาชิก</button><div id="sqMsg"></div><a class="sq-link" id="sqBack">มีบัญชีแล้ว? เข้าสู่ระบบ</a>';
@@ -16284,6 +16327,8 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
         var p = body.querySelector('#sqP').value, p2 = body.querySelector('#sqP2').value;
         if (!/^[a-z0-9._@-]{3,64}$/.test(u)) return err('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - @ ยาว 3-64 ตัว');
         if (!n) return err('กรุณากรอกชื่อที่แสดง');
+        var tk = body.querySelector('#sqT').value.trim().replace(/^@+/, '');
+        if (tk && !/^[A-Za-z0-9_.]{2,24}$/.test(tk)) return err('TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2-24 ตัว');
         if (p.length < 8) return err('รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร');
         if (p !== p2) return err('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
         go.disabled = true; msg.className = 'sq-msg'; msg.textContent = 'กำลังสมัคร...';
@@ -16291,7 +16336,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
           if (!res || !res.success) return err((res && res.message) || 'สมัครไม่สำเร็จ');
           body.innerHTML = '<div class="sq-msg sq-ok">สมัครเรียบร้อย บัญชี <b>' + esc(u) + '</b> รอผู้ดูแลระบบอนุมัติ เมื่ออนุมัติแล้วจึงเข้าสู่ระบบได้</div><a class="sq-link" id="sqBack">ไปหน้าเข้าสู่ระบบ</a>';
           body.querySelector('#sqBack').addEventListener('click', close);
-        }).withFailureHandler(function (e) { err((e && e.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }).submitSignup(code, { username: u, name: n, password: p });
+        }).withFailureHandler(function (e) { err((e && e.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }).submitSignup(code, { username: u, name: n, password: p, tiktok: tk });
       });
     }).withFailureHandler(function () { info.textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง'; }).getSignupInvite(code);
   }
@@ -16363,7 +16408,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
           var stTxt = { ACTIVE: 'ใช้งานได้', EXPIRED: 'หมดอายุ', FULL: 'ครบจำนวน', REVOKED: 'ยกเลิกแล้ว', PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', REMOVED: 'ถูกลบ' };
           el.innerHTML = list.map(function (v) {
             var users = v.users.length ? '<table class="sq-users">' + v.users.map(function (u) {
-              return '<tr><td>' + esc(u.name) + ' <span style="color:#64748b">(' + esc(u.username) + ')</span></td><td>' + fmt(u.at) + '</td><td><span class="sq-chip sq-' + u.status + '">' + stTxt[u.status] + '</span></td><td style="text-align:right">' +
+              return '<tr><td>' + esc(u.name) + ' <span style="color:#64748b">(' + esc(u.username) + ')' + (u.tiktok ? ' · @' + esc(u.tiktok) : '') + '</span></td><td>' + fmt(u.at) + '</td><td><span class="sq-chip sq-' + u.status + '">' + stTxt[u.status] + '</span></td><td style="text-align:right">' +
                 (u.status === 'PENDING' || u.status === 'REJECTED' ? '<button class="sq-btn green" data-ok="' + esc(v.code) + '|' + esc(u.username) + '">อนุมัติ</button> ' : '') +
                 (u.status === 'PENDING' ? '<button class="sq-btn red" data-no="' + esc(v.code) + '|' + esc(u.username) + '">ไม่อนุมัติ</button>' : '') + '</td></tr>';
             }).join('') + '</table>' : '<div style="color:#64748b">ยังไม่มีผู้สมัคร</div>';
