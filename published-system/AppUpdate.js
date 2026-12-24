@@ -3,7 +3,7 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-24-sso87';
+var APP_BUILD_ = '2026-12-24-sso89';
 var APP_DESKTOP_VERSION_ = '1.4.1';
 var APP_ANDROID_VERSION_ = '1.1.0';
 
