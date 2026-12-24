@@ -16243,14 +16243,14 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       '#aceSignup button{width:100%;margin-top:16px;background:#6d28d9;color:#fff;border:0;border-radius:10px;padding:12px;font-weight:700;font-size:15px}#aceSignup button:disabled{opacity:.6}' +
       '#aceSignup .sq-msg{margin-top:12px;font-size:13px;border-radius:10px;padding:10px}#aceSignup .sq-err{background:#fef2f2;color:#b91c1c}#aceSignup .sq-ok{background:#ecfdf5;color:#047857}' +
       '#aceSignup .sq-link{display:block;text-align:center;margin-top:12px;font-size:13px;color:#6d28d9;text-decoration:underline;cursor:pointer}' +
-      '.sq-wrap{max-width:1000px;margin:0 auto}.sq-box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;margin-bottom:16px;color:#e5e7eb}' +
-      '.sq-box h3{font-weight:700;font-size:16px;margin:0 0 10px;color:#fff}.sq-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.sq-row label{font-size:12px;display:flex;flex-direction:column;gap:4px}' +
-      '.sq-row select,.sq-row input{background:#1f1536;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:8px}' +
+      '.sq-wrap{max-width:1000px;margin:0 auto}.sq-box{background:#fff;border:1px solid #e9d5ff;border-radius:16px;padding:16px;margin-bottom:16px;color:#334155;box-shadow:0 4px 14px rgba(76,29,149,.06)}' +
+      '.sq-box h3{font-weight:700;font-size:16px;margin:0 0 10px;color:#4c1d95}.sq-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.sq-row label{font-size:12px;font-weight:600;color:#475569;display:flex;flex-direction:column;gap:4px}' +
+      '.sq-row select,.sq-row input{background:#fff;color:#1f2937;border:1px solid #cbd5e1;border-radius:8px;padding:8px}' +
       '.sq-btn{background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer}.sq-btn.gray{background:#475569}.sq-btn.red{background:#dc2626}.sq-btn.green{background:#059669}' +
-      '.sq-inv{display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.1);padding-top:12px;margin-top:12px}.sq-qr{background:#fff;padding:8px;border-radius:10px;width:172px;height:172px}.sq-qr img,.sq-qr canvas{width:156px;height:156px}' +
+      '.sq-inv{display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid #ede9fe;padding-top:12px;margin-top:12px}.sq-qr{background:#fff;padding:8px;border-radius:10px;width:172px;height:172px}.sq-qr img,.sq-qr canvas{width:156px;height:156px}' +
       '.sq-meta{flex:1;min-width:240px;font-size:13px;line-height:1.7}.sq-chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700}' +
       '.sq-ACTIVE{background:#059669;color:#fff}.sq-EXPIRED,.sq-FULL{background:#64748b;color:#fff}.sq-REVOKED{background:#dc2626;color:#fff}.sq-PENDING{background:#f59e0b;color:#111}.sq-APPROVED{background:#059669;color:#fff}.sq-REJECTED,.sq-REMOVED{background:#64748b;color:#fff}' +
-      '.sq-users{width:100%;font-size:13px;margin-top:8px}.sq-users td{padding:4px 6px;border-top:1px solid rgba(255,255,255,.08)}';
+      '.sq-users{width:100%;font-size:13px;margin-top:8px}.sq-users td{padding:4px 6px;border-top:1px solid #f1f5f9}';
     document.head.appendChild(st);
   }
 
@@ -16332,12 +16332,12 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     function render() {
       var host = document.getElementById('pageSignupQr'); if (!host) return;
       host.innerHTML = '<div class="sq-wrap"><div class="sq-box"><h3><i class="fa-solid fa-qrcode"></i> สร้าง QR สมัครสมาชิก</h3>' +
-        '<p style="font-size:13px;color:#cbd5e1;margin:0 0 10px">คนที่สแกน QR จะสมัครบัญชีเองได้ บัญชีใหม่จะถูกปิดไว้จนกว่าคุณจะกดอนุมัติด้านล่าง QR ใช้ไม่ได้เมื่อหมดเวลา ครบจำนวน หรือถูกยกเลิก</p>' +
+        '<p style="font-size:13px;color:#64748b;margin:0 0 10px">คนที่สแกน QR จะสมัครบัญชีเองได้ บัญชีใหม่จะถูกปิดไว้จนกว่าคุณจะกดอนุมัติด้านล่าง QR ใช้ไม่ได้เมื่อหมดเวลา ครบจำนวน หรือถูกยกเลิก</p>' +
         '<div class="sq-row"><label>สิทธิ์ของผู้สมัคร<select id="sqRole"></select></label>' +
         '<label>อายุ QR<select id="sqHours"><option value="1">1 ชั่วโมง</option><option value="6">6 ชั่วโมง</option><option value="24" selected>1 วัน</option><option value="72">3 วัน</option><option value="168">7 วัน</option><option value="720">30 วัน</option></select></label>' +
         '<label>จำนวนคนสูงสุด<input id="sqMax" type="number" min="0" max="500" value="1" style="width:90px"></label>' +
         '<label>หมายเหตุ<input id="sqNote" maxlength="80" placeholder="เช่น MC ใหม่ ทีม A"></label>' +
-        '<button type="button" class="sq-btn" id="sqCreate">สร้าง QR</button></div><div style="font-size:12px;color:#94a3b8;margin-top:6px">ใส่ 0 = ไม่จำกัดจำนวน (จนหมดเวลา)</div></div>' +
+        '<button type="button" class="sq-btn" id="sqCreate">สร้าง QR</button></div><div style="font-size:12px;color:#64748b;margin-top:6px">ใส่ 0 = ไม่จำกัดจำนวน (จนหมดเวลา)</div></div>' +
         '<div class="sq-box"><h3>QR ที่สร้างไว้</h3><div id="sqList"><div class="feat-empty">กำลังโหลด...</div></div></div></div>';
       var sel = host.querySelector('#sqRole');
       function fillRoles() {
@@ -16363,10 +16363,10 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
           var stTxt = { ACTIVE: 'ใช้งานได้', EXPIRED: 'หมดอายุ', FULL: 'ครบจำนวน', REVOKED: 'ยกเลิกแล้ว', PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', REMOVED: 'ถูกลบ' };
           el.innerHTML = list.map(function (v) {
             var users = v.users.length ? '<table class="sq-users">' + v.users.map(function (u) {
-              return '<tr><td>' + esc(u.name) + ' <span style="color:#94a3b8">(' + esc(u.username) + ')</span></td><td>' + fmt(u.at) + '</td><td><span class="sq-chip sq-' + u.status + '">' + stTxt[u.status] + '</span></td><td style="text-align:right">' +
+              return '<tr><td>' + esc(u.name) + ' <span style="color:#64748b">(' + esc(u.username) + ')</span></td><td>' + fmt(u.at) + '</td><td><span class="sq-chip sq-' + u.status + '">' + stTxt[u.status] + '</span></td><td style="text-align:right">' +
                 (u.status === 'PENDING' || u.status === 'REJECTED' ? '<button class="sq-btn green" data-ok="' + esc(v.code) + '|' + esc(u.username) + '">อนุมัติ</button> ' : '') +
                 (u.status === 'PENDING' ? '<button class="sq-btn red" data-no="' + esc(v.code) + '|' + esc(u.username) + '">ไม่อนุมัติ</button>' : '') + '</td></tr>';
-            }).join('') + '</table>' : '<div style="color:#94a3b8">ยังไม่มีผู้สมัคร</div>';
+            }).join('') + '</table>' : '<div style="color:#64748b">ยังไม่มีผู้สมัคร</div>';
             return '<div class="sq-inv">' + (v.state === 'ACTIVE' ? '<div class="sq-qr">' + qrImg(v.url) + '</div>' : '') +
               '<div class="sq-meta"><span class="sq-chip sq-' + v.state + '">' + stTxt[v.state] + '</span> <b>' + esc(v.roleLabel) + '</b>' + (v.note ? ' · ' + esc(v.note) : '') +
               '<br>หมดอายุ: ' + fmt(v.exp) + ' · สมัครแล้ว ' + v.used + (v.maxUses ? '/' + v.maxUses : '') + ' คน · สร้างโดย ' + esc(v.createdBy) +
