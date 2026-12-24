@@ -13715,7 +13715,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-24-sso85'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-24-sso86'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีอัปเดตใหม่', head: 'มีเวอร์ชันใหม่', now: 'ตอนนี้', when: 'อัปเดตเมื่อ', whatsNew: 'มีอะไรใหม่:', none: 'ปรับปรุงระบบ', msg: 'กดอัปเดตเลยเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ไว้ทีหลัง', page: 'ดูหน้าเวอร์ชัน' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
@@ -14419,7 +14419,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
 <script id="ace-version-badge-js">
 (function(){
   // ต้องแก้เลขนี้ทุกครั้งที่ Deploy เวอร์ชันใหม่ (ตรงกับเลขใน Manage deployments)
-  var ACE_WEB_DEPLOY = 79;
+  var ACE_WEB_DEPLOY = 80;
   function desktopVer(){ var m = /ACELiveDesktop\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function mobileAppVer(){ var m = /ACELiveAndroid\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function standalone(){ try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /github\.io/.test(document.referrer||''); } catch(e){ return false; } }
@@ -16538,6 +16538,50 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
         });
       })();
     </script>
+<script id="ace-report-all-teams-js">
+/* Team report: "ทุกทีม" option (all VJs of every team in one report). Paste before the last </body>. */
+(function () {
+  var ALL = '__ALL__';
+  function addOption() {
+    var sel = document.getElementById('featRpTeam');
+    if (!sel || !sel.options.length || sel.querySelector('option[value="' + ALL + '"]')) return;
+    sel.insertBefore(new Option('★ ทุกทีม', ALL), sel.options[0]);
+    if (window.featState && featState.rpTeam === ALL) sel.value = ALL;
+  }
+  function install() {
+    if (typeof window.featRpContext !== 'function' || typeof window.featRpRender !== 'function') return setTimeout(install, 500);
+    if (window.featRpContext.__allTeams) return;
+    var origCtx = window.featRpContext, origRender = window.featRpRender;
+    window.featRpRender = function () { addOption(); return origRender.apply(this, arguments); };
+    window.featRpContext = function () {
+      var sel = document.getElementById('featRpTeam');
+      if (!sel || sel.value !== ALL) return origCtx.apply(this, arguments);
+      var month = document.getElementById('featRpMonth').value;
+      var cache = featState.rpCache || {}, data = cache[month];
+      if (!data) return null;
+      var teamOf = {}, teams = {};
+      var clone = Object.assign({}, data, {
+        allVJsDetailed: (data.allVJsDetailed || []).map(function (v, i) {
+          teamOf[i] = v.teamName || '-'; if (v.teamName) teams[v.teamName] = 1;
+          return Object.assign({}, v, { teamName: ALL });
+        })
+      });
+      var c;
+      cache[month] = clone;
+      try { c = origCtx.apply(this, arguments); } finally { cache[month] = data; }
+      if (!c) return c;
+      c.vjs.forEach(function (v, i) { v.team = teamOf[i]; v.name = v.name + ' · ' + teamOf[i]; });
+      var n = Object.keys(teams).length;
+      c.team = 'ทั้งหมด (' + n + ' ทีม)';
+      c.rank = 0; c.teamCount = n;
+      return c;
+    };
+    window.featRpContext.__allTeams = true;
+    addOption();
+  }
+  install();
+})();
+</script>
 </body>
 </html>
 
