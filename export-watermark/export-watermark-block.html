@@ -4,7 +4,7 @@
   if(window.__aceExportWm)return;window.__aceExportWm=1;
   var LOGO='https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
   var LIBS={PDFLib:'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',JSZip:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'};
-  var blobs={},info={},infoFor='',logoImg=null,logoP=null,libP={};
+  var SC=1.7,blobs={},info={},infoFor='',logoImg=null,logoP=null,libP={};
   function pad(n){return n<10?'0'+n:''+n}
   function user(){try{return (typeof loggedUserInfo!=='undefined'&&loggedUserInfo&&loggedUserInfo.username)?loggedUserInfo:null}catch(e){return null}}
   function refreshInfo(){var u=user();if(!u||infoFor===u.username)return;infoFor=u.username;info={};
@@ -24,8 +24,8 @@
   function lib(name){if(window[name])return Promise.resolve(window[name]);if(libP[name])return libP[name];
     libP[name]=new Promise(function(res,rej){var s=document.createElement('script');s.src=LIBS[name];s.onload=function(){window[name]?res(window[name]):rej(new Error(name))};s.onerror=function(){libP[name]=null;rej(new Error(name))};document.head.appendChild(s);});return libP[name];}
   // one diagonal tile (same look as the on-screen watermark)
-  function tileCanvas(alpha){var L=lines(),W=340,H=240,k=2,c=document.createElement('canvas');c.width=W*k;c.height=H*k;
-    var x=c.getContext('2d');x.scale(k,k);x.translate(W/2,H/2);x.rotate(-25*Math.PI/180);x.globalAlpha=alpha;x.fillStyle='#4b3a73';
+  function tileCanvas(alpha){var L=lines(),W=340*SC,H=240*SC,k=2,c=document.createElement('canvas');c.width=W*k;c.height=H*k;
+    var x=c.getContext('2d');x.scale(k,k);x.translate(W/2,H/2);x.scale(SC,SC);x.rotate(-25*Math.PI/180);x.globalAlpha=alpha;x.fillStyle='#4b3a73';
     x.textAlign='center';x.textBaseline='middle';var y0=-(L.length*18)/2+(logoImg?14:0);
     if(logoImg){try{var lh=30,lw=lh*(logoImg.width/logoImg.height||1);x.drawImage(logoImg,-lw/2,y0-lh-8,lw,lh);}catch(e){}}
     L.forEach(function(t,i){x.font=(i===0?'600 15px':'13px')+' "IBM Plex Sans Thai",sans-serif';x.fillText(t,0,y0+i*18+9);});return c;}
@@ -33,13 +33,13 @@
   function tilePng(alpha){return loadLogo().then(function(){var c=tileCanvas(alpha);try{c.toDataURL();}catch(e){logoImg=null;c=tileCanvas(alpha);}return canvasBytes(c);});}
   function pagePng(wPt,hPt,alpha){return tilePng(alpha).then(function(){var t=tileCanvas(alpha);try{t.toDataURL()}catch(e){logoImg=null;t=tileCanvas(alpha)}
     var s=1.5,c=document.createElement('canvas');c.width=Math.round(wPt*s*4/3);c.height=Math.round(hPt*s*4/3);
-    var x=c.getContext('2d'),tw=340*s,th=240*s;for(var yy=0;yy<c.height;yy+=th)for(var xx=0;xx<c.width;xx+=tw)x.drawImage(t,xx,yy,tw,th);return canvasBytes(c);});}
+    var x=c.getContext('2d'),tw=340*SC*s,th=240*SC*s;for(var yy=0;yy<c.height;yy+=th)for(var xx=0;xx<c.width;xx+=tw)x.drawImage(t,xx,yy,tw,th);return canvasBytes(c);});}
   function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
   // ---- PDF: tile on every page ----
   function wmPdf(buf){return Promise.all([lib('PDFLib'),tilePng(0.13)]).then(function(r){var P=r[0],png=r[1];
     return P.PDFDocument.load(buf,{ignoreEncryption:true}).then(function(doc){return doc.embedPng(png).then(function(img){
-      doc.getPages().forEach(function(p){var s=p.getSize(),tw=255,th=180;for(var y=0;y<s.height;y+=th)for(var x=0;x<s.width;x+=tw)p.drawImage(img,{x:x,y:s.height-y-th,width:tw,height:th});});
+      doc.getPages().forEach(function(p){var s=p.getSize(),tw=255*SC,th=180*SC;for(var y=0;y<s.height;y+=th)for(var x=0;x<s.width;x+=tw)p.drawImage(img,{x:x,y:s.height-y-th,width:tw,height:th});});
       return doc.save();});});});}
 
   // ---- XLSX: sheet background picture (on screen) + printed header/footer text ----
