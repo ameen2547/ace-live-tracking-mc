@@ -53,7 +53,9 @@ clasp push
 ```
 
 ### วิธีที่ 3: Deploy อัตโนมัติจาก GitHub (GitHub Actions)
-ทุกครั้งที่ merge เข้า `main` ระบบจะ `clasp push` โค้ดขึ้น Apps Script ให้อัตโนมัติ (ไฟล์ `.github/workflows/deploy-gas.yml`)
+กด **Run workflow** เพื่อ `clasp push` โฟลเดอร์ `published-system/` (โค้ดชุดที่ใช้งานจริง) ขึ้น Apps Script (ไฟล์ `.github/workflows/deploy-gas.yml`)
+
+> ⚠️ การ push จะแทนที่โค้ดทั้งหมดใน editor ถ้ามีคนแก้ใน editor ให้ `clasp pull` ลง `published-system/` ก่อน
 
 1. เปิด Apps Script API ที่ https://script.google.com/home/usersettings
 2. บนเครื่องตัวเอง: `npm install -g @google/clasp@3` แล้ว `clasp login`

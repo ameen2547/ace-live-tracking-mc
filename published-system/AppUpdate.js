@@ -3,11 +3,15 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-15-guide74';
+var APP_BUILD_ = '2026-12-24-signup82';
 var APP_DESKTOP_VERSION_ = '1.4.1';
 var APP_ANDROID_VERSION_ = '1.1.0';
 
 var APP_CHANGELOG_ = [
+  { build: '2026-12-20-hub79', date: '2026-12-20', items: ['Smart KPI: แท็บบุคลากร (รหัสประจำตัว = รหัสพนักงานเดิม) พร้อมตรวจล่วงหน้าก่อนซิงก์'] },
+  { build: '2026-12-20-hub77', date: '2026-12-20', items: ['เพิ่มหน้า Smart KPI (Operations Hub): ยอดที่ควรได้ถึงวันนี้ คาดการณ์ ความเสี่ยง แนวโน้ม และรายชื่อ MC — SUPER_ADMIN ต้องกดเปิดใช้ก่อน'] },
+  { build: '2026-12-20-studio76', date: '2026-12-20', time: '14:35', items: ['ป้าย Studio: เลือกได้ว่าจะแสดงอะไรบนป้าย และเลือกห้องที่จะพิมพ์'] },
+  { build: '2026-12-20-badge75', date: '2026-12-20', items: ['ป้ายอุปกรณ์บอกแอป Desktop พร้อมเลขรุ่นถูกต้อง และแสดงบนมือถือ', 'เปิดลิงก์ที่แชร์แล้วอยู่หน้าเดิม ไม่เด้งไปหน้าอื่น', 'จัดหัวแอปบนมือถือไม่ให้ล้น'] },
   { build: '2026-12-15-guide74', date: '2026-12-15', items: ['แสดงเวอร์ชันแอป Desktop และ Android ควบคู่กับเวอร์ชันระบบ'] },
   { build: '2026-12-15-guide73', date: '2026-12-15', items: ['ปรับสีปุ่มหัวข้อในคู่มือให้อ่านชัดขึ้น'] },
   { build: '2026-12-15-guide72', date: '2026-12-15', time: '19:30', items: ['แจ้งเตือนให้อัปเดตเว็บและแอปซ้ำเมื่อยังใช้เวอร์ชันเก่า', 'เปิดคู่มือเป็นหน้าต่าง popup ภายในแอป'] },
@@ -110,4 +114,36 @@ function getTabTodoCounts(sessionToken) {
 /** Call after any save that changes to-do counts. */
 function todoBadgeClear_(username) {
   try { CacheService.getScriptCache().remove('TODO_BADGE_' + String(username || '').toLowerCase()); } catch (e) {}
+}
+
+
+/**
+ * Watermark.gs — ลายน้ำ user id + รหัสพนักงาน (append ต่อท้าย Features.gs หรือสร้างไฟล์ใหม่ก็ได้)
+ * อ่านรหัสพนักงานจากชีต vj mc all คอลัมน์ N (จับคู่ชื่อในคอลัมน์ B กับชื่อ/username ผู้ใช้)
+ * (เดิม) Admin_Users คอลัมน์หัวตาราง "รหัสพนักงาน" / "Employee ID" / "Emp Code" / "Staff ID"
+ * ถ้าไม่มีคอลัมน์นี้ จะคืนค่าว่าง (ลายน้ำแสดงแค่ user id)
+ */
+function getWatermarkInfo(sessionToken) {
+  var user = requireRole_(sessionToken, 'VJ');
+  var username = String((user && user.username) || '');
+  var out = { username: username, name: String((user && user.name) || ''), employeeCode: '' };
+  try {
+    var cache = CacheService.getScriptCache();
+    var key = 'wm_emp_' + Utilities.base64EncodeWebSafe(username).substring(0, 60);
+    var hit = cache.get(key);
+    if (hit !== null) { out.employeeCode = hit; return out; }
+    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var norm = function (v) { return String(v || '').trim().toLowerCase(); };
+    var keys = [norm(out.name), norm(username)].filter(String);
+    // 1) "vj mc all": B = stage name, N = EMPLOYEE ID
+    var roster = ss.getSheetByName('vj mc all');
+    if (roster && roster.getLastRow() > 1) {
+      var rows = roster.getRange(2, 2, roster.getLastRow() - 1, 13).getDisplayValues();
+      for (var i = 0; i < rows.length && !out.employeeCode; i++) {
+        if (keys.indexOf(norm(rows[i][0])) >= 0) out.employeeCode = String(rows[i][12] || '').trim();
+      }
+    }
+    cache.put(key, out.employeeCode, 600);
+  } catch (e) {}
+  return out;
 }

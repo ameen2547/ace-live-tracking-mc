@@ -1,6 +1,8 @@
 name: Deploy to Google Apps Script
 
-# Push Code.gs / Index.html / appsscript.json to the Apps Script project when main changes.
+# Push published-system/ (the live app's files) to the Apps Script project.
+# Manual only (Actions > Run workflow): a push replaces everything in the Apps Script editor,
+# so sync editor changes into published-system/ first.
 # Required repository secrets (Settings > Secrets and variables > Actions):
 #   CLASPRC_JSON   - contents of ~/.clasprc.json after `clasp login` (same clasp major version as below)
 #   SCRIPT_ID      - Apps Script project ID (Project Settings > IDs > Script ID)
@@ -8,9 +10,6 @@ name: Deploy to Google Apps Script
 #   DEPLOYMENT_ID  - existing Web app deployment ID; if set, the live Web app URL is updated in place
 
 on:
-  push:
-    branches: [main]
-    paths: ['Code.gs', 'Index.html', 'appsscript.json', '.github/workflows/deploy-gas.yml']
   workflow_dispatch:
 
 concurrency:
@@ -47,12 +46,14 @@ jobs:
         run: |
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
           chmod 600 ~/.clasprc.json
-          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > published-system/.clasp.json
 
       - name: Push code
+        working-directory: published-system
         run: clasp push --force
 
       - name: Update Web app deployment
+        working-directory: published-system
         env:
           DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
         run: |
@@ -65,4 +66,4 @@ jobs:
 
       - name: Remove credentials
         if: always()
-        run: rm -f ~/.clasprc.json .clasp.json
+        run: rm -f ~/.clasprc.json published-system/.clasp.json

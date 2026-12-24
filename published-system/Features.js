@@ -31,6 +31,7 @@ var FEAT_DEFAULTS_ = {
   weeklySummaryEnabled: false,
   summaryLine: false,
   summaryEmail: true,
+  summaryShowResigned: false,
   backupEnabled: false,
   backupHour: 2,
   backupKeepDays: 30
@@ -155,15 +156,7 @@ function featParseMonth_(sheet) {
     for (var i = 1; i < data.length; i++) {
       var team = String(data[i][cols.teamCol] == null ? '' : data[i][cols.teamCol]).trim();
       var vj = String(data[i][cols.vjCol] == null ? '' : data[i][cols.vjCol]).trim();
-      if (team && !isHeaderOrReserved_(team) && !isTotalRow_(team)) {
-        teamCursor = team;
-        // Keep empty historical blocks too (including teams dissolved after this month).
-        // They may still contain an MC schedule row even when no VJ row remains.
-        if (!seenTeams[teamCursor]) {
-          seenTeams[teamCursor] = true;
-          out.teams.push(teamCursor);
-        }
-      }
+      if (team && !isHeaderOrReserved_(team) && !isTotalRow_(team)) teamCursor = team;
       if (!teamCursor || !vj || isHeaderOrReserved_(vj) || isTotalRow_(vj) || isTotalRow_(team))
         continue;
       if (team && team !== teamCursor) continue;
@@ -870,6 +863,7 @@ function featGetSettings_() {
     weeklySummaryEnabled: featBool_(p.FEAT_WEEKLY_SUMMARY_ENABLED, d.weeklySummaryEnabled),
     summaryLine: featBool_(p.FEAT_SUMMARY_LINE, d.summaryLine),
     summaryEmail: featBool_(p.FEAT_SUMMARY_EMAIL, d.summaryEmail),
+    summaryShowResigned: featBool_(p.FEAT_SUMMARY_SHOW_RESIGNED, d.summaryShowResigned),
     backupEnabled: featBool_(p.FEAT_BACKUP_ENABLED, d.backupEnabled),
     backupHour: hour(p.FEAT_BACKUP_HOUR, d.backupHour, 23),
     backupKeepDays: Math.max(1, Math.min(365, parseInt(p.FEAT_BACKUP_KEEP_DAYS, 10) || d.backupKeepDays))
@@ -936,6 +930,7 @@ function saveAutomationSettings(settings, sessionToken) {
       FEAT_WEEKLY_SUMMARY_ENABLED: b(settings.weeklySummaryEnabled),
       FEAT_SUMMARY_LINE: b(settings.summaryLine),
       FEAT_SUMMARY_EMAIL: b(settings.summaryEmail),
+      FEAT_SUMMARY_SHOW_RESIGNED: b(settings.summaryShowResigned),
       FEAT_BACKUP_ENABLED: b(settings.backupEnabled),
       FEAT_BACKUP_HOUR: h(settings.backupHour, 2, 23),
       FEAT_BACKUP_KEEP_DAYS: String(Math.max(1, Math.min(365, parseInt(settings.backupKeepDays, 10) || 30)))
@@ -1305,7 +1300,20 @@ function featTop_(map, n) {
     .slice(0, n);
 }
 
+function featIsResignedVj_(name) {
+  try {
+    var key = String(name || '').trim().replace(/^@/, '').toLowerCase();
+    return !!key && getVJInactiveStatusMap_()[key] === true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function featSummaryReport_(start, end, title) {
+  // Daily summary hides resigned VJs; longer summaries keep them marked.
+  var isDaily = Math.round((end - start) / 86400000) === 0;
+  // Backend switch (SUPER_ADMIN): show resigned VJs in the daily summary, marked.
+  var hideResigned = isDaily && !featGetSettings_().summaryShowResigned;
   var range = featCollectRange_(start, end);
   var prevLen = Math.round((end - start) / 86400000) + 1;
   var prev = featCollectRange_(featAddDays_(start, -prevLen), featAddDays_(start, -1));
@@ -1317,7 +1325,15 @@ function featSummaryReport_(start, end, title) {
     .sort(function (a, b) {
       return b.total - a.total;
     });
-  var topVjs = featTop_(range.byVj, 5);
+  var topVjs = featTop_(range.byVj, hideResigned ? 50 : 5)
+    .filter(function (v) {
+      v.resigned = featIsResignedVj_(v.vj);
+      return !(hideResigned && v.resigned);
+    })
+    .slice(0, 5);
+  var vjLabel = function (v) {
+    return v.vj + (v.resigned ? ' (ลาออกแล้ว)' : '');
+  };
 
   // Month forecast vs KPI for the month of `end`.
   var forecast = null;
@@ -1328,7 +1344,7 @@ function featSummaryReport_(start, end, title) {
   var behind = forecast
     ? forecast.vjs
         .filter(function (v) {
-          return v.target > 0 && v.status === 'behind';
+          return v.target > 0 && v.status === 'behind' && !(hideResigned && featIsResignedVj_(v.vj));
         })
         .slice(0, 10)
     : [];
@@ -1342,7 +1358,7 @@ function featSummaryReport_(start, end, title) {
   });
   text.push('', '⭐ VJ ท็อป 5');
   topVjs.forEach(function (v, i) {
-    text.push(i + 1 + '. ' + v.vj + ' (' + v.team + ') ' + featFmt_(v.total));
+    text.push(i + 1 + '. ' + vjLabel(v) + ' (' + v.team + ') ' + featFmt_(v.total));
   });
   if (forecast) {
     text.push(
@@ -1375,7 +1391,7 @@ function featSummaryReport_(start, end, title) {
     }).join('') +
     '</table><h3>⭐ VJ ท็อป 5</h3><table>' +
     topVjs.map(function (v, i) {
-      return row([i + 1, featEsc_(v.vj), featEsc_(v.team), featFmt_(v.total)]);
+      return row([i + 1, featEsc_(vjLabel(v)), featEsc_(v.team), featFmt_(v.total)]);
     }).join('') +
     '</table>' +
     (forecast
@@ -2583,89 +2599,6 @@ function getAppLinkBase(sessionToken) {
   });
 }
 
-/** Create a first-party, login-protected short link for one selected page. */
-function createSharePageShortLink(longUrl, sessionToken) {
-  return featRun_(sessionToken, function () {
-    requireRole_(sessionToken, 'SESSION');
-    var base = '';
-    try { base = ScriptApp.getService().getUrl() || ''; } catch (e) {}
-    if (!base || typeof longUrl !== 'string' || longUrl.length > 2048) {
-      return { success: false, message: 'สร้างลิงก์สั้นไม่สำเร็จ' };
-    }
-    var parsed;
-    try { parsed = new URL(longUrl); } catch (e) {
-      return { success: false, message: 'รูปแบบลิงก์ไม่ถูกต้อง' };
-    }
-    var baseUrl;
-    try { baseUrl = new URL(base); } catch (e) { return { success: false, message: 'ไม่พบ URL ของแอป' }; }
-    if (parsed.protocol !== 'https:' || parsed.origin !== baseUrl.origin || parsed.pathname !== baseUrl.pathname) {
-      return { success: false, message: 'อนุญาตเฉพาะลิงก์ของแอปนี้' };
-    }
-    var allowedPages = ['form','summary','reports','downloads','kpi','revenue','mcSchedule','op','bonus','logs','teamManagement','scoreCalc'];
-    var page = String(parsed.searchParams.get('page') || '');
-    if (allowedPages.indexOf(page) < 0) return { success: false, message: 'ไม่พบหน้าปลายทางที่เลือก' };
-    var record = {
-      page: page,
-      from: String(parsed.searchParams.get('from') || '').slice(0, 60),
-      role: String(parsed.searchParams.get('role') || '').slice(0, 40),
-      account: String(parsed.searchParams.get('account') || '').slice(0, 40),
-      expires: Date.now() + 365 * 24 * 60 * 60 * 1000
-    };
-    var props = PropertiesService.getScriptProperties();
-    var all = props.getProperties(), prefix = 'ACE_SHARE_PAGE_', now = Date.now(), keys = [];
-    Object.keys(all).forEach(function (key) {
-      if (key.indexOf(prefix) !== 0) return;
-      try {
-        var saved = JSON.parse(all[key]);
-        if (!saved.expires || saved.expires <= now) props.deleteProperty(key);
-        else keys.push({ key: key, expires: saved.expires });
-      } catch (e) { props.deleteProperty(key); }
-    });
-    keys.sort(function (a, b) { return a.expires - b.expires; });
-    while (keys.length >= 1000) props.deleteProperty(keys.shift().key);
-    var token = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
-    var pageUrl = base.split('?')[0] + '?s=' + token;
-    // Persist the resolver data before creating the public short URL. The page token
-    // is only a route hint; login and role checks still gate access to the page.
-    props.setProperty(prefix + token, JSON.stringify(record));
-    var tinyToken = (props.getProperty('TINYURL_API_TOKEN') || '').trim();
-    if (!tinyToken) {
-      return { success: true, shortUrl: pageUrl, isTiny: false, expiresInDays: 365 };
-    }
-    var response;
-    try {
-      response = UrlFetchApp.fetch('https://api.tinyurl.com/create', {
-        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-        headers: { Authorization: 'Bearer ' + tinyToken, Accept: 'application/json' },
-        payload: JSON.stringify({ url: pageUrl })
-      });
-    } catch (error) {
-      return { success: true, shortUrl: pageUrl, isTiny: false, expiresInDays: 365 };
-    }
-    var body = {};
-    try { body = JSON.parse(response.getContentText() || '{}'); } catch (ignore) {}
-    var shortUrl = String(body && body.data && body.data.tiny_url || '').trim();
-    if (response.getResponseCode() < 200 || response.getResponseCode() >= 300 ||
-        !/^https:\/\/tinyurl\.com\/[A-Za-z0-9_-]+$/i.test(shortUrl)) {
-      return { success: true, shortUrl: pageUrl, isTiny: false, expiresInDays: 365 };
-    }
-    return { success: true, shortUrl: shortUrl, expiresInDays: 365 };
-  });
-}
-
-/** Resolve a short page link while rendering the app; the token grants no account access. */
-function getSharePageLinkMeta_(token) {
-  token = String(token || '');
-  if (!/^[a-f0-9]{16}$/i.test(token)) return null;
-  var key = 'ACE_SHARE_PAGE_' + token, props = PropertiesService.getScriptProperties(), raw = props.getProperty(key);
-  if (!raw) return null;
-  try {
-    var data = JSON.parse(raw);
-    if (!data.expires || data.expires <= Date.now()) { props.deleteProperty(key); return null; }
-    return { page: String(data.page || ''), from: String(data.from || ''), role: String(data.role || ''), account: String(data.account || '') };
-  } catch (e) { props.deleteProperty(key); return null; }
-}
-
 /* App installers. App_Config can override these links; desktop release URLs are kept on the current tag. */
 var FEAT_DESKTOP_EXE_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Tracking-Setup-1.4.1.exe';
 var FEAT_DESKTOP_DMG_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Tracking-1.4.1.dmg';
@@ -2714,7 +2647,7 @@ function getMcSchedule(monthName, sessionToken) {
     if (scope.vj) throw new Error('role นี้ไม่มีสิทธิ์ดูตารางงาน MC');
     var ss = openAppSpreadsheet_();
     var sheet = featMonthSheetByName_(ss, monthName);
-    var parsed = featParseMonth_(sheet);
+    var parsed = mspParseAll_(sheet);
     var month = featSheetMonth_(sheet.getName());
     var daysInMonth = month ? featDaysInMonth_(month.y, month.m) : 31;
     var counted = month ? featClosedDaysInMonth_(month) : daysInMonth;
@@ -2967,6 +2900,17 @@ function featGoalSummaryBlock_(day) {
 function featSubmissionBlock_(day) {
   try {
     var r = featPendingTeams_(day);
+    // Resigned VJs are hidden from the daily summary unless the backend switch is on.
+    if (!featGetSettings_().summaryShowResigned) r.partial = r.partial
+      .map(function (p) {
+        p.vjs = (p.vjs || []).filter(function (n) { return !featIsResignedVj_(n && n.name ? n.name : n); });
+        return p;
+      })
+      .filter(function (p) {
+        if (p.vjs.length) return true;
+        r.submitted.push(p);
+        return false;
+      });
     var total = r.pending.length + r.partial.length + r.submitted.length;
     if (!total) return null;
     var text = ['', '📝 การส่งยอด: ส่งครบ ' + r.submitted.length + '/' + total + ' ทีม'];
@@ -3381,6 +3325,38 @@ function getAvatarIndex(knownRev, sessionToken) {
 /* ------------------------------------------------------------------ */
 
 // Attendance workbook with Overtime_Logs. Script Property MC_OT_SPREADSHEET_ID overrides it.
+
+/** featParseMonth_ + MC rows of teams that no longer have VJ rows (disbanded mid-month). */
+function mspParseAll_(sheet) {
+  var parsed = featParseMonth_(sheet);
+  var out = { name: parsed.name, dayCols: parsed.dayCols, vjs: parsed.vjs, teams: parsed.teams, mcRows: {}, mcDays: {} };
+  Object.keys(parsed.mcRows || {}).forEach(function (t) { out.mcRows[t] = parsed.mcRows[t]; out.mcDays[t] = (parsed.mcDays || {})[t] || {}; });
+  try {
+    var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
+    if (lastRow < 2 || lastCol < 2) return out;
+    var data = appReadGrid_(sheet, lastRow, lastCol);
+    var cols = detectTeamAndVJColumns_(data);
+    var known = {};
+    Object.keys(out.mcRows).forEach(function (t) { known[String(t).trim().toLowerCase()] = 1; });
+    for (var i = 1; i < data.length; i++) {
+      var team = String(data[i][cols.teamCol] == null ? '' : data[i][cols.teamCol]).trim();
+      if (!team || known[team.toLowerCase()] || isHeaderOrReserved_(team) || isTotalRow_(team) || /^[0-9]+$/.test(team)) continue;
+      known[team.toLowerCase()] = 1;
+      var r = findMCRowForTeam_(data, cols, team);
+      if (!(r > 0)) continue;
+      var who = {}, any = false;
+      for (var d in out.dayCols) {
+        var v = data[r - 1] ? data[r - 1][out.dayCols[d]] : '';
+        if (v !== '' && v != null) { who[d] = String(v); if (featMcNames_(v).length) any = true; }
+      }
+      if (!any) continue;
+      out.mcRows[team] = r;
+      out.mcDays[team] = who;
+    }
+  } catch (e) {}
+  return out;
+}
+
 var MSP_OT_SPREADSHEET_ID_ = '1xiQFVwPXFG9wK91vh78DYj3gaeSvJBSGmg90adatfDc';
 
 function mspOtWorkbookId_() {
@@ -3454,7 +3430,7 @@ function getMcScheduleExtra(monthName, sessionToken) {
     var scope = mcAccessScope_(user);
     if (scope.vj) throw new Error('role นี้ไม่มีสิทธิ์ดูตารางงาน MC');
     var sheet = featMonthSheetByName_(openAppSpreadsheet_(), monthName);
-    var parsed = featParseMonth_(sheet);
+    var parsed = mspParseAll_(sheet);
     var month = featSheetMonth_(sheet.getName());
     var teams = {};
     Object.keys(parsed.mcRows).forEach(function (team) {
@@ -3499,7 +3475,7 @@ function saveMcScheduleCells(monthName, changes, sessionToken) {
     var name = sheet.getName();
     var log = [];
     featWithLock_(function () {
-      var parsed = featParseMonth_(sheet);
+      var parsed = mspParseAll_(sheet);
       var plan = changes.map(function (c) {
         var day = Number(c && c.day);
         var team = '';
@@ -4205,3 +4181,599 @@ function deleteManagedRole(key, sessionToken) {
 
 
 
+
+/* First-party short links for one selected page. */
+function createSharePageShortLink(longUrl, sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SESSION');
+    var base = ''; try { base = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+    if (!base || typeof longUrl !== 'string' || longUrl.length > 2048) return {success:false,message:'สร้างลิงก์สั้นไม่สำเร็จ'};
+    var parsed, baseUrl; try { parsed=new URL(longUrl); baseUrl=new URL(base); } catch(e) { return {success:false,message:'รูปแบบลิงก์ไม่ถูกต้อง'}; }
+    if(parsed.protocol!=='https:'||parsed.origin!==baseUrl.origin||parsed.pathname!==baseUrl.pathname) return {success:false,message:'อนุญาตเฉพาะลิงก์ของแอปนี้'};
+    var pages=['form','summary','reports','downloads','kpi','revenue','mcSchedule','op','bonus','logs','teamManagement','scoreCalc'];
+    var page=String(parsed.searchParams.get('page')||''); if(pages.indexOf(page)<0) return {success:false,message:'ไม่พบหน้าปลายทางที่เลือก'};
+    var rec={page:page,from:String(parsed.searchParams.get('from')||'').slice(0,60),role:String(parsed.searchParams.get('role')||'').slice(0,40),account:String(parsed.searchParams.get('account')||'').slice(0,40),expires:Date.now()+365*86400000};
+    var props=PropertiesService.getScriptProperties(), all=props.getProperties(), prefix='ACE_SHARE_PAGE_', keys=[], now=Date.now();
+    Object.keys(all).forEach(function(k){if(k.indexOf(prefix)!==0)return;try{var x=JSON.parse(all[k]);if(!x.expires||x.expires<=now)props.deleteProperty(k);else keys.push({key:k,expires:x.expires})}catch(e){props.deleteProperty(k)}});
+    keys.sort(function(a,b){return a.expires-b.expires}); while(keys.length>=1000)props.deleteProperty(keys.shift().key);
+    var token=Utilities.getUuid().replace(/-/g,'').slice(0,16); props.setProperty(prefix+token,JSON.stringify(rec));
+    return {success:true,shortUrl:base.split('?')[0]+'?s='+token,expiresInDays:365};
+  });
+}
+function getSharePageLinkMeta_(token) {
+  token=String(token||''); if(!/^[a-f0-9]{16}$/i.test(token))return null;
+  var key='ACE_SHARE_PAGE_'+token,props=PropertiesService.getScriptProperties(),raw=props.getProperty(key); if(!raw)return null;
+  try{var x=JSON.parse(raw);if(!x.expires||x.expires<=Date.now()){props.deleteProperty(key);return null;}return {page:String(x.page||''),from:String(x.from||''),role:String(x.role||''),account:String(x.account||'')}}catch(e){props.deleteProperty(key);return null;}
+}
+
+
+/** Override: create an actual TinyURL for an opaque, login-protected page token. */
+function createSharePageShortLink(longUrl, sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SESSION');
+    var base = ScriptApp.getService().getUrl() || '';
+    var parsed, baseUrl;
+    try { parsed = new URL(String(longUrl || '')); baseUrl = new URL(base); }
+    catch (e) { return { success:false, message:'รูปแบบลิงก์ไม่ถูกต้อง' }; }
+    if (parsed.protocol !== 'https:' || parsed.origin !== baseUrl.origin || parsed.pathname !== baseUrl.pathname)
+      return { success:false, message:'อนุญาตเฉพาะลิงก์ของแอปนี้' };
+    var page = String(parsed.searchParams.get('page') || ''), allowed = ['form','summary','reports','downloads','kpi','revenue','mcSchedule','op','bonus','logs','teamManagement','scoreCalc'];
+    if (allowed.indexOf(page) < 0) return { success:false, message:'ไม่พบหน้าปลายทางที่เลือก' };
+    var props = PropertiesService.getScriptProperties(), apiToken = String(props.getProperty('TINYURL_API_TOKEN') || '').trim();
+    var needsTinyUrl = !apiToken;;
+    var token = Utilities.getUuid().replace(/-/g, '').slice(0,16), key = 'ACE_SHARE_PAGE_' + token;
+    var record = { page:page, from:String(parsed.searchParams.get('from') || '').slice(0,60), role:String(parsed.searchParams.get('role') || '').slice(0,40), account:String(parsed.searchParams.get('account') || '').slice(0,40), expires:Date.now()+365*86400000 };
+    props.setProperty(key, JSON.stringify(record));
+    var opaqueUrl = base.split('?')[0] + '?s=' + token, response, body = {}; if (needsTinyUrl) return { success:true, shortUrl:opaqueUrl, isTiny:false, expiresInDays:365 };
+    try {
+      response = UrlFetchApp.fetch('https://api.tinyurl.com/create', { method:'post', contentType:'application/json', muteHttpExceptions:true, headers:{ Authorization:'Bearer ' + apiToken, Accept:'application/json' }, payload:JSON.stringify({url:opaqueUrl}) });
+      body = JSON.parse(response.getContentText() || '{}');
+    } catch (e) { return { success:true, shortUrl:opaqueUrl, isTiny:false, expiresInDays:365 }; }
+    var shortUrl = String(body && body.data && body.data.tiny_url || '').trim();
+    if (response.getResponseCode() < 200 || response.getResponseCode() >= 300 || !/^https:\/\/tinyurl\.com\/[A-Za-z0-9_-]+$/i.test(shortUrl)) {
+      return { success:true, shortUrl:opaqueUrl, isTiny:false, expiresInDays:365 };
+    }
+    return { success:true, shortUrl:shortUrl, expiresInDays:365 };
+  });
+}
+
+
+/**
+ * ACE OPERATIONS HUB V2.1 — Phase 1 (slice 1): Smart KPI + MC roster
+ * New file. Reads legacy data READ-ONLY and never changes existing formulas:
+ * the month-end projection reuses featProject_/featForecast_ (Features.gs) as
+ * calculation version "legacy-v1"; everything added here is labelled "hub-kpi-1".
+ * Feature flag: Script Property HUB_ENABLED = 'true' (default off -> RPCs refuse).
+ */
+
+var HUB_CALC_VERSION_ = 'hub-kpi-1';
+var HUB_LEGACY_CALC_ = 'legacy-v1 (featProject_)';
+
+function hubEnabled_() {
+  return String(PropertiesService.getScriptProperties().getProperty('HUB_ENABLED') || '').toLowerCase() === 'true';
+}
+
+function hubRequire_(sessionToken, requirement) {
+  if (!hubEnabled_()) throw new Error('Operations Hub ยังปิดอยู่ (HUB_ENABLED)');
+  var user = requireRole_(sessionToken, requirement || 'TEAM_READ');
+  if (String(user.role || '').toUpperCase() === 'VJ') throw new Error('role นี้ไม่มีสิทธิ์ใช้ Operations Hub');
+  return user;
+}
+
+/** SUPER_ADMIN: turn the hub on/off. */
+function hubSetEnabled(enabled, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SUPER_ADMIN');
+    PropertiesService.getScriptProperties().setProperty('HUB_ENABLED', enabled ? 'true' : 'false');
+    featAudit_('HUB_FLAG', user, 'HUB_ENABLED', enabled ? 'true' : 'false');
+    return { success: true, enabled: !!enabled };
+  });
+}
+
+function hubStatus(sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'TEAM_READ');
+    return { success: true, enabled: hubEnabled_(), role: user.role, calcVersion: HUB_CALC_VERSION_ };
+  });
+}
+
+/** Sum of numeric cells for days in [from, to]; counts days that have a value. */
+function hubSumDays_(days, from, to) {
+  var sum = 0, filled = 0;
+  for (var d = from; d <= to; d++) {
+    var n = featNum_(days[d]);
+    if (n !== null) { sum += n; filled++; }
+  }
+  return { sum: sum, filled: filled };
+}
+
+/** Risk level 0 (ok) .. 3 (critical) from the legacy status + pace vs expected-to-date. */
+function hubRisk_(status, paceRatio) {
+  if (status === 'achieved' || status === 'on_track') return paceRatio !== null && paceRatio < 0.95 ? 1 : 0;
+  if (status === 'at_risk') return 2;
+  if (status === 'behind') return 3;
+  return 0;
+}
+
+function hubEnrich_(row, closed, dim, trend, filled) {
+  var expected = row.target ? Math.round((row.target * closed) / dim) : null;
+  var pace = expected ? row.mtd / expected : null;
+  row.expectedToDate = expected;
+  row.gapToDate = expected === null ? null : row.mtd - expected;
+  row.targetGap = row.target ? Math.max(0, row.target - row.mtd) : null;
+  row.paceRatio = pace === null ? null : Math.round(pace * 100) / 100;
+  row.risk = hubRisk_(row.status, pace);
+  row.trend = trend;
+  if (filled !== undefined) row.coverage = closed ? Math.round((filled / closed) * 100) : 100;
+  return row;
+}
+
+/**
+ * Smart KPI for one month sheet (read-only).
+ * Returns overall/team/VJ rows with: mtd, target, expectedToDate, gapToDate, targetGap,
+ * projected (legacy), requiredPerDay (legacy), risk 0-3, trend %, contribution %, coverage %.
+ */
+function hubGetSmartKpi(monthName, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = hubRequire_(sessionToken, 'TEAM_READ');
+    var scope = mcAccessScope_(user);
+    var ss = openAppSpreadsheet_();
+    var sheet = featMonthSheetByName_(ss, monthName);
+    var legacy = featForecast_(sheet, scope); // unchanged legacy calculation
+    var parsed = mspParseAll_(sheet);
+    var closed = legacy.closedDays, dim = legacy.daysInMonth;
+    var w = Math.min(7, Math.floor(closed / 2));
+    var vjMeta = {}, teamTrend = {}, overallTrend = { a: 0, b: 0 };
+    parsed.vjs.forEach(function (v) {
+      if (!featCanSee_(scope, v.team, v.vj)) return;
+      var all = hubSumDays_(v.days, 1, closed);
+      var last = w ? hubSumDays_(v.days, closed - w + 1, closed).sum : 0;
+      var prev = w ? hubSumDays_(v.days, closed - 2 * w + 1, closed - w).sum : 0;
+      vjMeta[v.team + '|' + v.vj] = { filled: all.filled, last: last, prev: prev };
+      var t = teamTrend[v.team] || (teamTrend[v.team] = { a: 0, b: 0 });
+      t.a += last; t.b += prev; overallTrend.a += last; overallTrend.b += prev;
+    });
+    var pct = function (a, b) { return b ? Math.round(((a - b) / b) * 100) : null; };
+    var total = legacy.overall.mtd || 0;
+    var teams = legacy.teams.map(function (t) {
+      var tr = teamTrend[t.team] || { a: 0, b: 0 };
+      hubEnrich_(t, closed, dim, pct(tr.a, tr.b));
+      t.contribution = total ? Math.round((t.mtd / total) * 1000) / 10 : 0;
+      return t;
+    });
+    var vjs = legacy.vjs.map(function (v) {
+      var m = vjMeta[v.team + '|' + v.vj] || { filled: 0, last: 0, prev: 0 };
+      hubEnrich_(v, closed, dim, pct(m.last, m.prev), m.filled);
+      var teamRow = legacy.teams.filter(function (t) { return t.team === v.team; })[0];
+      v.contribution = teamRow && teamRow.mtd ? Math.round((v.mtd / teamRow.mtd) * 1000) / 10 : 0;
+      v.productivity = closed ? Math.round(v.mtd / Math.max(1, m.filled)) : 0; // per working (filled) day
+      return v;
+    });
+    var overall = hubEnrich_(legacy.overall, closed, dim, pct(overallTrend.a, overallTrend.b));
+    var missing = vjs.filter(function (v) { return v.coverage < 100; }).length;
+    return {
+      success: true,
+      sheetName: legacy.sheetName,
+      unit: 'DIAMOND',
+      calcVersion: HUB_CALC_VERSION_,
+      legacyCalc: HUB_LEGACY_CALC_,
+      provisional: missing > 0,
+      daysInMonth: dim,
+      closedDays: closed,
+      trendWindowDays: w,
+      overall: overall,
+      teams: teams,
+      vjs: vjs,
+      missingCoverageVJs: missing,
+      generatedAt: featFormat_(new Date(), 'yyyy-MM-dd HH:mm'),
+      trace: [
+        'mtd/target/projected/requiredPerDay/status = ' + HUB_LEGACY_CALC_ + ' (ไม่แก้สูตรเดิม)',
+        'expectedToDate = round(target × closedDays / daysInMonth)',
+        'risk: 0 ok · 1 pace<95% · 2 at_risk · 3 behind',
+        'trend = (ยอด ' + w + ' วันล่าสุด − ' + w + ' วันก่อนหน้า) ÷ ' + w + ' วันก่อนหน้า',
+        'contribution ทีม = ยอดทีม ÷ ยอดรวม; VJ = ยอด VJ ÷ ยอดทีม',
+        'coverage = วันที่มีตัวเลข ÷ วันที่ปิดแล้ว; ไม่ครบ 100% = provisional'
+      ]
+    };
+  });
+}
+
+/**
+ * MC roster from both sources (owner decision 2026-12-20):
+ *  - vj mc all column D = who is an MC (trim + case-insensitive "MC"), team = column C, name = column B
+ *  - month sheet MC rows = daily queue (getMcSchedule logic, unchanged)
+ */
+function hubGetMcRoster(monthName, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = hubRequire_(sessionToken, 'TEAM_READ');
+    var scope = mcAccessScope_(user);
+    var ss = openAppSpreadsheet_();
+    var master = ss.getSheetByName('vj mc all');
+    if (!master || master.getLastRow() < 2) throw new Error('ไม่พบชีต vj mc all');
+    var values = master.getRange(1, 1, master.getLastRow(), Math.max(13, Math.min(master.getLastColumn(), 13))).getDisplayValues();
+    var header = { name: values[0][1], team: values[0][2], status: values[0][3], active: values[0][12] };
+    var roster = {};
+    for (var i = 1; i < values.length; i++) {
+      var name = String(values[i][1] || '').trim();
+      var team = String(values[i][2] || '').trim();
+      var colD = String(values[i][3] || '').trim().toUpperCase();
+      if (!name || colD !== 'MC') continue;
+      if (!scope.all && team && !mcCanSeeTeam_(scope, team)) continue;
+      roster[featKey_(name)] = { name: name, homeTeam: team, active: String(values[i][12] || '').trim(), workedDays: 0, queueTeams: {}, inMaster: true };
+    }
+    var sched = getMcSchedule(monthName, sessionToken);
+    if (!sched || sched.success === false) throw new Error((sched && sched.message) || 'อ่านตาราง MC ไม่ได้');
+    var notInMaster = [];
+    sched.mcs.forEach(function (m) {
+      var r = roster[featKey_(m.name)];
+      if (!r) { notInMaster.push(m.name); r = roster[featKey_(m.name)] = { name: m.name, homeTeam: '', active: '', workedDays: 0, queueTeams: {}, inMaster: false }; }
+      r.workedDays = m.worked;
+      r.plannedDays = m.planned;
+      m.teams.forEach(function (t) { r.queueTeams[t] = true; });
+    });
+    var list = Object.keys(roster).map(function (k) {
+      var r = roster[k];
+      r.queueTeams = Object.keys(r.queueTeams);
+      r.outsideHomeTeam = r.homeTeam ? r.queueTeams.filter(function (t) { return t !== r.homeTeam; }) : [];
+      return r;
+    }).sort(function (a, b) { return b.workedDays - a.workedDays || String(a.name).localeCompare(String(b.name)); });
+    return {
+      success: true,
+      sheetName: sched.sheetName,
+      countedDays: sched.countedDays,
+      header: header,
+      mcs: list,
+      notInMaster: notInMaster,
+      daysWithoutMc: sched.unassigned
+    };
+  });
+}
+
+
+/**
+ * ACE OPERATIONS HUB V2.1 — Phase 1: People registry with a stable Unique ID.
+ * Sheet HUB_People (created only by hubPeopleSync, never duplicated). Sources are read-only:
+ *   vj mc all  : B name, C team, D kind ("MC" = MC, else VJ), H TikTok ID, M status, N employee code
+ *   Admin_Users: username + display name + role (OP / ADMIN=MC). Passwords are never read.
+ * Rows are matched by employee code, then name. ID = employee code when present, else P-000001…; IDs are never reused or deleted.
+ * Requires HUB_ENABLED (see HubKpi). Writes only by SUPER_ADMIN, under LockService.
+ */
+
+var HUB_PEOPLE_SHEET_ = 'HUB_People';
+var HUB_PEOPLE_HEADERS_ = ['Person_ID', 'Employee_Code', 'Display_Name', 'Kind', 'Team', 'TikTok_ID', 'Username', 'Status', 'Aliases', 'Source', 'Created_At', 'Updated_At'];
+
+function hubPeopleKey_(name) {
+  return String(name || '').trim().replace(/^'/, '').toLowerCase().replace(/\s+/g, ' ');
+}
+
+function hubPeopleTxt_(v) {
+  return typeof sheetText_ === 'function' ? sheetText_(v, 200) : String(v == null ? '' : v).replace(/^[=+\-@]/, "'$&").substring(0, 200);
+}
+
+/** Desired state from the legacy sources (read-only). */
+function hubPeopleSources_(ss) {
+  var out = {}, dups = [];
+  var master = ss.getSheetByName('vj mc all');
+  if (master && master.getLastRow() > 1) {
+    var rows = master.getRange(2, 1, master.getLastRow() - 1, 14).getDisplayValues();
+    rows.forEach(function (r) {
+      var name = hubPeopleTxt_(String(r[1] || '').trim());
+      if (!name) return;
+      var key = hubPeopleKey_(name);
+      if (out[key]) { dups.push(name); return; }
+      out[key] = {
+        name: name,
+        kind: String(r[3] || '').trim().toUpperCase() === 'MC' ? 'MC' : 'VJ',
+        team: String(r[2] || '').trim(),
+        tiktok: String(r[7] || '').trim().replace(/^@/, ''),
+        status: String(r[12] || '').trim() || 'active',
+        username: '',
+        code: String(r[13] || '').trim(),
+        source: 'vj mc all'
+      };
+    });
+  }
+  var users = ss.getSheetByName('Admin_Users');
+  if (users && users.getLastRow() > 1) {
+    var cols = typeof adminUsersColumns_ === 'function' ? adminUsersColumns_(users) : { username: 1, name: 3, role: 4 };
+    var data = users.getRange(2, 1, users.getLastRow() - 1, users.getLastColumn()).getDisplayValues();
+    data.forEach(function (r) {
+      var username = String(r[cols.username - 1] || '').trim();
+      var name = hubPeopleTxt_(String(r[cols.name - 1] || '').trim() || username);
+      var role = String(r[cols.role - 1] || '').trim().toUpperCase();
+      if (!username || role === 'VJ') return;
+      var key = hubPeopleKey_(name);
+      var p = out[key];
+      if (p) { p.username = username; if (p.source.indexOf('Admin_Users') < 0) p.source += ' + Admin_Users'; return; }
+      out[key] = { name: name, kind: role === 'OP' ? 'OP' : role === 'SUPER_ADMIN' ? 'STAFF' : 'MC', team: '', tiktok: '', status: 'active', username: username, code: '', source: 'Admin_Users' };
+    });
+  }
+  return { people: out, duplicates: dups };
+}
+
+function hubPeopleRead_(sheet) {
+  var map = {}, maxId = 0, rows = [];
+  if (!sheet || sheet.getLastRow() < 2) return { map: map, maxId: 0, rows: rows };
+  rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, HUB_PEOPLE_HEADERS_.length).getDisplayValues();
+  rows.forEach(function (r, i) {
+    var n = /^P-\d+$/.test(String(r[0])) ? Number(String(r[0]).slice(2)) : 0;
+    if (n > maxId) maxId = n;
+    if (r[1]) map['code:' + hubPeopleKey_(r[1])] = { row: i + 2, values: r };
+    [r[2]].concat(String(r[8] || '').split('|')).forEach(function (a) {
+      var k = hubPeopleKey_(a);
+      if (k && !map[k]) map[k] = { row: i + 2, values: r };
+    });
+  });
+  return { map: map, maxId: maxId, rows: rows };
+}
+
+function hubPeoplePlan_(ss) {
+  var src = hubPeopleSources_(ss);
+  var sheet = ss.getSheetByName(HUB_PEOPLE_SHEET_);
+  var cur = hubPeopleRead_(sheet);
+  var adds = [], updates = [];
+  Object.keys(src.people).forEach(function (k) {
+    var p = src.people[k], hit = (p.code && cur.map['code:' + hubPeopleKey_(p.code)]) || cur.map[k];
+    if (!hit) { adds.push(p); return; }
+    var v = hit.values, changes = {};
+    if (p.code && p.code !== v[1]) changes.Employee_Code = p.code;
+    if (hubPeopleKey_(p.name) !== hubPeopleKey_(v[2]) || (p.name !== v[2] && p.name.charAt(0) !== "'")) changes.Display_Name = p.name;
+    if (p.kind !== v[3] && !(v[3] === 'MC' && p.kind === 'STAFF')) changes.Kind = p.kind;
+    if (p.team && p.team !== v[4]) changes.Team = p.team;
+    if (p.tiktok && p.tiktok !== v[5]) changes.TikTok_ID = p.tiktok;
+    if (p.username && p.username !== v[6]) changes.Username = p.username;
+    if (p.status && p.status !== v[7]) changes.Status = p.status;
+    if (changes.Display_Name && v[2]) changes.Aliases = (v[8] ? v[8] + '|' : '') + v[2];
+    if (Object.keys(changes).length) updates.push({ row: hit.row, id: v[0], name: v[2], changes: changes });
+  });
+  return { sheetExists: !!sheet, existing: cur.rows.length, maxId: cur.maxId, adds: adds, updates: updates, duplicates: src.duplicates };
+}
+
+/** SUPER_ADMIN: show what a sync would do. Writes nothing. */
+function hubPeopleDryRun(sessionToken) {
+  return featRun_(sessionToken, function () {
+    hubRequire_(sessionToken, 'SUPER_ADMIN');
+    var plan = hubPeoplePlan_(openAppSpreadsheet_());
+    return {
+      success: true, dryRun: true, sheet: HUB_PEOPLE_SHEET_, sheetExists: plan.sheetExists, existing: plan.existing,
+      toAdd: plan.adds.length, toUpdate: plan.updates.length, duplicates: plan.duplicates,
+      sampleAdds: plan.adds.slice(0, 20).map(function (p) { return { name: p.name, code: p.code, kind: p.kind, team: p.team }; }),
+      sampleUpdates: plan.updates.slice(0, 20)
+    };
+  });
+}
+
+/** SUPER_ADMIN: create HUB_People if missing, add new people, update changed fields. Never deletes. */
+function hubPeopleSync(sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = hubRequire_(sessionToken, 'SUPER_ADMIN');
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) throw new Error('มีคนกำลังซิงก์อยู่ ลองใหม่อีกครั้ง');
+    try {
+      var ss = openAppSpreadsheet_();
+      var sheet = ss.getSheetByName(HUB_PEOPLE_SHEET_);
+      if (!sheet) {
+        sheet = ss.insertSheet(HUB_PEOPLE_SHEET_);
+        sheet.getRange(1, 1, 1, HUB_PEOPLE_HEADERS_.length).setValues([HUB_PEOPLE_HEADERS_]).setFontWeight('bold');
+        sheet.setFrozenRows(1);
+      }
+      var plan = hubPeoplePlan_(ss);
+      var now = featFormat_(new Date(), 'yyyy-MM-dd HH:mm');
+      var col = {};
+      HUB_PEOPLE_HEADERS_.forEach(function (h, i) { col[h] = i + 1; });
+      plan.updates.forEach(function (u) {
+        Object.keys(u.changes).forEach(function (h) { sheet.getRange(u.row, col[h]).setValue(hubPeopleTxt_(u.changes[h])); });
+        sheet.getRange(u.row, col.Updated_At).setValue(now);
+      });
+      var next = plan.maxId, used = {};
+      hubPeopleRead_(sheet).rows.forEach(function (r) { used[hubPeopleKey_(r[0])] = true; });
+      var rows = plan.adds.map(function (p) {
+        // Owner rule 2026-12-20: use the existing employee code as the ID; generate P-xxxxxx only when missing or taken.
+        var id = p.code && !used[hubPeopleKey_(p.code)] ? p.code : '';
+        if (!id) { next++; id = 'P-' + ('000000' + next).slice(-6); }
+        used[hubPeopleKey_(id)] = true;
+        return [id, p.code, p.name, p.kind, p.team, p.tiktok, p.username, p.status, '', p.source, now, now].map(hubPeopleTxt_);
+      });
+      if (rows.length) sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, HUB_PEOPLE_HEADERS_.length).setValues(rows);
+      featAudit_('HUB_PEOPLE_SYNC', user, HUB_PEOPLE_SHEET_, 'added ' + rows.length + ', updated ' + plan.updates.length);
+      return { success: true, added: rows.length, updated: plan.updates.length, duplicates: plan.duplicates, total: sheet.getLastRow() - 1 };
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
+/** People list for the user's scope (team scope for MC/OP). No passwords, no private fields. */
+function hubListPeople(filter, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = hubRequire_(sessionToken, 'TEAM_READ');
+    var scope = mcAccessScope_(user);
+    var sheet = openAppSpreadsheet_().getSheetByName(HUB_PEOPLE_SHEET_);
+    if (!sheet) return { success: true, ready: false, people: [] };
+    var q = hubPeopleKey_(filter && filter.q), kind = String((filter && filter.kind) || '').toUpperCase();
+    var people = hubPeopleRead_(sheet).rows.filter(function (r) {
+      if (r[4] && !scope.all && !mcCanSeeTeam_(scope, r[4])) return false;
+      if (kind && r[3] !== kind) return false;
+      if (q && (r[0] + ' ' + r[1] + ' ' + r[2] + ' ' + r[4] + ' ' + r[5] + ' ' + r[8]).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).map(function (r) {
+      return { id: r[0], code: r[1], name: r[2], kind: r[3], team: r[4], tiktok: r[5], hasLogin: !!r[6], status: r[7], updatedAt: r[11] };
+    });
+    var counts = {};
+    people.forEach(function (p) { counts[p.kind] = (counts[p.kind] || 0) + 1; });
+    return { success: true, ready: true, people: people, counts: counts, isSuperAdmin: user.role === 'SUPER_ADMIN' };
+  });
+}
+
+// signup qr
+
+/**
+ * QR sign-up with expiry (append to END of Features.gs, or add as its own file).
+ *
+ * SUPER_ADMIN creates an invite: role, lifetime (hours) and max sign-ups.
+ * The QR opens <exec url>?join=<code>. The new account is written to Admin_Users
+ * DISABLED (role "DISABLED:<role>") until a SUPER_ADMIN approves it.
+ * Invites live in Script Properties SIGNUP_INV_<code>.
+ */
+var SIGNUP_PREFIX_ = 'SIGNUP_INV_';
+
+function signupProps_() { return PropertiesService.getScriptProperties(); }
+
+function signupGet_(code) {
+  code = String(code || '').trim();
+  if (!/^[A-Za-z0-9]{16,40}$/.test(code)) return null;
+  try { var v = JSON.parse(signupProps_().getProperty(SIGNUP_PREFIX_ + code) || 'null'); if (v) v.code = code; return v; } catch (e) { return null; }
+}
+
+function signupPut_(inv) {
+  var copy = JSON.parse(JSON.stringify(inv)); delete copy.code;
+  signupProps_().setProperty(SIGNUP_PREFIX_ + inv.code, JSON.stringify(copy));
+}
+
+function signupState_(inv) {
+  if (!inv) return 'NOT_FOUND';
+  if (inv.revoked) return 'REVOKED';
+  if (Date.now() > inv.exp) return 'EXPIRED';
+  if (inv.maxUses && inv.used >= inv.maxUses) return 'FULL';
+  return 'ACTIVE';
+}
+
+function signupRoleLabel_(role) {
+  var p = typeof featCustomRoleGet_ === 'function' ? featCustomRoleGet_(role) : null;
+  if (p) return p.name;
+  return role === 'ADMIN' ? 'ADMIN / MC' : role;
+}
+
+function signupUrl_(code) { return ScriptApp.getService().getUrl() + '?join=' + code; }
+
+/** SUPER_ADMIN: create invite. opts = {role, hours, maxUses, note} */
+function createSignupInvite(opts, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    opts = opts || {};
+    var prof = featCustomRoleGet_(opts.role);
+    var role = prof ? prof.key : normalizeRole_(opts.role);
+    if (!role || role === 'SUPER_ADMIN' || role === 'VJ') throw new Error('เลือก Role ได้เฉพาะ ADMIN/MC, OP หรือ Role ที่กำหนดเอง');
+    var hours = Math.min(24 * 30, Math.max(0.25, Number(opts.hours) || 24));
+    var maxUses = Math.min(500, Math.max(0, Math.floor(Number(opts.maxUses) || 0)));
+    var code = Utilities.getUuid().replace(/-/g, '').substring(0, 24);
+    var inv = { code: code, role: role, exp: Date.now() + hours * 3600000, maxUses: maxUses, used: 0,
+      note: String(opts.note || '').substring(0, 80), createdBy: me.username, createdAt: Date.now(), revoked: false, users: [] };
+    signupPut_(inv);
+    featAudit_('SIGNUP_INVITE_CREATE', me, 'Signup', 'สร้าง QR สมัคร ' + role + ' อายุ ' + hours + ' ชม. จำกัด ' + (maxUses || 'ไม่จำกัด') + ' คน');
+    return { success: true, invite: signupPublic_(inv) };
+  });
+}
+
+function signupPublic_(inv) {
+  return { code: inv.code, role: inv.role, roleLabel: signupRoleLabel_(inv.role), exp: inv.exp, maxUses: inv.maxUses,
+    used: inv.used, note: inv.note, createdBy: inv.createdBy, createdAt: inv.createdAt, state: signupState_(inv),
+    url: signupUrl_(inv.code), users: inv.users || [] };
+}
+
+/** SUPER_ADMIN: invites + accounts that signed up through them (with current status). */
+function listSignupInvites(sessionToken) {
+  return featRun_(sessionToken, function () {
+    requireRole_(sessionToken, 'SUPER_ADMIN');
+    var all = signupProps_().getProperties(), list = [];
+    var users = featReadUsers_(featUsersSheet_());
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf(SIGNUP_PREFIX_) !== 0) return;
+      var inv = signupGet_(k.substring(SIGNUP_PREFIX_.length));
+      if (!inv) return;
+      // drop invites dead for more than 30 days
+      if (signupState_(inv) !== 'ACTIVE' && Date.now() - inv.exp > 30 * 86400000) { signupProps_().deleteProperty(k); return; }
+      var p = signupPublic_(inv);
+      p.users = (inv.users || []).map(function (s) {
+        var u = featFindUser_(users, s.username);
+        return { username: s.username, name: s.name, at: s.at, rejected: !!s.rejected,
+          status: !u ? 'REMOVED' : (s.rejected ? 'REJECTED' : (u.disabled ? 'PENDING' : 'APPROVED')) };
+      });
+      list.push(p);
+    });
+    list.sort(function (a, b) { return b.createdAt - a.createdAt; });
+    return { success: true, invites: list };
+  });
+}
+
+function revokeSignupInvite(code, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    var inv = signupGet_(code); if (!inv) throw new Error('ไม่พบ QR นี้');
+    inv.revoked = true; signupPut_(inv);
+    featAudit_('SIGNUP_INVITE_REVOKE', me, 'Signup', 'ยกเลิก QR ' + code.substring(0, 6));
+    return { success: true };
+  });
+}
+
+/** SUPER_ADMIN: approve (enable) or reject (keep disabled) a signed-up account. */
+function reviewSignupUser(code, username, approve, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var me = requireRole_(sessionToken, 'SUPER_ADMIN');
+    var inv = signupGet_(code); if (!inv) throw new Error('ไม่พบ QR นี้');
+    var rec = null; (inv.users || []).forEach(function (s) { if (s.username === String(username).toLowerCase()) rec = s; });
+    if (!rec) throw new Error('บัญชีนี้ไม่ได้สมัครผ่าน QR นี้');
+    return featWithLock_(function () {
+      var sheet = featUsersSheet_();
+      var u = featFindUser_(featReadUsers_(sheet), rec.username);
+      if (!u) throw new Error('ไม่พบบัญชีในชีต Admin_Users');
+      if (approve) {
+        sheet.getRange(u.row, 4).setValue(u.rawRole.replace(/^DISABLED:/i, ''));
+        rec.rejected = false;
+      } else {
+        if (!u.disabled) sheet.getRange(u.row, 4).setValue(FEAT_DISABLED_PREFIX_ + u.rawRole);
+        rec.rejected = true;
+      }
+      signupPut_(inv);
+      featClearRoleCache_();
+      featAudit_(approve ? 'SIGNUP_APPROVE' : 'SIGNUP_REJECT', me, 'Admin_Users', (approve ? 'อนุมัติ ' : 'ไม่อนุมัติ ') + rec.username);
+      return { success: true };
+    });
+  });
+}
+
+/** Public (no login): what the QR is for. */
+function getSignupInvite(code) {
+  var inv = signupGet_(code), st = signupState_(inv);
+  if (st !== 'ACTIVE') return { success: false, state: st };
+  return { success: true, state: st, roleLabel: signupRoleLabel_(inv.role), exp: inv.exp,
+    left: inv.maxUses ? inv.maxUses - inv.used : null };
+}
+
+/** Public (no login): sign up. form = {username, name, password} */
+function submitSignup(code, form) {
+  try {
+    form = form || {};
+    var cache = CacheService.getScriptCache(), rk = 'SIGNUP_RL_' + String(code).substring(0, 40);
+    var tries = Number(cache.get(rk) || 0);
+    if (tries >= 20) throw new Error('มีการสมัครถี่เกินไป กรุณารอ 10 นาที');
+    cache.put(rk, String(tries + 1), 600);
+    var username = String(form.username || '').trim().toLowerCase();
+    var name = String(form.name || '').trim();
+    if (!/^[a-z0-9._@-]{3,64}$/.test(username)) throw new Error('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - @ ยาว 3-64 ตัว');
+    if (!name || name.length > 100) throw new Error('กรุณากรอกชื่อที่แสดง (ไม่เกิน 100 ตัว)');
+    var pw = featValidatePassword_(form.password);
+    return featWithLock_(function () {
+      var inv = signupGet_(code), st = signupState_(inv);
+      if (st !== 'ACTIVE') return { success: false, state: st, message: signupStateText_(st) };
+      var sheet = featUsersSheet_();
+      if (featFindUser_(featReadUsers_(sheet), username)) throw new Error('มีชื่อผู้ใช้นี้อยู่แล้ว');
+      var row = sheet.getLastRow() + 1;
+      sheet.getRange(row, 1, 1, 4).setValues([[sheetText_(username), "'" + pw, sheetText_(name), FEAT_DISABLED_PREFIX_ + inv.role]]);
+      inv.used += 1;
+      inv.users = inv.users || [];
+      inv.users.push({ username: username, name: name.substring(0, 100), at: Date.now() });
+      if (inv.users.length > 200) inv.users = inv.users.slice(-200);
+      signupPut_(inv);
+      featAudit_('SIGNUP', { username: username, name: name }, 'Admin_Users', 'สมัครผ่าน QR ' + String(code).substring(0, 6) + ' (' + inv.role + ') รออนุมัติ');
+      try { if (typeof featSendLine_ === 'function') featSendLine_('มีผู้สมัครใหม่ผ่าน QR: ' + name + ' (' + username + ') รอ SUPER_ADMIN อนุมัติ'); } catch (e) {}
+      return { success: true };
+    });
+  } catch (err) {
+    return { success: false, message: String((err && err.message) || err) };
+  }
+}
+
+function signupStateText_(st) {
+  return { EXPIRED: 'QR นี้หมดอายุแล้ว', REVOKED: 'QR นี้ถูกยกเลิกแล้ว', FULL: 'QR นี้มีผู้สมัครครบจำนวนแล้ว', NOT_FOUND: 'ไม่พบ QR นี้' }[st] || 'QR ใช้ไม่ได้';
+}
