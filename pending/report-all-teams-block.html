@@ -1,0 +1,44 @@
+<script id="ace-report-all-teams-js">
+/* Team report: "ทุกทีม" option (all VJs of every team in one report). Paste before the last </body>. */
+(function () {
+  var ALL = '__ALL__';
+  function addOption() {
+    var sel = document.getElementById('featRpTeam');
+    if (!sel || !sel.options.length || sel.querySelector('option[value="' + ALL + '"]')) return;
+    sel.insertBefore(new Option('★ ทุกทีม', ALL), sel.options[0]);
+    if (window.featState && featState.rpTeam === ALL) sel.value = ALL;
+  }
+  function install() {
+    if (typeof window.featRpContext !== 'function' || typeof window.featRpRender !== 'function') return setTimeout(install, 500);
+    if (window.featRpContext.__allTeams) return;
+    var origCtx = window.featRpContext, origRender = window.featRpRender;
+    window.featRpRender = function () { addOption(); return origRender.apply(this, arguments); };
+    window.featRpContext = function () {
+      var sel = document.getElementById('featRpTeam');
+      if (!sel || sel.value !== ALL) return origCtx.apply(this, arguments);
+      var month = document.getElementById('featRpMonth').value;
+      var cache = featState.rpCache || {}, data = cache[month];
+      if (!data) return null;
+      var teamOf = {}, teams = {};
+      var clone = Object.assign({}, data, {
+        allVJsDetailed: (data.allVJsDetailed || []).map(function (v, i) {
+          teamOf[i] = v.teamName || '-'; if (v.teamName) teams[v.teamName] = 1;
+          return Object.assign({}, v, { teamName: ALL });
+        })
+      });
+      var c;
+      cache[month] = clone;
+      try { c = origCtx.apply(this, arguments); } finally { cache[month] = data; }
+      if (!c) return c;
+      c.vjs.forEach(function (v, i) { v.team = teamOf[i]; v.name = v.name + ' · ' + teamOf[i]; });
+      var n = Object.keys(teams).length;
+      c.team = 'ทั้งหมด (' + n + ' ทีม)';
+      c.rank = 0; c.teamCount = n;
+      return c;
+    };
+    window.featRpContext.__allTeams = true;
+    addOption();
+  }
+  install();
+})();
+</script>

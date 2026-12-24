@@ -1,0 +1,42 @@
+<script id="aceNetRetry">
+/* ACE net retry (build retry83): when a READ-ONLY server call fails because the
+   connection dropped (NetworkError / HTTP 0), retry it up to 3 times (0.8s, 3.2s, 7.2s)
+   before showing the error. Writes (save/update/delete/...) are never retried, so no
+   double entries. Must run BEFORE #aceFastCache so the cache wraps this runner. */
+(function () {
+  try {
+    if (!window.google || !google.script || !google.script.run || google.script.run.__aceRetry) return;
+    var orig = google.script.run;
+    var WRITE = /save|update|delete|remove|submit|set[A-Z_]|create|add[A-Z_]|approve|reject|revoke|send|reset|import|sync|restore|move|lock|unlock|clear|change|upload|log[A-Z_]|record|mark|confirm|review/;
+    var READ = /^(get|list|validate|accountHello|search|check|load|fetch|read|find|lookup|preview|calc)/i;
+    function isRead(n) { return READ.test(n) && !WRITE.test(n.replace(/^(get|list)/i, '')); }
+    function isNet(e) { return /NetworkError|HTTP 0|connection|Failed to fetch|timed? ?out/i.test(String(e && e.message || e || '')); }
+    function make(st) {
+      var r = { __aceRetry: true };
+      r.withSuccessHandler = function (f) { return make({ s: f, f: st.f, u: st.u, hu: st.hu }); };
+      r.withFailureHandler = function (f) { return make({ s: st.s, f: f, u: st.u, hu: st.hu }); };
+      r.withUserObject = function (u) { return make({ s: st.s, f: st.f, u: u, hu: true }); };
+      for (var k in orig) {
+        if (typeof orig[k] !== 'function' || /^with/.test(k) || k === '__aceRetry') continue;
+        (function (name) {
+          r[name] = function () {
+            var args = Array.prototype.slice.call(arguments), tries = 0, retry = isRead(name);
+            (function go() {
+              var x = orig;
+              if (st.hu) x = x.withUserObject(st.u);
+              x = x.withSuccessHandler(function (v, u) { if (st.s) st.s(v, u); })
+                   .withFailureHandler(function (err, u) {
+                     if (retry && tries < 3 && isNet(err)) { tries++; setTimeout(go, 800 * tries * tries); return; }
+                     if (st.f) st.f(err, u); else if (window.console) console.error(err);
+                   });
+              x[name].apply(x, args);
+            })();
+          };
+        })(k);
+      }
+      return r;
+    }
+    google.script.run = make({});
+  } catch (e) { if (window.console) console.warn('aceNetRetry off', e); }
+})();
+</script>
