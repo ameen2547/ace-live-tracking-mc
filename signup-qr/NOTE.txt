@@ -1,2 +1,5 @@
 QR sign-up with expiry. Install: (1) append SignupQr.gs to END of live Features.gs (or new editor file), (2) paste signup-qr-block.html before the LAST </body> of live Index.html, (3) deploy new version. No Code.gs change.
 QR link = <exec url>?join=<code>; new accounts are written to Admin_Users as DISABLED:<role> until SUPER_ADMIN approves on page "QR สมัครสมาชิก" (after "ผู้ใช้" menu). Invites in Script Properties SIGNUP_INV_<code>.
+TikTok (5a2f568+): sign-up form has TikTok ID (optional) -> Admin_Users column "TikTok ID" (created at end if missing). MC/admin avatars: in Features.gs getAvatarIndex, insert before `var body = JSON.stringify({ vj: vj, users: users });` the line:
+      try { if (typeof signupMergeUserTikTok_ === 'function') signupMergeUserTikTok_(vj, users); } catch (e) {}
+(uses Admin_Users TikTok ID, else "vj mc all" col H matched by name/username). Avatar cache is 10 min.

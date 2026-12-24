@@ -43,6 +43,7 @@
       info.textContent = 'สิทธิ์: ' + r.roleLabel + ' · QR ใช้ได้ถึง ' + fmt(r.exp) + (r.left != null ? ' · เหลือ ' + r.left + ' ที่' : '');
       body.innerHTML = '<label>ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)</label><input id="sqU" autocomplete="username" autocapitalize="none" placeholder="a-z 0-9 . _ -">' +
         '<label>ชื่อที่แสดง</label><input id="sqN" autocomplete="name">' +
+        '<label>TikTok ID (ไม่ต้องใส่ @)</label><input id="sqT" autocapitalize="none" placeholder="เช่น ace.mc01">' +
         '<label>รหัสผ่าน (อย่างน้อย 8 ตัว)</label><input id="sqP" type="password" autocomplete="new-password">' +
         '<label>ยืนยันรหัสผ่าน</label><input id="sqP2" type="password" autocomplete="new-password">' +
         '<button type="button" id="sqGo">สมัครสมาชิก</button><div id="sqMsg"></div><a class="sq-link" id="sqBack">มีบัญชีแล้ว? เข้าสู่ระบบ</a>';
@@ -54,6 +55,8 @@
         var p = body.querySelector('#sqP').value, p2 = body.querySelector('#sqP2').value;
         if (!/^[a-z0-9._@-]{3,64}$/.test(u)) return err('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - @ ยาว 3-64 ตัว');
         if (!n) return err('กรุณากรอกชื่อที่แสดง');
+        var tk = body.querySelector('#sqT').value.trim().replace(/^@+/, '');
+        if (tk && !/^[A-Za-z0-9_.]{2,24}$/.test(tk)) return err('TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2-24 ตัว');
         if (p.length < 8) return err('รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร');
         if (p !== p2) return err('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
         go.disabled = true; msg.className = 'sq-msg'; msg.textContent = 'กำลังสมัคร...';
@@ -61,7 +64,7 @@
           if (!res || !res.success) return err((res && res.message) || 'สมัครไม่สำเร็จ');
           body.innerHTML = '<div class="sq-msg sq-ok">สมัครเรียบร้อย บัญชี <b>' + esc(u) + '</b> รอผู้ดูแลระบบอนุมัติ เมื่ออนุมัติแล้วจึงเข้าสู่ระบบได้</div><a class="sq-link" id="sqBack">ไปหน้าเข้าสู่ระบบ</a>';
           body.querySelector('#sqBack').addEventListener('click', close);
-        }).withFailureHandler(function (e) { err((e && e.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }).submitSignup(code, { username: u, name: n, password: p });
+        }).withFailureHandler(function (e) { err((e && e.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }).submitSignup(code, { username: u, name: n, password: p, tiktok: tk });
       });
     }).withFailureHandler(function () { info.textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง'; }).getSignupInvite(code);
   }
@@ -133,7 +136,7 @@
           var stTxt = { ACTIVE: 'ใช้งานได้', EXPIRED: 'หมดอายุ', FULL: 'ครบจำนวน', REVOKED: 'ยกเลิกแล้ว', PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', REMOVED: 'ถูกลบ' };
           el.innerHTML = list.map(function (v) {
             var users = v.users.length ? '<table class="sq-users">' + v.users.map(function (u) {
-              return '<tr><td>' + esc(u.name) + ' <span style="color:#64748b">(' + esc(u.username) + ')</span></td><td>' + fmt(u.at) + '</td><td><span class="sq-chip sq-' + u.status + '">' + stTxt[u.status] + '</span></td><td style="text-align:right">' +
+              return '<tr><td>' + esc(u.name) + ' <span style="color:#64748b">(' + esc(u.username) + ')' + (u.tiktok ? ' · @' + esc(u.tiktok) : '') + '</span></td><td>' + fmt(u.at) + '</td><td><span class="sq-chip sq-' + u.status + '">' + stTxt[u.status] + '</span></td><td style="text-align:right">' +
                 (u.status === 'PENDING' || u.status === 'REJECTED' ? '<button class="sq-btn green" data-ok="' + esc(v.code) + '|' + esc(u.username) + '">อนุมัติ</button> ' : '') +
                 (u.status === 'PENDING' ? '<button class="sq-btn red" data-no="' + esc(v.code) + '|' + esc(u.username) + '">ไม่อนุมัติ</button>' : '') + '</td></tr>';
             }).join('') + '</table>' : '<div style="color:#64748b">ยังไม่มีผู้สมัคร</div>';
