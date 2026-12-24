@@ -3,12 +3,12 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-24-sso83';
+var APP_BUILD_ = '2026-12-24-sso85';
 var APP_DESKTOP_VERSION_ = '1.4.1';
 var APP_ANDROID_VERSION_ = '1.1.0';
 
 var APP_CHANGELOG_ = [
-  { build: '2026-12-24-sso83', date: '2026-12-24', items: ['เปิดจาก ACE WORK ATTENDANCE แล้วเข้าระบบได้เลย (เชื่อมบัญชีครั้งแรกครั้งเดียว)'] },
+  { build: '2026-12-24-sso85', date: '2026-12-24', items: ['เปิดจาก ACE WORK ATTENDANCE แล้วเข้าระบบได้เลย (เชื่อมบัญชีครั้งแรกครั้งเดียว)'] },
   { build: '2026-12-20-hub79', date: '2026-12-20', items: ['Smart KPI: แท็บบุคลากร (รหัสประจำตัว = รหัสพนักงานเดิม) พร้อมตรวจล่วงหน้าก่อนซิงก์'] },
   { build: '2026-12-20-hub77', date: '2026-12-20', items: ['เพิ่มหน้า Smart KPI (Operations Hub): ยอดที่ควรได้ถึงวันนี้ คาดการณ์ ความเสี่ยง แนวโน้ม และรายชื่อ MC — SUPER_ADMIN ต้องกดเปิดใช้ก่อน'] },
   { build: '2026-12-20-studio76', date: '2026-12-20', time: '14:35', items: ['ป้าย Studio: เลือกได้ว่าจะแสดงอะไรบนป้าย และเลือกห้องที่จะพิมพ์'] },

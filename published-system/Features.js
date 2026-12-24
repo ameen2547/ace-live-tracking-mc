@@ -3309,6 +3309,7 @@ function getAvatarIndex(knownRev, sessionToken) {
           if (u.name && !u.disabled) users.push(u.name);
         });
       } catch (e) {}
+      try { if (typeof signupMergeUserTikTok_ === 'function') signupMergeUserTikTok_(vj, users); } catch (e) {}
       var body = JSON.stringify({ vj: vj, users: users });
       var rev = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, body)).substring(0, 12);
       data = { rev: rev, vj: vj, users: users };
@@ -4687,7 +4688,7 @@ function listSignupInvites(sessionToken) {
       var p = signupPublic_(inv);
       p.users = (inv.users || []).map(function (s) {
         var u = featFindUser_(users, s.username);
-        return { username: s.username, name: s.name, at: s.at, rejected: !!s.rejected,
+        return { username: s.username, name: s.name, tiktok: s.tiktok || '', at: s.at, rejected: !!s.rejected,
           status: !u ? 'REMOVED' : (s.rejected ? 'REJECTED' : (u.disabled ? 'PENDING' : 'APPROVED')) };
       });
       list.push(p);
@@ -4741,7 +4742,44 @@ function getSignupInvite(code) {
     left: inv.maxUses ? inv.maxUses - inv.used : null };
 }
 
-/** Public (no login): sign up. form = {username, name, password} */
+/** Admin_Users column for TikTok ID (header "TikTok ID"); created at the end when create=true. */
+function signupTikTokCol_(sheet, create) {
+  var w = Math.max(1, sheet.getLastColumn());
+  var h = sheet.getRange(1, 1, 1, w).getDisplayValues()[0];
+  for (var i = 0; i < h.length; i++) if (String(h[i]).toLowerCase().replace(/[^a-z]/g, '').indexOf('tiktok') === 0) return i + 1;
+  if (!create) return 0;
+  sheet.getRange(1, w + 1).setValue('TikTok ID');
+  return w + 1;
+}
+
+/** name -> TikTok ID for system users (MC/admin): Admin_Users "TikTok ID" column, else "vj mc all" col H by name. */
+function signupUserTikTokMap_() {
+  var out = {};
+  try {
+    var sheet = featUsersSheet_(), col = signupTikTokCol_(sheet, false), last = sheet.getLastRow();
+    var master = {};
+    try { getVJMasterRows_().forEach(function (r) { var n = String(r[0] || '').trim(); var t = String(r[6] || '').trim().replace(/^@/, ''); if (n && t) master[n.toLowerCase()] = t; }); } catch (e) {}
+    if (last < 2) return out;
+    var rows = sheet.getRange(2, 1, last - 1, Math.max(4, col || 4)).getValues();
+    rows.forEach(function (r) {
+      var name = String(r[2] || '').trim(), user = String(r[0] || '').trim();
+      if (!name || String(r[3] || '').toUpperCase().indexOf('DISABLED:') === 0) return;
+      var t = col ? String(r[col - 1] || '').trim().replace(/^@/, '') : '';
+      if (!t) t = master[name.toLowerCase()] || master[user.toLowerCase()] || '';
+      if (/^[A-Za-z0-9_.]{2,24}$/.test(t)) out[name] = t;
+    });
+  } catch (e) {}
+  return out;
+}
+
+/** Hook for getAvatarIndex: users with a TikTok ID get their TikTok picture instead of the logo. */
+function signupMergeUserTikTok_(vj, users) {
+  var map = signupUserTikTokMap_();
+  Object.keys(map).forEach(function (n) { if (!vj[n]) vj[n] = map[n]; });
+  for (var i = users.length - 1; i >= 0; i--) if (vj[users[i]]) users.splice(i, 1);
+}
+
+/** Public (no login): sign up. form = {username, name, password, tiktok} */
 function submitSignup(code, form) {
   try {
     form = form || {};
@@ -4754,6 +4792,7 @@ function submitSignup(code, form) {
     if (!/^[a-z0-9._@-]{3,64}$/.test(username)) throw new Error('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - @ ยาว 3-64 ตัว');
     if (!name || name.length > 100) throw new Error('กรุณากรอกชื่อที่แสดง (ไม่เกิน 100 ตัว)');
     var pw = featValidatePassword_(form.password);
+    var tiktok = featCleanTikTokId_(form.tiktok);
     return featWithLock_(function () {
       var inv = signupGet_(code), st = signupState_(inv);
       if (st !== 'ACTIVE') return { success: false, state: st, message: signupStateText_(st) };
@@ -4761,9 +4800,10 @@ function submitSignup(code, form) {
       if (featFindUser_(featReadUsers_(sheet), username)) throw new Error('มีชื่อผู้ใช้นี้อยู่แล้ว');
       var row = sheet.getLastRow() + 1;
       sheet.getRange(row, 1, 1, 4).setValues([[sheetText_(username), "'" + pw, sheetText_(name), FEAT_DISABLED_PREFIX_ + inv.role]]);
+      if (tiktok) sheet.getRange(row, signupTikTokCol_(sheet, true)).setValue(tiktok);
       inv.used += 1;
       inv.users = inv.users || [];
-      inv.users.push({ username: username, name: name.substring(0, 100), at: Date.now() });
+      inv.users.push({ username: username, name: name.substring(0, 100), tiktok: tiktok, at: Date.now() });
       if (inv.users.length > 200) inv.users = inv.users.slice(-200);
       signupPut_(inv);
       featAudit_('SIGNUP', { username: username, name: name }, 'Admin_Users', 'สมัครผ่าน QR ' + String(code).substring(0, 6) + ' (' + inv.role + ') รออนุมัติ');
