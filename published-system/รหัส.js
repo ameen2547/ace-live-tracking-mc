@@ -1397,6 +1397,7 @@ function requireRole_(sessionToken, minimumRole) {
   if (!raw) throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
   var user = JSON.parse(raw);
   appPlatform_ = String(user.platform || '');
+  if (user.viewAs) viewAsGuard_(user); // ViewAs.gs: read-only view of another user
   if (user.sessionExpiresAt && Date.now() >= Number(user.sessionExpiresAt)) {
     CacheService.getScriptCache().remove(key);
     throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');

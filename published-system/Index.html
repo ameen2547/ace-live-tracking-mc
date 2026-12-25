@@ -3690,6 +3690,56 @@ html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4) #pageForm > section h3.text-sl
 <style id="ace-overflow-fixes">html,body{max-width:100%;overflow-x:clip}#mainAppContent{box-sizing:border-box;min-width:0;max-width:100%}#mainAppContent>*,#mainAppContent .grid>*,#mainAppContent .flex>*{min-width:0;max-width:100%}#mainAppContent :is(input,select,textarea,button){box-sizing:border-box;max-width:100%}#mainAppContent :is(img,canvas,video,iframe,svg){max-width:100%}#mainAppContent :is(.overflow-x-auto,[class*="table-wrap"],[class*="table-responsive"]){max-width:100%;overscroll-behavior-x:contain}#mainAppContent pre,#mainAppContent code{max-width:100%;overflow-wrap:anywhere}@media(max-width:1023px){#mainAppContent{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;padding-left:12px!important;padding-right:12px!important}}@media(max-width:639px){#mainAppContent .flex:not(.flex-nowrap){flex-wrap:wrap}#mainAppContent :is(input,select,textarea){min-width:0}}</style>
 </head>
   <body class="text-slate-100 min-h-screen flex flex-col justify-between login-screen">
+<script id="aceViewAsNet">
+/* View another user's screens, network part (page: #ace-view-as-js, server: ViewAs.gs). Must run BEFORE #aceNetRetry so the
+   retry and cache layers sit on top. While a view is open every server call is routed here: listed reads go through
+   viewAsCall with the read-only view token, everything else is refused. The server enforces the same rule. */
+(function () {
+  var V = window.aceViewAs = { on: false, admin: null, token: '', reads: {}, pending: 0, epoch: 0, ready: false, onEnded: null };
+  var PUBLIC = { getAppBuildInfo: 1, getI18nDictionary: 1, getAceGuideUrl: 1, getAceGuidePdfBase64: 1, stopViewAs: 1 };
+  var AS_ADMIN = { getWatermarkInfo: 1, recordExportActivity: 1, recordAceBExportDownload: 1 }; // the admin's own ID on watermarks and export logs
+  var SILENT = { accountHello: 1, getPerfBeacon: 1, logoutSession: 1 };
+  try {
+    if (!window.google || !google.script || !google.script.run) return;
+    var orig = google.script.run;
+    var call = function (st, name, args) {
+      var epoch = V.epoch, done = false, runner;
+      var end = function () { if (done) return false; done = true; V.pending--; return true; };
+      var fail = function (err) { if (st.f) st.f(err, st.u); else if (window.console) console.error(err); };
+      V.pending++;
+      runner = orig.withSuccessHandler(function (v) {
+        if (!end()) return;
+        // An answer for the previous user must not be drawn on the next user's page.
+        if (epoch !== V.epoch) return fail(new Error('เปลี่ยนผู้ใช้แล้ว กรุณาโหลดหน้านี้ใหม่'));
+        if (v && v.viewAsEnded && V.on && V.onEnded) setTimeout(function () { V.onEnded(v.message); }, 0);
+        if (st.s) st.s(v, st.u);
+      }).withFailureHandler(function (err) { if (end()) fail(err); });
+      runner[name].apply(runner, args);
+    };
+    var make = function (st) {
+      var r = { __aceViewAs: true };
+      r.withSuccessHandler = function (f) { return make({ s: f, f: st.f, u: st.u }); };
+      r.withFailureHandler = function (f) { return make({ s: st.s, f: f, u: st.u }); };
+      r.withUserObject = function (u) { return make({ s: st.s, f: st.f, u: u }); };
+      Object.keys(orig).concat((function () { var a = []; for (var k in orig) a.push(k); return a; })()).forEach(function (name) {
+        if (typeof orig[name] !== 'function' || /^with/.test(name) || r[name]) return;
+        r[name] = function () {
+          var args = Array.prototype.slice.call(arguments);
+          var answer = function (v) { setTimeout(function () { if (st.s) st.s(v, st.u); }, 0); };
+          if (!V.on || PUBLIC[name]) return call(st, name, args);
+          if (AS_ADMIN[name]) { args[args.length - 1] = V.admin.sessionToken; return call(st, name, args); }
+          if (SILENT[name]) return answer({ success: true, skipped: true });
+          if (V.reads[name]) return call(st, 'viewAsCall', [name, args.map(function (a) { return a === undefined ? null : a; }), V.token]);
+          answer({ success: false, viewAsBlocked: true, message: 'กำลังดูหน้าจอผู้ใช้คนอื่น ดูได้อย่างเดียว บันทึกหรือแก้ไขไม่ได้' });
+        };
+      });
+      return r;
+    };
+    google.script.run = make({});
+    V.ready = !!google.script.run.__aceViewAs;
+  } catch (e) { if (window.console) console.warn('aceViewAsNet off', e); }
+})();
+</script>
 <script id="aceNetRetry">
 /* ACE net retry (build retry83): when a READ-ONLY server call fails because the
    connection dropped (NetworkError / HTTP 0), retry it up to 3 times (0.8s, 3.2s, 7.2s)
@@ -13088,7 +13138,7 @@ var G = [
 ['money', 'รายได้ & ผลงาน', 'fa-sack-dollar', '#10b981', ['revenue', 'bonus', 'op', 'myPerf', 'leaderboard']],
 ['people', 'ทีม & บุคลากร', 'fa-users', '#f59e0b', ['mcSchedule', 'teamManagement', 'teamMove', 'hubPeople', 'people', 'profiles', 'users', 'roleAccess', 'opAccess']],
 ['tracking', 'ติดตาม & ประวัติ', 'fa-clock-rotate-left', '#ec4899', ['notificationCenter', 'logs', 'editHistory', 'auditLog', 'health', 'perfMonitor', 'lineOaSummary']],
-['settings', 'ตั้งค่าระบบ', 'fa-sliders', '#6366f1', ['notifications', 'automation', 'chatSettings', 'animation', 'studioSettings', 'restore']],
+['settings', 'ตั้งค่าระบบ', 'fa-sliders', '#6366f1', ['notifications', 'automation', 'chatSettings', 'animation', 'studioSettings', 'restore', 'devMode']],
 ['me', 'บัญชี & ช่วยเหลือ', 'fa-circle-user', '#06b6d4', ['changePassword', 'howto', 'appVersion', 'desktop']],
 ['more', 'อื่นๆ', 'fa-ellipsis', '#a78bfa', []]
 ];
@@ -13721,7 +13771,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-25-grid95'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-25-grid96'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีอัปเดตใหม่', head: 'มีเวอร์ชันใหม่', now: 'ตอนนี้', when: 'อัปเดตเมื่อ', whatsNew: 'มีอะไรใหม่:', none: 'ปรับปรุงระบบ', msg: 'กดอัปเดตเลยเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ไว้ทีหลัง', page: 'ดูหน้าเวอร์ชัน' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
@@ -14426,7 +14476,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
 <script id="ace-version-badge-js">
 (function(){
   // ต้องแก้เลขนี้ทุกครั้งที่ Deploy เวอร์ชันใหม่ (ตรงกับเลขใน Manage deployments)
-  var ACE_WEB_DEPLOY = 89;
+  var ACE_WEB_DEPLOY = 90;
   function desktopVer(){ var m = /ACELiveDesktop\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function mobileAppVer(){ var m = /ACELiveAndroid\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function standalone(){ try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /github\.io/.test(document.referrer||''); } catch(e){ return false; } }
@@ -16053,7 +16103,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     var w=el();w.style.backgroundImage='url('+url+')';w.style.backgroundSize=W+'px '+H+'px';
   }
   function tick(){
-    var u=(typeof loggedUserInfo!=='undefined')?loggedUserInfo:null,w=el();
+    var u=(window.aceViewAs&&aceViewAs.admin)||((typeof loggedUserInfo!=='undefined')?loggedUserInfo:null),w=el();
     if(!u||!u.username){w.style.display='none';lastKey='';return;}
     w.style.display='block';
     if(document.body.lastElementChild!==w)document.body.appendChild(w);
@@ -16663,7 +16713,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   var LIBS={PDFLib:'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',JSZip:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'};
   var SC=1.7,blobs={},info={},infoFor='',logoImg=null,logoP=null,libP={};
   function pad(n){return n<10?'0'+n:''+n}
-  function user(){try{return (typeof loggedUserInfo!=='undefined'&&loggedUserInfo&&loggedUserInfo.username)?loggedUserInfo:null}catch(e){return null}}
+  function user(){try{if(window.aceViewAs&&aceViewAs.admin)return aceViewAs.admin;return (typeof loggedUserInfo!=='undefined'&&loggedUserInfo&&loggedUserInfo.username)?loggedUserInfo:null}catch(e){return null}}
   function refreshInfo(){var u=user();if(!u||infoFor===u.username)return;infoFor=u.username;info={};
     try{google.script.run.withSuccessHandler(function(r){if(r&&r.username===u.username)info=r;}).withFailureHandler(function(){}).getWatermarkInfo(u.sessionToken);}catch(e){}}
   var infoWait=null;
@@ -16691,7 +16741,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   function pagePng(wPt,hPt,alpha){return tilePng(alpha).then(function(){var t=tileCanvas(alpha);try{t.toDataURL()}catch(e){logoImg=null;t=tileCanvas(alpha)}
     var s=1.5,c=document.createElement('canvas');c.width=Math.round(wPt*s*4/3);c.height=Math.round(hPt*s*4/3);
     var x=c.getContext('2d'),tw=340*SC*s,th=240*SC*s;for(var yy=0;yy<c.height;yy+=th)for(var xx=0;xx<c.width;xx+=tw)x.drawImage(t,xx,yy,tw,th);return canvasBytes(c);});}
-  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/<\/g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
   // ---- PDF: tile on every page ----
   function wmPdf(buf){return Promise.all([lib('PDFLib'),tilePng(0.13)]).then(function(r){var P=r[0],png=r[1];
@@ -16759,13 +16809,14 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   function process(blob,k){return needInfo().then(function(){return process0(blob,k)});}
   function process0(blob,k){if(k==='xls'||k==='doc'){return blob.text().then(function(t){if(/^PK/.test(t)||/^%PDF/.test(t))return blob;
       return new Blob([wmHtml(t.replace(/^\ufeff/,''))].map(function(s){return '\ufeff'+s}),{type:blob.type});});}
-    return blob.arrayBuffer().then(function(b){var f=k==='pdf'?wmPdf:k==='xlsx'?wmXlsx:wmDocx;return f(b).then(function(out){
+    return blob.arrayBuffer().then(function(b){var f=k==='pdf'?wmPdf:k==='xlsx'?wmXlsx:wmDocx;return f(new Uint8Array(b)/* a report iframe's own ArrayBuffer is refused by pdf-lib */).then(function(out){
       return new Blob([out],{type:blob.type||({pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})[k]});});});}
-  function redownload(win,blob,name){var a=win.document.createElement('a'),u=win.URL.createObjectURL(blob);a.href=u;a.download=name;a.__aceWm=1;
+  // Always from the main page: a report iframe is removed right after it hands over its file.
+  function redownload(blob,name){var win=window,a=win.document.createElement('a'),u=win.URL.createObjectURL(blob);a.href=u;a.download=name;a.__aceWm=1;
     (win.document.body||win.document.documentElement).appendChild(a);a.click();a.remove();setTimeout(function(){win.URL.revokeObjectURL(u)},30000);}
   function handle(win,a){if(a.__aceWm||!user())return false;var href=a.href||'',name=a.getAttribute('download'),k=kind(name);
     if(!k||href.indexOf('blob:')!==0)return false;var b=blobs[href];if(!b)return false;
-    process(b,k).then(function(out){redownload(win,out,name);},function(err){try{console.warn('ACE watermark failed',err)}catch(e){}redownload(win,b,name);});return true;}
+    process(b,k).then(function(out){redownload(out,name);},function(err){try{console.warn('ACE watermark failed',err)}catch(e){}redownload(b,name);});return true;}
   function patch(win){try{if(!win||win.__aceExportWmPatched)return;win.__aceExportWmPatched=1;
     var U=win.URL,oc=U.createObjectURL;U.createObjectURL=function(o){var u=oc.apply(this,arguments);try{if(o&&typeof o.size==='number'&&o.size>0){blobs[u]=o;setTimeout(function(){delete blobs[u]},600000);}}catch(e){}return u;};
     var AP=win.HTMLAnchorElement.prototype,ocl=AP.click;AP.click=function(){if(handle(win,this))return;return ocl.apply(this,arguments);};
@@ -18183,6 +18234,174 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     // MC page access and menu names arrive after sign-in; keep the quick buttons in step.
     setInterval(function () { var box = page.querySelector('.ah-quick'); if (box && !page.classList.contains('hidden')) { var q = quick(); if (q !== S.quick) { S.quick = q; box.innerHTML = q; } } }, 1000);
   })();
+})();
+</script>
+<script id="ace-view-as-js">
+/* Developer mode page + view another user's screens, read-only (paste before the last </body>). Needs #aceViewAsNet at the top
+   of <body> and ViewAs.gs on the server. The saved login stays the admin's, so reloading the page always ends the view.
+   CSS is injected from JS because the Apps Script editor rejects new style tags. */
+(function boot() {
+  if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function' || typeof featCall !== 'function') return void setTimeout(boot, 60);
+  var V = window.aceViewAs; if (!V || document.getElementById('pageDevMode')) return;
+  var T = {
+    th: { nav: 'โหมดนักพัฒนา', sub: 'เข้าไปดูหน้าจอของผู้ใช้คนอื่นเพื่อตรวจสอบปัญหา แบบดูอย่างเดียว', on: 'เปิดโหมดนักพัฒนา', off: 'ปิดโหมดนักพัฒนา', isOn: 'เปิดอยู่ ปิดเองอัตโนมัติเวลา {t} น.', isOff: 'ปิดอยู่ ต้องเปิดก่อนจึงจะดูหน้าจอผู้ใช้ได้', pick: 'เลือกผู้ใช้ที่ต้องการดู', find: 'ค้นหาชื่อหรือบัญชี', all: 'ทั้งหมด', view: 'ดูหน้าจอ', none: 'ไม่พบผู้ใช้', note: 'เห็นเมนูและข้อมูลเหมือนที่ผู้ใช้คนนั้นเห็น แต่บันทึกหรือแก้ไขอะไรไม่ได้ ทุกครั้งที่เข้าดูจะถูกบันทึกในประวัติการใช้งานในชื่อของคุณ', load: 'กำลังโหลด…', opening: 'กำลังเปิดหน้าจอของ {n}…', closing: 'กำลังกลับบัญชีของคุณ…', seeing: 'กำลังดูหน้าจอของ', ro: 'ดูอย่างเดียว', left: 'เหลือ {m} นาที', exit: 'ออก', ended: 'การดูหน้าจอสิ้นสุดแล้ว กลับมาที่บัญชีของคุณ', old: 'หน้านี้ยังเป็นเวอร์ชันเก่า กรุณาโหลดใหม่' },
+    en: { nav: 'Developer mode', sub: "Open another user's screens to check a problem. View only.", on: 'Turn on developer mode', off: 'Turn off developer mode', isOn: 'On. Turns off by itself at {t}', isOff: "Off. Turn it on to view users' screens", pick: 'Choose a user to view', find: 'Search name or account', all: 'All', view: 'View screens', none: 'No users found', note: 'You see the menus and data that user sees, but cannot save or change anything. Every view is recorded in the audit log under your name.', load: 'Loading…', opening: "Opening {n}'s screens…", closing: 'Returning to your account…', seeing: 'Viewing', ro: 'View only', left: '{m} min left', exit: 'Exit', ended: 'The view has ended. You are back in your account.', old: 'This page is an old version. Please reload.' },
+    zh: { nav: '开发者模式', sub: '以只读方式查看其他用户的界面，用于排查问题', on: '开启开发者模式', off: '关闭开发者模式', isOn: '已开启，将于 {t} 自动关闭', isOff: '已关闭，开启后才能查看用户界面', pick: '选择要查看的用户', find: '搜索姓名或账号', all: '全部', view: '查看界面', none: '未找到用户', note: '您会看到该用户所见的菜单和数据，但不能保存或修改。每次查看都会以您的名字记录在使用记录中。', load: '加载中…', opening: '正在打开 {n} 的界面…', closing: '正在返回您的账号…', seeing: '正在查看', ro: '只读', left: '剩余 {m} 分钟', exit: '退出', ended: '查看已结束，已返回您的账号', old: '此页面是旧版本，请重新加载' }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null, query = '', group = '', busy = false, barTimer = 0;
+  function lang() { var s = $('appLanguageSelect'); return s && T[s.value] ? s.value : 'th'; }
+  function t(k, o) { return String(T[lang()][k]).replace(/\{(\w)\}/g, function (_, x) { return o[x]; }); }
+
+  var css = document.createElement('sty' + 'le'); css.id = 'ace-view-as-css';
+  css.textContent =
+    '#pageDevMode .va-switch{display:flex;align-items:center;gap:14px;flex-wrap:wrap}#pageDevMode .va-switch p{flex:1;min-width:180px;margin:0;font-weight:700;color:#3b0764}' +
+    '#pageDevMode .va-dot{width:12px;height:12px;border-radius:50%;background:#a8a29e;flex:none}#pageDevMode .va-on .va-dot{background:#16a34a}' +
+    '#pageDevMode .va-tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}#pageDevMode .va-tools input{flex:1 1 220px;min-width:0}' +
+    '#pageDevMode .va-chip{padding:7px 14px;border-radius:999px;border:1px solid #d8c4f3;background:#fff;color:#5b2f9c;font-size:.8rem;font-weight:700}#pageDevMode .va-chip[aria-pressed=true]{background:#7e22ce;border-color:#7e22ce;color:#fff}' +
+    '#pageDevMode .va-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}' +
+    '#pageDevMode .va-user{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #e9d8fd;border-radius:14px;background:#fff}' +
+    '#pageDevMode .va-user>div:nth-child(2){flex:1;min-width:0}#pageDevMode .va-user b,#pageDevMode .va-user small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pageDevMode .va-user b{color:#3b0764}#pageDevMode .va-user small{color:#6b4f94;font-size:.76rem}' +
+    '#pageDevMode .va-user .feat-btn{flex:none;padding:8px 12px;font-size:.8rem;white-space:nowrap}' +
+    '#aceViewBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 20px);padding:8px 8px 8px 16px;border-radius:999px;background:#451a03;color:#fff;border:2px solid #f59e0b;box-shadow:0 8px 28px rgba(0,0,0,.4);font:600 14px "IBM Plex Sans Thai",sans-serif}' +
+    '#aceViewBar p{margin:0;min-width:0;line-height:1.35}#aceViewBar p b{color:#fcd34d}#aceViewBar small{display:block;font-size:12px;font-weight:500;color:#fde68a}' +
+    '#aceViewBar button{flex:none;min-height:40px;padding:0 18px;border:0;border-radius:999px;background:#f59e0b;color:#451a03;font:700 14px "IBM Plex Sans Thai",sans-serif;cursor:pointer}' +
+    '#aceViewFrame{position:fixed;inset:0;z-index:2147481999;border:4px solid #f59e0b;pointer-events:none}' +
+    '#aceViewWait{position:fixed;inset:0;z-index:2147482500;display:grid;place-items:center;background:#2e1065;color:#fff;font:600 16px "IBM Plex Sans Thai",sans-serif}' +
+    '@media(max-width:1023px){#aceViewBar{bottom:calc(74px + env(safe-area-inset-bottom))}}@media(max-width:767px){#aceViewBar{width:calc(100vw - 20px)}#aceViewBar p{flex:1}}@media print{#aceViewBar,#aceViewFrame{display:none}}';
+  document.head.appendChild(css);
+
+  /* ---------- page ---------- */
+  var page = document.createElement('div'); page.id = 'pageDevMode'; page.className = 'hidden space-y-6'; page.setAttribute('data-no-i18n', '');
+  $('mainAppContent').appendChild(page);
+  FEAT_PAGES.devMode = { btn: 'navBtnDevMode', page: 'pageDevMode', roles: ['SUPER_ADMIN'], load: load };
+  (function addNav(tries) {
+    var after = $('navBtnAppVersion') || (tries > 40 && $('navBtnDayLock'));
+    if (!after) { if (tries < 80) setTimeout(function () { addNav(tries + 1); }, 250); return; }
+    var b = document.createElement('button');
+    b.id = 'navBtnDevMode'; b.type = 'button'; b.setAttribute('data-mobile-overflow', 'true'); b.setAttribute('data-no-i18n', '');
+    b.className = 'hidden mobile-overflow nav-item px-1.5 py-2.5 font-semibold rounded-xl text-slate-400 hover:text-white transition flex flex-col lg:flex-row items-center justify-center lg:justify-start gap-1.5 lg:px-4 lg:py-3';
+    b.setAttribute('onclick', "switchNavPage('devMode')");
+    b.innerHTML = '<i class="fa-solid fa-code text-base"></i><span>' + featEsc(t('nav')) + '</span>';
+    after.parentNode.insertBefore(b, after.nextSibling);
+    if (typeof loggedUserInfo !== 'undefined' && loggedUserInfo) featApplyRole(loggedUserInfo.role);
+  })(0);
+  $('appLanguageSelect') && $('appLanguageSelect').addEventListener('change', function () {
+    if ($('navBtnDevMode')) $('navBtnDevMode').querySelector('span').textContent = t('nav');
+    if (state) render();
+    if (V.on) bar();
+  });
+
+  function load() {
+    if (!state) page.innerHTML = '<section class="feat-card"><div class="feat-empty"><i class="fa-solid fa-spinner animate-spin"></i> ' + featEsc(t('load')) + '</div></section>';
+    featCall('getDevMode', [], function (r) { state = r; render(); }, failed);
+  }
+  function failed(m) { state = null; page.innerHTML = '<section class="feat-card"><div class="feat-note warn">' + featEsc(m) + '</div></section>'; }
+  function groupOf(u) { return u.role === 'ADMIN' ? 'MC' : u.role; }
+  function render() {
+    var clock = state.on ? new Date(state.until).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' }) : '';
+    var groups = (state.users || []).map(groupOf).filter(function (g, i, a) { return a.indexOf(g) === i; });
+    if (groups.indexOf(group) < 0) group = '';
+    page.innerHTML = '<section class="feat-card"><h2 class="feat-title"><i class="fa-solid fa-code"></i> ' + featEsc(t('nav')) + '</h2><p class="feat-sub">' + featEsc(t('sub')) + '</p>' +
+      '<div class="va-switch ' + (state.on ? 'va-on' : '') + '" style="margin-top:16px"><span class="va-dot"></span><p>' + featEsc(state.on ? t('isOn', { t: clock }) : t('isOff')) + '</p>' +
+      '<button type="button" id="vaToggle" class="feat-btn' + (state.on ? ' feat-btn-ghost' : '') + '"' + (state.on ? ' style="background:#fff;color:#5b2f9c;border:1px solid #d8c4f3"' : '') + '>' + featEsc(t(state.on ? 'off' : 'on')) + '</button></div></section>' +
+      (state.on ? '<section class="feat-card"><h3 class="feat-section-title">' + featEsc(t('pick')) + '</h3><div class="va-tools"><input id="vaFind" type="search" class="feat-input" placeholder="' + featEsc(t('find')) + '" aria-label="' + featEsc(t('find')) + '" value="' + featEsc(query) + '">' +
+        [''].concat(groups).map(function (g) { return '<button type="button" class="va-chip" data-g="' + featEsc(g) + '" aria-pressed="' + (g === group) + '">' + featEsc(g || t('all')) + '</button>'; }).join('') +
+        '</div><div class="va-list" id="vaList"></div><div class="feat-note" style="margin-top:14px">' + featEsc(t('note')) + '</div></section>' : '');
+    if (state.on) list();
+  }
+  function list() {
+    var q = query.trim().toLowerCase();
+    var users = state.users.filter(function (u) { return (!group || groupOf(u) === group) && (!q || (u.name + ' ' + u.username).toLowerCase().indexOf(q) >= 0); });
+    $('vaList').innerHTML = users.map(function (u) {
+      return '<div class="va-user">' + featAvatar('USER', u.username) + '<div><b>' + featEsc(u.name) + '</b><small>@' + featEsc(u.username) + ' · ' + featEsc(u.roleLabel) + '</small></div>' +
+        '<button type="button" class="feat-btn" data-u="' + featEsc(u.username) + '"><i class="fa-solid fa-eye"></i> ' + featEsc(t('view')) + '</button></div>';
+    }).join('') || '<div class="feat-empty">' + featEsc(t('none')) + '</div>';
+  }
+  page.addEventListener('input', function (e) { if (e.target.id === 'vaFind') { query = e.target.value; list(); } });
+  page.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'vaToggle') return featCall('setDevMode', [!state.on], function (r) { state = r; render(); }, null, b);
+    if (b.hasAttribute('data-g')) { group = b.getAttribute('data-g'); return render(); }
+    if (b.hasAttribute('data-u')) enter(b.getAttribute('data-u'));
+  });
+
+  /* ---------- switching ---------- */
+  function wait(text) {
+    var w = $('aceViewWait');
+    if (!text) { if (w) w.remove(); return; }
+    if (!w) { w = document.createElement('div'); w.id = 'aceViewWait'; w.setAttribute('data-no-i18n', ''); w.setAttribute('role', 'status'); document.body.appendChild(w); }
+    w.textContent = text;
+  }
+  /** Lets calls already sent finish first (up to 10 s), so their answers are not drawn on the other user's page. */
+  function settle(then) {
+    var until = Date.now() + 10000;
+    (function check() { if (V.pending > 0 && Date.now() < until) return void setTimeout(check, 100); then(); })();
+  }
+  /** Same clean-up as signing out and in again, without touching the admin's saved login. */
+  function showAs(user) {
+    if (window.appNotificationTimer) { clearInterval(window.appNotificationTimer); window.appNotificationTimer = null; }
+    var saved = window.aceLocalStorage.getItem('ace_session_v1');
+    showLoginScreen();
+    window.mcPageAccess = null;
+    featState.accUser = ''; featState.acc = null; featState.dir = null; featState.forecast = null;
+    ['mcInput', 'opNameInput'].forEach(function (id) { $(id).value = ''; });
+    if (window.aceFastCache) aceFastCache.clear();
+    try { showMainApp(user); } finally {
+      if (saved) window.aceLocalStorage.setItem('ace_session_v1', saved); else window.aceLocalStorage.removeItem('ace_session_v1');
+    }
+  }
+  function enter(username) {
+    if (busy || V.on) return;
+    if (!V.ready) return showToast(t('old'), 'error');
+    var u = state.users.filter(function (x) { return x.username === username; })[0];
+    busy = true; wait(t('opening', { n: u ? u.name : username }));
+    featCall('startViewAs', [username], function (r) {
+      settle(function () {
+        V.admin = loggedUserInfo; V.token = r.sessionToken; V.until = r.sessionExpiresAt; V.reads = {};
+        r.reads.forEach(function (n) { V.reads[n] = 1; });
+        V.epoch++; V.on = true;
+        try { showAs(Object.assign({}, r.user, { sessionToken: r.sessionToken, sessionExpiresAt: r.sessionExpiresAt })); bar(); }
+        finally { busy = false; wait(''); }
+      });
+    }, function (m) { busy = false; wait(''); showToast(m, 'error'); load(); });
+  }
+  function leave(message) {
+    if (busy || !V.on) return;
+    busy = true; wait(t('closing'));
+    settle(function () {
+      var admin = V.admin, token = V.token;
+      V.epoch++; V.on = false; V.admin = null; V.token = ''; V.reads = {};
+      clearInterval(barTimer); ['aceViewBar', 'aceViewFrame'].forEach(function (id) { if ($(id)) $(id).remove(); });
+      try {
+        showAs(admin);
+        switchNavPage('devMode');
+        featCall('stopViewAs', [token], function () {}, function () {});
+        if (message) showToast(message, 'info');
+      } finally { busy = false; wait(''); }
+    });
+  }
+  V.onEnded = function () { leave(t('ended')); };
+
+  function bar() {
+    var b = $('aceViewBar');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'aceViewBar'; b.setAttribute('data-no-i18n', ''); b.setAttribute('role', 'status');
+      var f = document.createElement('div'); f.id = 'aceViewFrame'; document.body.appendChild(f); document.body.appendChild(b);
+      b.addEventListener('click', function (e) { if (e.target.closest('button')) leave(); });
+    }
+    var draw = function () {
+      var m = Math.ceil((V.until - Date.now()) / 60000);
+      if (m <= 0) return leave(t('ended'));
+      var u = loggedUserInfo || {}, html = '<p>' + featEsc(t('seeing')) + ' <b>' + featEsc(u.name || u.username) + '</b><small>' + featEsc([u.customRoleName || (u.role === 'ADMIN' ? 'MC' : u.role), t('ro'), t('left', { m: m })].join(' · ')) + '</small></p><button type="button">' + featEsc(t('exit')) + '</button>';
+      if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
+    };
+    draw(); clearInterval(barTimer); barTimer = setInterval(draw, 5000);
+  }
+
+  /* Signing out while viewing only leaves the view; the admin stays signed in. */
+  var signOut = logout;
+  logout = window.logout = function () { return V.on ? leave() : signOut.apply(this, arguments); };
 })();
 </script>
 </body>
