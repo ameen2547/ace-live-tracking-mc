@@ -1,11 +1,11 @@
 # เข้าระบบต่อจาก ACE WORK ATTENDANCE
 
-กดเปิด ACE Live Tracking จาก ACE WORK แล้วเข้าได้เลยโดยไม่ต้องใส่รหัสซ้ำ โค้ดอยู่ใน `published-system/WorkSso.js` และบล็อก `ace-work-sso-js` ท้าย `published-system/Index.html`
+กดเปิด ACE Live Tracking จาก ACE WORK แล้วเข้าได้เลยโดยไม่ต้องใส่รหัสซ้ำ โค้ดอยู่ใน `published-system/Features.js` และบล็อก `ace-work-sso-js` ท้าย `published-system/Index.html`
 
 ## ตั้งค่า (ครั้งเดียว)
 
 1. ACE WORK ATTENDANCE > QR & ระบบ ACE > **สร้างรหัสเชื่อม** (Super Admin) และใส่ลิงก์ `/exec` ของระบบนี้
-2. โปรเจกต์ Apps Script ของ ACE Live Tracking > การตั้งค่าโปรเจ็กต์ > Script Properties > เพิ่ม `ACE_SSO_SECRET` เป็นรหัสเดียวกัน
+2. บนมือถือ กดเปิด ACE Live Tracking จาก ACE WORK แล้วเข้าสู่ระบบด้วยบัญชี `SUPER_ADMIN` ตามปกติ จะมีช่องให้วางรหัสเชื่อม ระบบบันทึกเป็น Script Property `ACE_SSO_SECRET` ให้เมื่อรหัสตรงกับ ACE WORK เท่านั้น (หน้าตั้งค่าของ Google แก้ไม่ได้ เพราะโปรเจกต์นี้มีพร็อพเพอร์ตี้เกิน 50 รายการ)
 
 ไม่ตั้งค่านี้ = ปิดใช้งาน การเข้าสู่ระบบเดิมไม่เปลี่ยน
 
