@@ -1,0 +1,64 @@
+{
+ "WorkGrid.js": [
+  [
+   "    try { tiktok = signupUserTikTokMap_()[String(user.name || '').trim()] || ''; } catch (e) {}\n",
+   "    try { tiktok = ttpUserTikTok_(user) || signupUserTikTokMap_()[String(user.name || '').trim()] || ''; } catch (e) {}\n    var card = {};\n    try { card = ttpCard_(user); } catch (e) {}\n"
+  ],
+  [
+   "tiktok: tiktok || (person ? person.tiktok : '') },",
+   "tiktok: tiktok || (person ? person.tiktok : ''),\n        displayName: card.displayName || '', contact: card.contact || '' },"
+  ]
+ ],
+ "ViewAs.js": [
+  [
+   "    getMyHome: getMyHome,\n",
+   "    getMyHome: getMyHome, getTikTokProfile: getTikTokProfile, // may refresh the stored public TikTok copy, nothing of the user\n"
+  ]
+ ],
+ "Index.html": [
+  [
+   "    th: { home:",
+   "    th: { edit: 'แก้ไข', editT: 'แก้ไขข้อมูลบนบัตร', pull: 'ดึงข้อมูล', pulling: 'กำลังดึงจาก TikTok...', follow: 'ผู้ติดตาม', noAcc: 'ไม่พบบัญชี TikTok นี้ ตรวจตัวสะกดอีกครั้ง', noPull: 'TikTok ยังไม่ตอบ บันทึกไว้ก่อนได้ ระบบจะลองดึงรูปใหม่ภายหลัง', stale: 'TikTok ยังไม่ตอบ แสดงข้อมูลที่ดึงไว้ล่าสุด', cName: 'ชื่อบนบัตร', useTt: 'ใช้ชื่อจาก TikTok', contact: 'ช่องทางติดต่อ', contactPh: 'เบอร์โทร หรือ LINE ID', fixed: 'ชื่อในระบบและรหัสพนักงานใช้จับคู่กับตารางงาน จึงแก้ได้เฉพาะผู้ดูแล', sysName: 'ชื่อในระบบ', save: 'บันทึก', saving: 'กำลังบันทึก...', cancel: 'ยกเลิก', badId: 'TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2–24 ตัว', saved: 'บันทึกข้อมูลบนบัตรแล้ว',\n      home:"
+  ],
+  [
+   "    en: { home:",
+   "    en: { edit: 'Edit', editT: 'Edit my card', pull: 'Get profile', pulling: 'Getting it from TikTok...', follow: 'followers', noAcc: 'No TikTok account with this ID. Check the spelling.', noPull: 'TikTok is not answering. You can save now; the picture will be tried again later.', stale: 'TikTok is not answering. Showing the last copy.', cName: 'Name on card', useTt: 'Use TikTok name', contact: 'Contact', contactPh: 'Phone or LINE ID', fixed: 'Your system name and employee ID are matched with the schedule, so only an admin can change them.', sysName: 'System name', save: 'Save', saving: 'Saving...', cancel: 'Cancel', badId: 'TikTok IDs use a-z, 0-9, _ and . (2–24 characters)', saved: 'Card saved',\n      home:"
+  ],
+  [
+   "    zh: { home:",
+   "    zh: { edit: '编辑', editT: '编辑员工卡', pull: '获取资料', pulling: '正在从 TikTok 获取...', follow: '粉丝', noAcc: '找不到该 TikTok 账号，请检查拼写', noPull: 'TikTok 暂无响应，可先保存，稍后会自动重试', stale: 'TikTok 暂无响应，显示上次获取的资料', cName: '卡上姓名', useTt: '使用 TikTok 名称', contact: '联系方式', contactPh: '电话或 LINE ID', fixed: '系统名称和员工编号用于匹配排班，只有管理员可以修改', sysName: '系统名称', save: '保存', saving: '保存中...', cancel: '取消', badId: 'TikTok ID 只能使用 a-z、0-9、_ 和 .，长度 2–24', saved: '员工卡已保存',\n      home:"
+  ],
+  [
+   "    var pic = /^[A-Za-z0-9_.]{2,24}$/.test(p.tiktok || '') ? '<img src=\"https://unavatar.io/tiktok/' + encodeURIComponent(p.tiktok) + '?fallback=false\" alt=\"\" onerror=\"this.remove()\">' : '';\n",
+   "    var pic = ttPicture(p.tiktok);\n"
+  ],
+  [
+   "esc(p.name) + '</h2><p>'",
+   "esc(p.displayName || p.name) + '</h2><p>'"
+  ],
+  [
+   "Array.from(String(p.name || '?').trim())",
+   "Array.from(String(p.displayName || p.name || '?').trim())"
+  ],
+  [
+   "<b>ACE Content Entertainment</b><span>' + t('card') + '</span></div>'",
+   "<b>ACE Content Entertainment</b>' + (D && !(window.aceViewAs && window.aceViewAs.on) ? '<button type=\"button\" class=\"ah-edit\" data-act=\"edit\"><i class=\"fa-solid fa-pen\" aria-hidden=\"true\"></i>' + t('edit') + '</button>' : '<span>' + t('card') + '</span>') + '</div>'"
+  ],
+  [
+   "field('TikTok ID', p.tiktok) + '</dl>",
+   "field('TikTok ID', p.tiktok) + field(t('contact'), p.contact) + '</dl>"
+  ],
+  [
+   "  function render() {\n    var host = $('pageHome')",
+   "  /* TikTok picture: the server keeps a copy (getTikTokProfile), the browser remembers it for 12 hours. */\n  var TT = {}, TT_KEY = 'ace_tt_card_v1', TT_MS = 12 * 3600e3;\n  var ID_OK = /^[A-Za-z0-9_.]{2,24}$/, IMG_OK = /^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;\n  function ttImg(r) { return r && IMG_OK.test(r.image || '') ? r.image : ''; }\n  function ttKeep(id, r) {\n    TT[id.toLowerCase()] = r;\n    if (ttImg(r)) try { localStorage.setItem(TT_KEY, JSON.stringify({ id: id.toLowerCase(), t: Date.now(), r: r })); } catch (e) {}\n  }\n  function ttPicture(id) {\n    if (!ID_OK.test(id || '')) return '';\n    var key = id.toLowerCase(), r = TT[key];\n    if (!r) {\n      try { var c = JSON.parse(localStorage.getItem(TT_KEY) || 'null'); if (c && c.id === key && Date.now() - c.t < TT_MS) r = TT[key] = c.r; } catch (e) {}\n    }\n    if (!r) {\n      TT[key] = { wait: true };\n      featCall('getTikTokProfile', [id, false], function (res) { ttKeep(id, res); render(); }, function () { TT[key] = { found: false }; render(); });\n      return '';\n    }\n    if (r.wait) return '';\n    // No stored copy: this browser asks once itself, which can work when the server is refused.\n    return '<img src=\"' + (ttImg(r) || 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false') + '\" alt=\"\" onerror=\"this.remove()\">';\n  }\n  function editCard() {\n    var p = S.data.profile, tt = null, req = 0;\n    var row = function (id, label, value, ph, max, extra) {\n      return '<div><label for=\"' + id + '\">' + label + '</label><div class=\"ah-inrow\"><input id=\"' + id + '\" value=\"' + esc(value) + '\" placeholder=\"' + esc(ph) + '\" maxlength=\"' + max + '\" autocomplete=\"off\"' + (id === 'ahTt' ? ' autocapitalize=\"none\" spellcheck=\"false\"' : '') + '>' + (extra || '') + '</div>';\n    };\n    var d = dialog(t('editT'), '<div class=\"ah-form\">' +\n      row('ahTt', 'TikTok ID', p.tiktok || '', 'ace.live', 25, '<button type=\"button\" data-f=\"pull\">' + t('pull') + '</button>') + '<div class=\"ah-tt\" aria-live=\"polite\"></div></div>' +\n      row('ahName', t('cName'), p.displayName || p.name, p.name, 60, '<button type=\"button\" data-f=\"name\" disabled>' + t('useTt') + '</button>') + '</div>' +\n      row('ahContact', t('contact'), p.contact || '', t('contactPh'), 200) + '</div>' +\n      '<div class=\"ah-fixed\">' + t('sysName') + ' <b class=\"ace-av-skip\">' + esc(p.name) + '</b>' + (p.code ? ' · ' + t('code') + ' <b>' + esc(p.code) + '</b>' : '') + '<br>' + t('fixed') + '</div>' +\n      '<p class=\"ah-err\" role=\"alert\"></p><div class=\"ah-act\"><button type=\"button\" data-x>' + t('cancel') + '</button><button type=\"button\" class=\"pri\" data-f=\"save\">' + t('save') + '</button></div></div>');\n    var q = function (s) { return d.querySelector(s); }, box = q('.ah-tt'), err = q('.ah-err'), nameBtn = q('[data-f=\"name\"]'), saveBtn = q('[data-f=\"save\"]'), pullBtn = q('[data-f=\"pull\"]');\n    var ttId = function () { return q('#ahTt').value.trim().replace(/^@+/, ''); };\n    var show = function (r) {\n      tt = r && r.found ? r : null; nameBtn.disabled = !(tt && tt.name);\n      box.innerHTML = !r || r.wait ? '' : !r.found ? '<span>' + t(r.missing ? 'noAcc' : 'noPull') + '</span>' :\n        (ttImg(r) ? '<img src=\"' + ttImg(r) + '\" alt=\"\">' : '') + '<div><b class=\"ace-av-skip\">' + esc(r.name || '@' + r.id) + '</b><span>@' + esc(r.id) + (r.followers ? ' · ' + r.followers.toLocaleString() + ' ' + t('follow') : '') + '</span>' + (r.stale ? '<span>' + t('stale') + '</span>' : '') + '</div>';\n    };\n    var pull = function () {\n      var id = ttId(), n = ++req; err.textContent = '';\n      if (!ID_OK.test(id)) { err.textContent = t('badId'); return; }\n      show(null); pullBtn.disabled = true; box.innerHTML = '<span><i class=\"fa-solid fa-spinner animate-spin\"></i> ' + t('pulling') + '</span>';\n      featCall('getTikTokProfile', [id, true], function (r) { if (r.found) ttKeep(id, r); if (n === req) { pullBtn.disabled = false; show(r); } },\n        function (m) { if (n === req) { pullBtn.disabled = false; show(null); err.textContent = m; } });\n    };\n    show(TT[(p.tiktok || '').toLowerCase()]);\n    q('#ahTt').addEventListener('input', function () { req++; pullBtn.disabled = false; show(TT[ttId().toLowerCase()]); });\n    d.addEventListener('click', function (e) {\n      var b = e.target.closest('[data-f]'); if (!b || b.disabled) return;\n      if (b.dataset.f === 'pull') return pull();\n      if (b.dataset.f === 'name') { q('#ahName').value = tt.name.slice(0, 60); return; }\n      var id = ttId(), name = q('#ahName').value.trim();\n      if (id && !ID_OK.test(id)) { err.textContent = t('badId'); return; }\n      err.textContent = ''; saveBtn.disabled = true; saveBtn.textContent = t('saving');\n      featCall('saveMyCard', [{ tiktokId: id, displayName: name === p.name ? '' : name, contact: q('#ahContact').value.trim() }], function () {\n        d.close(); showToast(t('saved'), 'success'); load(true);\n      }, function (m) { saveBtn.disabled = false; saveBtn.textContent = t('save'); err.textContent = m; });\n    });\n  }\n  function render() {\n    var host = $('pageHome')"
+  ],
+  [
+   "    if (b.dataset.act === 'retry') load(true);\n",
+   "    if (b.dataset.act === 'edit') return editCard();\n    if (b.dataset.act === 'retry') load(true);\n"
+  ],
+  [
+   "      P + '.ah-idb{display:flex;gap:18px",
+   "      P + '.ah-idh .ah-edit{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid rgba(255,255,255,.38);border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:600;cursor:pointer}' + P + '.ah-idh .ah-edit:hover{background:rgba(255,255,255,.26)}' + P + '.ah-idh .ah-edit i{font-size:12px;color:#fff}' +\n      '.ah-form{display:grid;gap:16px;padding-top:12px}.ah-form label{display:block;margin-bottom:6px;font-size:14px;font-weight:600;color:#2e1065}.ah-form input{width:100%;height:46px;padding:0 13px;border:1px solid #cdbbe8;border-radius:11px;background:#fff;color:#2e1065;font-size:16px}.ah-form input:focus{outline:2px solid #7c3aed;outline-offset:1px}' +\n      '.ah-inrow{display:flex;gap:8px}.ah-inrow input{flex:1;min-width:0}.ah-form button{min-height:46px;padding:0 16px;border:1px solid #cdbbe8;border-radius:11px;background:#fff;color:#5b21b6;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}.ah-form button:hover{background:#f5f0fd}.ah-form button:disabled{opacity:.55;cursor:default}.ah-form button.pri{border-color:#5b21b6;background:#5b21b6;color:#fff}.ah-form button.pri:hover{background:#4c1d95}' +\n      '.ah-tt{display:flex;align-items:center;gap:14px;margin-top:10px;padding:12px;border-radius:12px;background:#f6f1fd;font-size:14px;color:#4b3a6b}.ah-tt:empty{display:none}.ah-tt img{flex:none;width:64px;height:80px;border-radius:9px;object-fit:cover}.ah-tt b{display:block;font-size:16px;color:#2e1065;overflow-wrap:anywhere}.ah-tt span{display:block}' +\n      '.ah-fixed{padding:12px 14px;border-radius:12px;background:#f7f6fa;font-size:13.5px;line-height:1.6;color:#6b5a86}.ah-fixed b{color:#2e1065}.ah-err{margin:0;font-size:14px;color:#be123c}.ah-err:empty{display:none}.ah-act{display:flex;justify-content:flex-end;gap:10px}' +\n      P + '.ah-idb{display:flex;gap:18px"
+  ]
+ ]
+}
