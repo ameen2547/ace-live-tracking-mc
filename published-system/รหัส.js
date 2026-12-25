@@ -167,6 +167,7 @@ function saveWelcomeAnimationSettings(payload, sessionToken) {
 var SPREADSHEET_ID = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.card) return ttpCardPage_(e.parameter.card); // QR on the employee card
   // Keep Index static to avoid template evaluation rewriting its large client script.
   // Serve the user guide as a separate page on the same authenticated Apps Script app.
   var page = e && e.parameter && e.parameter.page === 'guide' ? 'Guide' : 'Index';

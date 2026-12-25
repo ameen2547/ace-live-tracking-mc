@@ -1,4 +1,4 @@
-// node apply.js <published-system folder>: fetches the TikTok cards ahead of time (hourly trigger) and adds the TikTok profile QR, on top of live v160 or newer. Writes nothing when any anchor is missing.
+// node apply.js <published-system folder>: fetches the TikTok cards ahead of time (hourly trigger) and adds the profile QR with its public page, on top of live v160 or newer. Writes nothing when any anchor is missing.
 const fs = require('fs'), path = require('path');
 const dir = process.argv[2], BUILD = '2026-12-25-ttqr', edits = JSON.parse(fs.readFileSync(path.join(__dirname, 'edits.json'), 'utf8'));
 const out = {}, read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
@@ -11,8 +11,9 @@ change('Index.html', (s) => {
   s = once(s, "ACE_APP_BUILD = '" + old + "'", "ACE_APP_BUILD = '" + BUILD + "'", 'Index.html');
   return s.replace(/ACE_WEB_DEPLOY = (\d+)/, (_, n) => 'ACE_WEB_DEPLOY = ' + (+n + 1));
 });
-for (const f of ['Features.js', 'TikTokProfile.js']) change(f, (s) => edits[f].reduce((t, [a, b]) => once(t, a, b, f), s));
+const main = fs.readdirSync(dir).find((f) => f.endsWith('.js') && /^function doGet\(e\) \{/m.test(read(f))); // the file with the Thai name
+for (const [f, key] of [['Features.js', 'Features.js'], ['TikTokProfile.js', 'TikTokProfile.js'], ['WorkGrid.js', 'WorkGrid.js'], [main, 'doGet']]) change(f, (s) => edits[key].reduce((t, [a, b]) => once(t, a, b, f), s));
 change('AppUpdate.js', (s) => once(once(s, "APP_BUILD_ = '" + old + "'", "APP_BUILD_ = '" + BUILD + "'", 'AppUpdate.js'), 'var APP_CHANGELOG_ = [\n',
-  "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-25', items: ['ระบบดึงรูปและชื่อ TikTok ของทุกบัญชีเก็บไว้ล่วงหน้าทุกชั่วโมง ไม่ต้องกดดึงเอง', 'บัตรพนักงานและหน้าโปรไฟล์มี QR โปรไฟล์ TikTok กดเพื่อขยาย'] },\n", 'AppUpdate.js'));
+  "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-25', items: ['ระบบดึงรูปและชื่อ TikTok ของทุกบัญชีเก็บไว้ล่วงหน้าทุกชั่วโมง ไม่ต้องกดดึงเอง', 'บัตรพนักงานและหน้าโปรไฟล์มี QR สแกนดูโปรไฟล์เต็มได้โดยไม่ต้องล็อกอิน'] },\n", 'AppUpdate.js'));
 for (const f in out) fs.writeFileSync(path.join(dir, f), out[f]);
 console.log('old build ' + old + '; changed: ' + Object.keys(out).join(', '));

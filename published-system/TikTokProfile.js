@@ -203,6 +203,61 @@ function getTikTokProfile(tiktokId, from, sessionToken) {
   });
 }
 
+/**
+ * Public profile page behind the QR on the card: <app url>?card=<code>, no sign-in. The code cannot be guessed (made from
+ * the username with a secret only this script has), and stops working when the account is disabled or removed. Deleting the
+ * Script Property CARD_QR_SECRET ends all codes at once.
+ */
+function ttpCardCode_(username) {
+  var props = featProps_(), key = props.getProperty('CARD_QR_SECRET');
+  if (!key) featWithLock_(function () {
+    key = props.getProperty('CARD_QR_SECRET');
+    if (!key) props.setProperty('CARD_QR_SECRET', key = Utilities.getUuid() + Utilities.getUuid());
+  });
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(featKey_(username), key)).substring(0, 16);
+}
+
+function ttpCardUrl_(user) {
+  try {
+    var url = String(ScriptApp.getService().getUrl() || '').split(/[?#]/)[0];
+    return url && user.role !== 'VJ' ? url + '?card=' + ttpCardCode_(user.username) : '';
+  } catch (e) { console.warn('card QR: ' + e); return ''; }
+}
+
+/** What the page shows for a code, null when it belongs to nobody. Only what is on the card; no username, schedule or scores. */
+function ttpPublicCard_(code) {
+  if (!/^[A-Za-z0-9_-]{16}$/.test(code)) return null;
+  var user = featReadUsers_(featUsersSheet_()).filter(function (u) { return u.username && !u.disabled && u.role !== 'VJ' && ttpCardCode_(u.username) === code; })[0];
+  if (!user) return null;
+  var card = ttpAccountCard_(user), person = wgRoster_()[wgKey_(user.name)] || {}, tt = card.tiktok ? ttpStored_(card.tiktok) : null;
+  return { name: card.displayName || (card.name === user.username ? '' : card.name) || 'ACE', role: user.roleLabel === 'ADMIN / MC' ? 'MC' : String(user.roleLabel || '').replace(/_/g, ' '), team: person.team || '', code: card.code, contact: card.contact,
+    tiktok: card.tiktok, tt: tt || {} };
+}
+
+function ttpCardPage_(code) {
+  var c = null, failed = false;
+  try { c = withAppRequest_('card', function () { return ttpPublicCard_(String(code)); }); } catch (e) { failed = true; console.error('card page: ' + e); }
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (x) { return '&#' + x.charCodeAt(0) + ';'; }); };
+  var num = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ','); };
+  var body;
+  if (!c) body = '<main><header>ACE Content Entertainment</header><div class="no"><h1>' + (failed ? 'เปิดโปรไฟล์ไม่ได้ชั่วคราว' : 'ไม่พบโปรไฟล์นี้') + '</h1><p>' + (failed ? 'กรุณาสแกนใหม่อีกครั้ง' : 'QR นี้อาจถูกยกเลิกแล้ว ขอ QR ใหม่จากเจ้าของบัตร') + '</p></div></main>';
+  else {
+    var img = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(c.tt.image || '') ? c.tt.image : '';
+    var rows = [['รหัสพนักงาน', c.code], ['ทีม', c.team], ['ช่องทางติดต่อ', c.contact], ['TikTok ID', c.tiktok ? '@' + c.tiktok : ''], ['ชื่อ TikTok', c.tt.name]].filter(function (r) { return r[1]; });
+    var stats = [['ผู้ติดตาม', c.tt.followers], ['กำลังติดตาม', c.tt.following], ['ถูกใจ', c.tt.likes]].filter(function (r) { return r[1]; });
+    body = '<main><header>ACE Content Entertainment</header><div class="ph">' + esc(Array.from(c.name)[0]) + (img ? '<img src="' + img + '" alt="">' : '') + '</div><h1>' + esc(c.name) + '</h1><p class="ro">' + esc(c.role) + '</p>' +
+      (stats.length ? '<ul>' + stats.map(function (r) { return '<li><b>' + num(r[1]) + '</b>' + r[0] + '</li>'; }).join('') + '</ul>' : '') +
+      '<dl>' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      (c.tiktok ? '<a href="https://www.tiktok.com/@' + encodeURIComponent(c.tiktok) + '" target="_blank" rel="noopener noreferrer">เปิดโปรไฟล์ TikTok</a>' : '') + '</main>';
+  }
+  return HtmlService.createHtmlOutput('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap"><style>' +
+    '*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:20px 16px;background:#efe8fa;color:#2e1065;font:16px/1.5 "IBM Plex Sans Thai",sans-serif}main{max-width:420px;margin:0 auto;padding-bottom:22px;overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 18px 40px -24px rgba(46,16,101,.7);text-align:center}' +
+    'header{padding:18px 20px 74px;background:#4c1d95;color:#fff;font-weight:600}.ph{position:relative;display:grid;place-items:center;width:128px;height:128px;margin:-60px auto 12px;overflow:hidden;border:4px solid #fff;border-radius:50%;background:#ece2fb;color:#6d28d9;font-size:52px;font-weight:700}.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
+    'h1{margin:0;padding:0 20px;font-size:26px;line-height:1.3;overflow-wrap:anywhere}.ro{margin:2px 0 0;color:#6d28d9;font-weight:600}ul{display:flex;justify-content:center;gap:26px;margin:18px 0 0;padding:0;list-style:none;font-size:14px;color:#5b4a70}li b{display:block;font-size:20px;line-height:1.3;color:#2e1065}' +
+    'dl{margin:18px 20px 0;text-align:left}dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid #e9dff7}dt{flex:none;color:#5b4a70}dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}a{display:block;margin:16px 20px 0;padding:13px;border-radius:12px;background:#5b21b6;color:#fff;font-weight:600;text-decoration:none}.no{margin-top:-44px;padding:36px 20px 14px;border-radius:20px 20px 0 0;background:#fff}.no p{margin:8px 0 0;color:#5b4a70}' +
+    '</style></head><body>' + body + '</body></html>').setTitle(c ? c.name + ' - ACE' : 'ACE').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
 /** What the signed-in person may change on the card: {displayName, contact}. */
 function ttpCard_(user) {
   var p = featProfiles_()['USER|' + featKey_(user.username)] || {}, name = String(p.displayName || '').trim();

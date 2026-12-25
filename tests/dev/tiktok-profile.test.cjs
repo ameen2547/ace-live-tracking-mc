@@ -36,7 +36,9 @@ function load(web = {}) {
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, String(v)), deleteProperty: (k) => props.delete(k), getProperties: () => Object.fromEntries(props) }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k), getAll: () => ({}), putAll() {}, removeAll() {} }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
-    Utilities: { formatDate: (d, _z, p) => bangkok(d, p), getUuid: () => 'u', DigestAlgorithm: {}, computeDigest: () => [1], base64EncodeWebSafe: () => 'x', base64Encode: (b) => Buffer.from(b).toString('base64') },
+    Utilities: { formatDate: (d, _z, p) => bangkok(d, p), getUuid: () => 'u', DigestAlgorithm: {}, computeDigest: () => [1], base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'), computeHmacSha256Signature: (v, k) => require('node:crypto').createHmac('sha256', k).update(v).digest(), base64Encode: (b) => Buffer.from(b).toString('base64') },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/AKf-x_1/exec' }) },
+    HtmlService: { createHtmlOutput: (html) => { const o = { html, setTitle: () => o, addMetaTag: () => o }; return o; } },
     UrlFetchApp: { fetch(url, options) {
       assert.ok(options.timeoutSeconds <= 10); // the default is 6 minutes
       asked.push(url);
@@ -147,4 +149,20 @@ test('hourly run fetches active cards ahead of time, once, and skips disabled ac
   assert.equal(s.c.ttpPrefetch_(), 0);
   assert.equal(s.c.getTikTokProfile('jy.aaaa', false, 'jya').name, '=JyA');
   assert.equal(s.asked.length, n);
+});
+
+test('QR page: shows the card without sign-in, only for a valid code, and ends when the account is disabled', () => {
+  const s = load({ ...OK }), users = s.sheets.Admin_Users.rows;
+  s.c.getTikTokProfile('jy.aaaa', false, 'jya');
+  s.c.saveMyCard({ tiktokId: 'jy.aaaa', displayName: '<b>JyA</b>', contact: '081' }, 'jya');
+  const url = s.c.ttpCardUrl_({ username: 'jya', role: 'ADMIN' }), code = url.split('?card=')[1];
+  assert.match(url, /^https:\/\/script\.google\.com\/[A-Za-z0-9_.\/-]+\?card=[A-Za-z0-9_-]{16}$/);
+  assert.notEqual(code, s.c.ttpCardUrl_({ username: 'bob', role: 'ADMIN' }).split('?card=')[1]);
+  const html = s.c.doGet({ parameter: { card: code } }).html;
+  assert.ok(html.includes('&#60;b&#62;JyA') && !html.includes('<b>JyA') && html.includes('081') && html.includes('1,234') && html.includes('data:image/jpeg'));
+  assert.ok(!/jya/.test(html)); // no username
+  for (const bad of ['', 'jya', code.slice(0, 15) + (code[15] === 'A' ? 'B' : 'A'), '<script>']) assert.equal(s.c.ttpPublicCard_(bad), null);
+  assert.ok(s.c.doGet({ parameter: { card: 'jya' } }).html.includes('ไม่พบโปรไฟล์นี้'));
+  users[1][3] = 'DISABLED:MC';
+  assert.equal(s.c.ttpPublicCard_(code), null);
 });
