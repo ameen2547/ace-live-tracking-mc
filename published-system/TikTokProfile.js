@@ -7,10 +7,10 @@
  * the name when the profile page is refused; and unavatar.io, picture only (Script Property UNAVATAR_API_KEY raises its
  * limit). The page asks them at the same time, one call each, and shows the first answer. Every request has a short time limit, because
  * UrlFetchApp waits up to 6 minutes by default and TikTok sometimes leaves a request hanging.
- * Only public data is kept: name, bio, counts and picture.
+ * Only public data is kept: name, bio, counts, picture and the titles and views of up to 10 videos.
  */
 var TTP_SHEET_ = 'TikTok_Profiles';
-var TTP_HEAD_ = ['TikTok ID', 'Name', 'Bio', 'Followers', 'Fetched At', 'Source', 'Image 1', 'Image 2', 'Image 3', 'Image 4', 'Following', 'Likes'];
+var TTP_HEAD_ = ['TikTok ID', 'Name', 'Bio', 'Followers', 'Fetched At', 'Source', 'Image 1', 'Image 2', 'Image 3', 'Image 4', 'Following', 'Likes', 'More'];
 var TTP_CELL_ = 45000; // a sheet cell holds 50,000 characters
 var TTP_FRESH_MS_ = 7 * 24 * 60 * 60 * 1000;
 var TTP_WAIT_S_ = 6;
@@ -39,9 +39,9 @@ function ttpParsePage_(html) {
   return ttpFound_(user, stats, [user.avatarMedium, user.avatarThumb]);
 }
 
-function ttpFound_(user, stats, pictures) {
+function ttpFound_(user, stats, pictures, videos) {
   return { id: String(user.uniqueId), name: String(user.nickname || ''), bio: String(user.signature || ''),
-    followers: Number(stats.followerCount) || 0, following: Number(stats.followingCount) || 0, likes: Number(stats.heartCount) || 0,
+    followers: Number(stats.followerCount) || 0, following: Number(stats.followingCount) || 0, likes: Number(stats.heartCount) || 0, more: ttpMore_(user, stats, videos),
     pictures: pictures.filter(function (u) { return /^https:\/\/[a-z0-9.-]+\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg)\.com\//i.test(String(u || '')); }) };
 }
 
@@ -50,7 +50,7 @@ function ttpParseEmbed_(html) {
   var m = String(html).match(/<script[^>]*id="__FRONTITY_CONNECT_STATE__"[^>]*>([\s\S]*?)<\/script>/), data;
   if (!m) return null;
   try { data = JSON.parse(m[1]).source.data; } catch (e) { return null; }
-  for (var k in data) { var u = data[k] && data[k].userInfo; if (u && u.uniqueId) return ttpFound_(u, u, [u.avatarThumbUrl]); }
+  for (var k in data) { var u = data[k] && data[k].userInfo; if (u && u.uniqueId) return ttpFound_(u, u, [u.avatarThumbUrl], data[k].videoList); }
   return null;
 }
 
@@ -61,13 +61,32 @@ function ttpParseOembed_(text) {
   return at && o.author_name ? ttpFound_({ uniqueId: at[1], nickname: o.author_name }, {}, []) : null;
 }
 
+/** Everything else TikTok shows on a profile, as {key: value} without the empty ones. Pictures of videos are left out: their addresses expire in two days. */
+function ttpMore_(user, stats, videos) {
+  var more = {}, put = function (k, v) { if (v) more[k] = v; };
+  put('videos', Number(stats.videoCount) || 0); put('friends', Number(stats.friendCount) || 0);
+  put('joined', Number(user.createTime) || 0); put('verified', user.verified === true); put('priv', user.privateAccount === true);
+  put('lang', /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(user.language || '') ? user.language : '');
+  var link = String((user.bioLink && user.bioLink.link) || ''), sort = String((user.commerceUserInfo && user.commerceUserInfo.category) || '');
+  put('link', /^https?:\/\/[^\s"'<>]{3,300}$/i.test(link) ? link : /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s"'<>]*)?$/i.test(link) ? 'https://' + link : '');
+  put('category', sort.substring(0, 60));
+  var list = (Array.isArray(videos) ? videos : []).filter(function (v) { return v && /^\d{15,22}$/.test(String(v.id)) && !v.privateItem; }).slice(0, 10).map(function (v) {
+    return { id: String(v.id), title: String(v.desc || '').substring(0, 120), plays: Number(v.playCount) || 0, at: Math.floor(Number(v.id) / 4294967296) }; // a video ID starts with its time in seconds
+  }).sort(function (a, b) { return b.at - a.at; });
+  if (list.length) more.list = list;
+  return more;
+}
+
+/** Why a source gave nothing, shown to the person who asked: {tiktok: 'HTTP 403'}. Kept for this request only. */
+var ttpWhy_ = {};
+
 function ttpGet_(url, headers) {
   return UrlFetchApp.fetch(url, { muteHttpExceptions: true, timeoutSeconds: TTP_WAIT_S_, headers: headers || {} });
 }
 
 /** Asks one source ('tiktok', 'embed' or 'unavatar') for a TikTok ID already checked by featCleanTikTokId_. null = no answer. */
 function ttpFetch_(id, source) {
-  var out = { id: id, name: '', bio: '', followers: 0, following: 0, likes: 0, image: '', source: source };
+  var out = { id: id, name: '', bio: '', followers: 0, following: 0, likes: 0, more: {}, image: '', source: source };
   try {
     if (source === 'unavatar') {
       var key = featProps_().getProperty('UNAVATAR_API_KEY');
@@ -77,15 +96,15 @@ function ttpFetch_(id, source) {
         try {
           var page = ttpGet_('https://www.tiktok.com/' + path, { 'User-Agent': TTP_AGENT_, 'Accept-Language': 'en-US,en;q=0.9' });
           var got = page.getResponseCode() === 200 ? parse(page.getContentText()) : null;
-          if (!got) console.warn('TikTok ' + path.split('@')[0] + ': HTTP ' + page.getResponseCode() + ' without a profile');
+          if (!got) { ttpWhy_[path.split(/[@?/]/)[0] || 'tiktok'] = 'HTTP ' + page.getResponseCode(); console.warn('TikTok ' + path.split('@')[0] + ': HTTP ' + page.getResponseCode() + ' without a profile'); }
           return got;
-        } catch (e) { console.warn('TikTok ' + path.split('@')[0] + ': ' + e); return null; }
+        } catch (e) { ttpWhy_[path.split(/[@?/]/)[0] || 'tiktok'] = String((e && e.message) || e).substring(0, 80); console.warn('TikTok ' + path.split('@')[0] + ': ' + e); return null; }
       };
       var at = '@' + encodeURIComponent(id);
       var found = source === 'embed' ? ask('embed/' + at, ttpParseEmbed_) || ask('oembed?url=https://www.tiktok.com/' + at, ttpParseOembed_) : ask(at, ttpParsePage_);
       if (found && found.missing) return { missing: true };
       if (!found || found.id.toLowerCase() !== id.toLowerCase()) return null;
-      out.name = found.name; out.bio = found.bio; out.followers = found.followers; out.following = found.following; out.likes = found.likes;
+      out.name = found.name; out.bio = found.bio; out.followers = found.followers; out.following = found.following; out.likes = found.likes; out.more = found.more;
       try { for (var i = 0; i < found.pictures.length && !out.image; i++) out.image = ttpImage_(ttpGet_(found.pictures[i])); } catch (e) { console.warn('TikTok picture: ' + e); }
     }
   } catch (e) { console.warn(source + ': ' + e); }
@@ -102,8 +121,9 @@ function ttpRow_(sheet, id) {
 function ttpStored_(id) {
   var sheet = openAppSpreadsheet_().getSheetByName(TTP_SHEET_), row = ttpRow_(sheet, id);
   if (!row) return null;
-  var r = sheet.getRange(row, 1, 1, TTP_HEAD_.length).getValues()[0];
-  return { id: id, name: String(r[1]), bio: String(r[2]), followers: Number(r[3]) || 0, at: Number(new Date(r[4])) || 0, image: r.slice(6, 10).join(''), following: Number(r[10]) || 0, likes: Number(r[11]) || 0 };
+  var r = sheet.getRange(row, 1, 1, TTP_HEAD_.length).getValues()[0], more = null;
+  try { more = JSON.parse(r[12]); } catch (e) {}
+  return { id: id, name: String(r[1]), bio: String(r[2]), followers: Number(r[3]) || 0, at: Number(new Date(r[4])) || 0, image: r.slice(6, 10).join(''), following: Number(r[10]) || 0, likes: Number(r[11]) || 0, more: more || {}, full: !!more };
 }
 
 /** Stores what one source found; fields it does not have keep the stored value. Returns the stored result. */
@@ -118,10 +138,11 @@ function ttpSave_(p) {
       if (!p.name) p.name = old.name;
       if (!p.bio) p.bio = old.bio;
       ['followers', 'following', 'likes'].forEach(function (k) { if (!p[k]) p[k] = old[k]; });
+      for (var k in old.more) if (p.more[k] === undefined && !(p.source === 'tiktok' && k !== 'list')) p.more[k] = old.more[k];
     }
     var cells = [/^\d+$/.test(p.id) ? "'" + p.id : sheetText_(p.id), sheetText_(p.name.substring(0, 100)), sheetText_(p.bio.substring(0, 300)), p.followers, new Date(), p.source];
     for (var i = 0; i < 4; i++) cells.push(p.image.substr(i * TTP_CELL_, TTP_CELL_));
-    cells.push(p.following, p.likes);
+    cells.push(p.following, p.likes, p.source === 'unavatar' && !(old && old.full) ? '' : JSON.stringify(p.more));
     sheet.getRange(row || sheet.getLastRow() + 1, 1, 1, cells.length).setValues([cells]);
     return p;
   });
@@ -129,13 +150,13 @@ function ttpSave_(p) {
 
 /** Asks the sources in turn and stores what they give. null = no answer, {missing: true} = no such account. */
 function ttpAskAll_(id) {
-  var fresh = ttpFetch_(id, 'tiktok');
-  if (!fresh) {
-    fresh = ttpFetch_(id, 'embed');
-    if (fresh) fresh = ttpSave_(fresh);
-  }
-  if (!(fresh && (fresh.missing || (fresh.image && fresh.source !== 'embed')))) fresh = ttpFetch_(id, 'unavatar') || fresh;
-  return fresh && !fresh.missing ? ttpSave_(fresh) : fresh;
+  var best = ttpFetch_(id, 'tiktok'), next;
+  if (best && best.missing) return best;
+  if (best) best = ttpSave_(best);
+  next = ttpFetch_(id, 'embed'); // the only one with the videos
+  if (next && !next.missing) best = ttpSave_(next);
+  if (!best || !best.image) { next = ttpFetch_(id, 'unavatar'); if (next) best = ttpSave_(next); }
+  return best;
 }
 
 /** TikTok IDs of all active accounts, as their cards show them (Admin_Users first, then "vj mc all" by name). */
@@ -151,15 +172,15 @@ function ttpCardIds_() {
 
 /**
  * Runs with the hourly trigger: fetches the cards before anyone opens them. Takes IDs without a stored picture and name
- * first, then copies older than 5 days. At most 20 IDs and 90 seconds a run; an ID is tried again after 6 hours at the earliest.
+ * first, then copies older than a day. At most 20 IDs and 90 seconds a run; an ID is tried again after 6 hours at the earliest.
  */
 function ttpPrefetch_() {
   var start = Date.now(), cache = CacheService.getScriptCache(), sheet = openAppSpreadsheet_().getSheetByName(TTP_SHEET_), kept = {}, done = 0;
-  if (sheet && sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues().forEach(function (r) {
-    kept[String(r[0]).trim().toLowerCase()] = r[1] && r[6] ? Number(new Date(r[4])) || 0 : 0;
+  if (sheet && sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, TTP_HEAD_.length).getValues().forEach(function (r) {
+    kept[String(r[0]).trim().toLowerCase()] = r[1] && r[6] && r[12] ? Number(new Date(r[4])) || 0 : 0;
   });
   var at = function (id) { return kept[id.toLowerCase()] || 0; };
-  ttpCardIds_().filter(function (id) { return start - at(id) > 5 * 24 * 3600000; }).sort(function (a, b) { return at(a) - at(b); }).some(function (id) {
+  ttpCardIds_().filter(function (id) { return start - at(id) > 24 * 3600000; }).sort(function (a, b) { return at(a) - at(b); }).some(function (id) {
     if (done >= 20 || Date.now() - start > 90000) return true;
     var key = 'ttp_pre_' + id.toLowerCase();
     if (cache.get(key)) return false;
@@ -183,10 +204,10 @@ function getTikTokProfile(tiktokId, from, sessionToken) {
     if (!id) throw new Error('กรุณาใส่ TikTok ID');
     var asked = from === 'tiktok' || from === 'embed' || from === 'unavatar';
     var cache = CacheService.getScriptCache(), missKey = 'ttp_miss_' + id.toLowerCase(), miss = '';
-    var answer = function (p, stale) { return { success: true, id: id, found: true, stale: !!stale, name: p.name, bio: p.bio, followers: p.followers, following: p.following, likes: p.likes, image: p.image }; };
+    var answer = function (p, stale) { return { success: true, id: id, found: true, stale: !!stale, name: p.name, bio: p.bio, followers: p.followers, following: p.following, likes: p.likes, more: p.more, image: p.image, why: ttpWhy_ }; };
     var old = asked ? null : ttpStored_(id);
     if (from === 'stored') return old ? answer(old) : { success: true, id: id, found: false };
-    if (old && old.image && Date.now() - old.at < (old.name ? TTP_FRESH_MS_ : 3600000)) return answer(old);
+    if (old && old.image && Date.now() - old.at < (old.name && old.full ? TTP_FRESH_MS_ : 3600000)) return answer(old);
     if (!asked) miss = cache.get(missKey) || '';
     if (!miss) {
       var rateKey = 'ttp_rate_' + String(user.username).toLowerCase(), used = Number(cache.get(rateKey) || 0);
@@ -199,7 +220,7 @@ function getTikTokProfile(tiktokId, from, sessionToken) {
     }
     if (asked) old = ttpStored_(id);
     if (old) return answer(old, true);
-    return { success: true, id: id, found: false, missing: miss === 'missing' };
+    return { success: true, id: id, found: false, missing: miss === 'missing', why: ttpWhy_ };
   });
 }
 
@@ -243,18 +264,22 @@ function ttpCardPage_(code) {
   if (!c) body = '<main><header>ACE Content Entertainment</header><div class="no"><h1>' + (failed ? 'เปิดโปรไฟล์ไม่ได้ชั่วคราว' : 'ไม่พบโปรไฟล์นี้') + '</h1><p>' + (failed ? 'กรุณาสแกนใหม่อีกครั้ง' : 'QR นี้อาจถูกยกเลิกแล้ว ขอ QR ใหม่จากเจ้าของบัตร') + '</p></div></main>';
   else {
     var img = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(c.tt.image || '') ? c.tt.image : '';
-    var rows = [['รหัสพนักงาน', c.code], ['ทีม', c.team], ['ช่องทางติดต่อ', c.contact], ['TikTok ID', c.tiktok ? '@' + c.tiktok : ''], ['ชื่อ TikTok', c.tt.name]].filter(function (r) { return r[1]; });
-    var stats = [['ผู้ติดตาม', c.tt.followers], ['กำลังติดตาม', c.tt.following], ['ถูกใจ', c.tt.likes]].filter(function (r) { return r[1]; });
+    var more = c.tt.more || {}, day = function (s) { return Utilities.formatDate(new Date(s * 1000), 'Asia/Bangkok', 'dd/MM/yyyy'); };
+    var rows = [['รหัสพนักงาน', c.code], ['ทีม', c.team], ['ช่องทางติดต่อ', c.contact], ['TikTok ID', c.tiktok ? '@' + c.tiktok : ''], ['ชื่อ TikTok', c.tt.name ? c.tt.name + (more.verified ? ' ✓' : '') : ''], ['เปิดบัญชีเมื่อ', more.joined ? day(more.joined) : ''], ['ประเภท', more.category]].filter(function (r) { return r[1]; });
+    var stats = [['ผู้ติดตาม', c.tt.followers], ['กำลังติดตาม', c.tt.following], ['ถูกใจ', c.tt.likes], ['วิดีโอ', more.videos], ['เพื่อน', more.friends]].filter(function (r) { return r[1]; });
     body = '<main><header>ACE Content Entertainment</header><div class="ph">' + esc(Array.from(c.name)[0]) + (img ? '<img src="' + img + '" alt="">' : '') + '</div><h1>' + esc(c.name) + '</h1><p class="ro">' + esc(c.role) + '</p>' +
       (stats.length ? '<ul>' + stats.map(function (r) { return '<li><b>' + num(r[1]) + '</b>' + r[0] + '</li>'; }).join('') + '</ul>' : '') +
       '<dl>' + rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      (c.tt.bio ? '<h2>แนะนำตัวบน TikTok</h2><p class="bio">' + esc(c.tt.bio) + '</p>' : '') +
+      (more.link ? '<p class="bio"><a class="ln" href="' + esc(more.link) + '" target="_blank" rel="noopener noreferrer">' + esc(more.link.replace(/^https?:\/\/(www\.)?/i, '')) + '</a></p>' : '') +
+      (more.list ? '<h2>วิดีโอล่าสุด</h2><ol>' + more.list.map(function (v) { return '<li><a class="ln" href="https://www.tiktok.com/@' + encodeURIComponent(c.tiktok) + '/video/' + v.id + '" target="_blank" rel="noopener noreferrer">' + (esc(v.title) || 'วิดีโอ') + '</a><span>' + num(v.plays) + ' วิว · ' + day(v.at) + '</span></li>'; }).join('') + '</ol>' : '') +
       (c.tiktok ? '<a href="https://www.tiktok.com/@' + encodeURIComponent(c.tiktok) + '" target="_blank" rel="noopener noreferrer">เปิดโปรไฟล์ TikTok</a>' : '') + '</main>';
   }
   return HtmlService.createHtmlOutput('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap"><style>' +
     '*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:20px 16px;background:#efe8fa;color:#2e1065;font:16px/1.5 "IBM Plex Sans Thai",sans-serif}main{max-width:420px;margin:0 auto;padding-bottom:22px;overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 18px 40px -24px rgba(46,16,101,.7);text-align:center}' +
     'header{padding:18px 20px 74px;background:#4c1d95;color:#fff;font-weight:600}.ph{position:relative;display:grid;place-items:center;width:128px;height:128px;margin:-60px auto 12px;overflow:hidden;border:4px solid #fff;border-radius:50%;background:#ece2fb;color:#6d28d9;font-size:52px;font-weight:700}.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
-    'h1{margin:0;padding:0 20px;font-size:26px;line-height:1.3;overflow-wrap:anywhere}.ro{margin:2px 0 0;color:#6d28d9;font-weight:600}ul{display:flex;justify-content:center;gap:26px;margin:18px 0 0;padding:0;list-style:none;font-size:14px;color:#5b4a70}li b{display:block;font-size:20px;line-height:1.3;color:#2e1065}' +
-    'dl{margin:18px 20px 0;text-align:left}dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid #e9dff7}dt{flex:none;color:#5b4a70}dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}a{display:block;margin:16px 20px 0;padding:13px;border-radius:12px;background:#5b21b6;color:#fff;font-weight:600;text-decoration:none}.no{margin-top:-44px;padding:36px 20px 14px;border-radius:20px 20px 0 0;background:#fff}.no p{margin:8px 0 0;color:#5b4a70}' +
+    'h1{margin:0;padding:0 20px;font-size:26px;line-height:1.3;overflow-wrap:anywhere}.ro{margin:2px 0 0;color:#6d28d9;font-weight:600}h2{margin:22px 20px 6px;font-size:16px;text-align:left}.bio{margin:0 20px;text-align:left;white-space:pre-line;overflow-wrap:anywhere}ol{margin:0 20px;padding:0;list-style:none;text-align:left}ol li{padding:10px 0;border-top:1px solid #e9dff7}ol span{display:block;font-size:14px;color:#5b4a70}ul{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px;margin:18px 0 0;padding:0;list-style:none;font-size:14px;color:#5b4a70}li b{display:block;font-size:20px;line-height:1.3;color:#2e1065}' +
+    'dl{margin:18px 20px 0;text-align:left}dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid #e9dff7}dt{flex:none;color:#5b4a70}dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}a{display:block;margin:16px 20px 0;padding:13px;border-radius:12px;background:#5b21b6;color:#fff;font-weight:600;text-decoration:none}a.ln{display:inline;margin:0;padding:0;background:none;color:#5b21b6;text-decoration:underline;overflow-wrap:anywhere}.no{margin-top:-44px;padding:36px 20px 14px;border-radius:20px 20px 0 0;background:#fff}.no p{margin:8px 0 0;color:#5b4a70}' +
     '</style></head><body>' + body + '</body></html>').setTitle(c ? c.name + ' - ACE' : 'ACE').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

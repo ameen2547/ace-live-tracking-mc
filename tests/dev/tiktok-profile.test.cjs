@@ -69,7 +69,9 @@ test('TikTok refuses the server: unavatar, then the older copy, and a miss is no
   const via = load({ 'https://www.tiktok.com/': 'please wait', 'https://unavatar.io/': JPEG });
   assert.match(via.c.getTikTokProfile('jy.aaaa', false, 'jya').image, /^data:image\/jpeg/);
   const none = load();
-  assert.deepEqual({ ...none.c.getTikTokProfile('jy.aaaa', false, 'jya') }, { success: true, id: 'jy.aaaa', found: false, missing: false });
+  const { why, ...nothing } = none.c.getTikTokProfile('jy.aaaa', false, 'jya');
+  assert.deepEqual(nothing, { success: true, id: 'jy.aaaa', found: false, missing: false });
+  assert.equal(why.tiktok, 'HTTP 503');
   const n = none.asked.length;
   none.c.getTikTokProfile('jy.aaaa', false, 'jya');
   assert.equal(none.asked.length, n);
@@ -165,4 +167,24 @@ test('QR page: shows the card without sign-in, only for a valid code, and ends w
   assert.ok(s.c.doGet({ parameter: { card: 'jya' } }).html.includes('ไม่พบโปรไฟล์นี้'));
   users[1][3] = 'DISABLED:MC';
   assert.equal(s.c.ttpPublicCard_(code), null);
+});
+
+test('all public details: page and embed page add up, survive a refresh, and a refused source says why', () => {
+  const user = { ...jya, createTime: 1702226806, verified: true, language: 'th', bioLink: { link: 'https://www.instagram.com/jya' } };
+  const html = page(user).replace('"followerCount":1234', '"followerCount":1234,"videoCount":27,"friendCount":932');
+  const embed = `<script id="__FRONTITY_CONNECT_STATE__">${JSON.stringify({ source: { data: { x: { userInfo: { uniqueId: 'jy.aaaa', nickname: 'JyA' }, videoList: [{ id: '7300000000000000000', desc: 'old', playCount: 1 }, { id: '7708676039291030804', desc: '<b>new', playCount: 7148 }, { id: '7708676039291030805', privateItem: true }, { id: 'x' }] } } } })}</script>`;
+  const s = load({ 'https://www.tiktok.com/@jy.aaaa': html, 'https://www.tiktok.com/embed/': embed, 'https://p16.tiktokcdn.com/': JPEG });
+  const m = s.c.getTikTokProfile('jy.aaaa', false, 'jya').more;
+  assert.deepEqual([m.videos, m.friends, m.joined, m.verified, m.lang, m.link], [27, 932, 1702226806, true, 'th', 'https://www.instagram.com/jya']);
+  assert.deepEqual(Array.from(m.list, (v) => [v.title, v.plays]), [['<b>new', 7148], ['old', 1]]);
+  assert.equal(new Date(m.list[0].at * 1000).toISOString().slice(0, 10), '2026-11-16');
+  s.c.getTikTokProfile('jy.aaaa', 'tiktok', 'jya');
+  const kept = s.c.getTikTokProfile('jy.aaaa', 'stored', 'jya');
+  assert.equal(kept.more.list.length, 2);
+  assert.equal(kept.name, '=JyA');
+  s.c.saveMyCard({ tiktokId: 'jy.aaaa' }, 'jya');
+  const out = s.c.doGet({ parameter: { card: s.c.ttpCardCode_('jya') } }).html;
+  assert.ok(out.includes('&#60;b&#62;new') && out.includes('7,148') && out.includes('/video/7708676039291030804') && out.includes('instagram.com/jya'));
+  assert.equal(load({ 'https://www.tiktok.com/': page({ ...jya, bioLink: { link: 'javascript:alert(1)' } }), 'https://p16.tiktokcdn.com/': JPEG }).c.getTikTokProfile('jy.aaaa', false, 'jya').more.link, undefined);
+  assert.equal(load().c.getTikTokProfile('jy.aaaa', 'tiktok', 'jya').why.tiktok, 'HTTP 503');
 });

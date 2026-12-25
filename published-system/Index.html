@@ -10475,7 +10475,7 @@ function featRenderMyProfile() {
       (C && C.qr ? C.qr(me.qr, function () { if (featState.dir && featState.dir.me === me) featRenderMyProfile(); }) : '') +
       '<div class="fp-hero-actions"><button type="button" class="feat-btn primary" onclick="featEditProfile(\'USER\',' + featJs(me.key) + ')"><i class="fa-solid fa-pen"></i> แก้ไขโปรไฟล์</button>' +
         '<button type="button" class="feat-btn" onclick="switchNavPage(\'changePassword\')"><i class="fa-solid fa-key"></i> เปลี่ยนรหัสผ่าน</button></div>' +
-    '</div>';
+    '</div>' + (C && C.detail ? '<div style="padding:0 24px 20px">' + C.detail(tt) + '</div>' : '');
 }
 function featJs(v) { return JSON.stringify(String(v)).replace(/"/g, '&quot;'); }
 function featProfileTab(tab) {
@@ -18024,13 +18024,13 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
    rejects new style tags. */
 (function () {
   var T = {
-    th: { edit: 'แก้ไข', editT: 'แก้ไขข้อมูลบนบัตร', pull: 'ดึงข้อมูล', pulling: 'กำลังดึงจาก TikTok...', qr: 'QR โปรไฟล์', qrS: 'สแกนดูโปรไฟล์', qrHow: 'สแกนด้วยกล้องมือถือเพื่อดูโปรไฟล์เต็ม ไม่ต้องล็อกอิน', qrOpen: 'เปิดหน้าโปรไฟล์', ttName: 'ชื่อ TikTok', following: 'กำลังติดตาม', likes: 'ถูกใจ', follow: 'ผู้ติดตาม', noAcc: 'ไม่พบบัญชี TikTok นี้ ตรวจตัวสะกดอีกครั้ง', noPull: 'TikTok ยังไม่ตอบ บันทึกไว้ก่อนได้ ระบบจะลองดึงรูปใหม่ภายหลัง', stale: 'TikTok ยังไม่ตอบ แสดงข้อมูลที่ดึงไว้ล่าสุด', cName: 'ชื่อบนบัตร', useTt: 'ใช้ชื่อจาก TikTok', contact: 'ช่องทางติดต่อ', contactPh: 'เบอร์โทร หรือ LINE ID', fixed: 'ชื่อในระบบและรหัสพนักงานใช้จับคู่กับตารางงาน จึงแก้ได้เฉพาะผู้ดูแล', sysName: 'ชื่อในระบบ', save: 'บันทึก', saving: 'กำลังบันทึก...', cancel: 'ยกเลิก', badId: 'TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2–24 ตัว', saved: 'บันทึกข้อมูลบนบัตรแล้ว',
+    th: { edit: 'แก้ไข', editT: 'แก้ไขข้อมูลบนบัตร', pull: 'ดึงข้อมูล', pulling: 'กำลังดึงจาก TikTok...', qr: 'QR โปรไฟล์', qrS: 'สแกนดูโปรไฟล์', qrHow: 'สแกนด้วยกล้องมือถือเพื่อดูโปรไฟล์เต็ม ไม่ต้องล็อกอิน', qrOpen: 'เปิดหน้าโปรไฟล์', videos: 'วิดีโอ', friends: 'เพื่อน', joined: 'เปิดบัญชีเมื่อ', cat: 'ประเภท', priv: 'บัญชีส่วนตัว', yes: 'ใช่', bio: 'แนะนำตัวบน TikTok', latest: 'วิดีโอล่าสุด', video: 'วิดีโอ', views: 'วิว', noName: 'ยังไม่ได้ชื่อจาก TikTok', ttName: 'ชื่อ TikTok', following: 'กำลังติดตาม', likes: 'ถูกใจ', follow: 'ผู้ติดตาม', noAcc: 'ไม่พบบัญชี TikTok นี้ ตรวจตัวสะกดอีกครั้ง', noPull: 'TikTok ยังไม่ตอบ บันทึกไว้ก่อนได้ ระบบจะลองดึงรูปใหม่ภายหลัง', stale: 'TikTok ยังไม่ตอบ แสดงข้อมูลที่ดึงไว้ล่าสุด', cName: 'ชื่อบนบัตร', useTt: 'ใช้ชื่อจาก TikTok', contact: 'ช่องทางติดต่อ', contactPh: 'เบอร์โทร หรือ LINE ID', fixed: 'ชื่อในระบบและรหัสพนักงานใช้จับคู่กับตารางงาน จึงแก้ได้เฉพาะผู้ดูแล', sysName: 'ชื่อในระบบ', save: 'บันทึก', saving: 'กำลังบันทึก...', cancel: 'ยกเลิก', badId: 'TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2–24 ตัว', saved: 'บันทึกข้อมูลบนบัตรแล้ว',
       home: 'หน้าแรก', card: 'บัตรพนักงาน', nowTeam: 'วันนี้อยู่ทีม', nowDay: 'วันนี้', monthW: 'ทำงานเดือนนี้', unset: 'ยังไม่ระบุ', code: 'รหัสพนักงาน', mine: 'ตารางงานของฉัน', duty: 'MC เข้างานรายวัน', W: 'ทำงาน', O: 'หยุด', L: 'ลา', H: 'วันหยุด', dw: 'วัน', hr: 'ชม.', team: 'ทีม', people: 'คน',
       legend: '✓ ทำงาน · – หยุด · ล ลา · H วันหยุด · แตะวันที่เพื่อดูรายละเอียด', legendDuty: 'ตัวเลขคือจำนวน MC ที่เข้างาน · แตะวันที่เพื่อดูว่าใครอยู่ทีมไหน', until: 'มีข้อมูลถึงวันที่ {d}', none: 'ยังไม่มีข้อมูลของวันนี้', pend: 'OT รออนุมัติ', holWork: 'ทำงานวันหยุด', edited: 'แก้ไขโดยแอดมินใน ACE WORK', norow: 'ยังไม่มีชื่อคุณในแถว MC ของเดือนนี้', hols: 'วันหยุดเดือนนี้', today: 'วันนี้', onDuty: 'MC เข้างาน', prev: 'เดือนก่อน', next: 'เดือนถัดไป', load: 'กำลังโหลด...', retry: 'ลองใหม่', close: 'ปิด', noCode: 'ยังไม่มี', m: 'ล' },
-    en: { edit: 'Edit', editT: 'Edit my card', pull: 'Get profile', pulling: 'Getting it from TikTok...', qr: 'Profile QR', qrS: 'Scan for profile', qrHow: 'Scan with a phone camera to see the full profile, no sign-in needed', qrOpen: 'Open profile page', ttName: 'TikTok name', following: 'following', likes: 'likes', follow: 'followers', noAcc: 'No TikTok account with this ID. Check the spelling.', noPull: 'TikTok is not answering. You can save now; the picture will be tried again later.', stale: 'TikTok is not answering. Showing the last copy.', cName: 'Name on card', useTt: 'Use TikTok name', contact: 'Contact', contactPh: 'Phone or LINE ID', fixed: 'Your system name and employee ID are matched with the schedule, so only an admin can change them.', sysName: 'System name', save: 'Save', saving: 'Saving...', cancel: 'Cancel', badId: 'TikTok IDs use a-z, 0-9, _ and . (2–24 characters)', saved: 'Card saved',
+    en: { edit: 'Edit', editT: 'Edit my card', pull: 'Get profile', pulling: 'Getting it from TikTok...', qr: 'Profile QR', qrS: 'Scan for profile', qrHow: 'Scan with a phone camera to see the full profile, no sign-in needed', qrOpen: 'Open profile page', videos: 'videos', friends: 'friends', joined: 'Joined', cat: 'Category', priv: 'Private account', yes: 'yes', bio: 'TikTok bio', latest: 'Latest videos', video: 'Video', views: 'views', noName: 'No name from TikTok yet', ttName: 'TikTok name', following: 'following', likes: 'likes', follow: 'followers', noAcc: 'No TikTok account with this ID. Check the spelling.', noPull: 'TikTok is not answering. You can save now; the picture will be tried again later.', stale: 'TikTok is not answering. Showing the last copy.', cName: 'Name on card', useTt: 'Use TikTok name', contact: 'Contact', contactPh: 'Phone or LINE ID', fixed: 'Your system name and employee ID are matched with the schedule, so only an admin can change them.', sysName: 'System name', save: 'Save', saving: 'Saving...', cancel: 'Cancel', badId: 'TikTok IDs use a-z, 0-9, _ and . (2–24 characters)', saved: 'Card saved',
       home: 'Home', card: 'Employee card', nowTeam: 'Team today', nowDay: 'Today', monthW: 'Worked this month', unset: 'Not set yet', code: 'Employee ID', mine: 'My schedule', duty: 'MCs on duty by day', W: 'Worked', O: 'Off', L: 'Leave', H: 'Holiday', dw: 'days', hr: 'hrs', team: 'Team', people: 'people',
       legend: '✓ worked · – off · L leave · H holiday · tap a day for details', legendDuty: 'Numbers are MCs on duty · tap a day to see who runs each team', until: 'Data up to day {d}', none: 'No data for this day yet', pend: 'OT waiting for approval', holWork: 'Worked on a holiday', edited: 'Corrected by an admin in ACE WORK', norow: 'Your name is not in this month’s MC rows yet', hols: 'Holidays this month', today: 'Today', onDuty: 'MCs on duty', prev: 'Previous month', next: 'Next month', load: 'Loading...', retry: 'Try again', close: 'Close', noCode: 'Not set', m: 'L' },
-    zh: { edit: '编辑', editT: '编辑员工卡', pull: '获取资料', pulling: '正在从 TikTok 获取...', qr: '个人资料二维码', qrS: '扫码看资料', qrHow: '用手机相机扫码查看完整资料，无需登录', qrOpen: '打开资料页', ttName: 'TikTok 名称', following: '关注', likes: '获赞', follow: '粉丝', noAcc: '找不到该 TikTok 账号，请检查拼写', noPull: 'TikTok 暂无响应，可先保存，稍后会自动重试', stale: 'TikTok 暂无响应，显示上次获取的资料', cName: '卡上姓名', useTt: '使用 TikTok 名称', contact: '联系方式', contactPh: '电话或 LINE ID', fixed: '系统名称和员工编号用于匹配排班，只有管理员可以修改', sysName: '系统名称', save: '保存', saving: '保存中...', cancel: '取消', badId: 'TikTok ID 只能使用 a-z、0-9、_ 和 .，长度 2–24', saved: '员工卡已保存',
+    zh: { edit: '编辑', editT: '编辑员工卡', pull: '获取资料', pulling: '正在从 TikTok 获取...', qr: '个人资料二维码', qrS: '扫码看资料', qrHow: '用手机相机扫码查看完整资料，无需登录', qrOpen: '打开资料页', videos: '视频', friends: '好友', joined: '注册时间', cat: '类别', priv: '私密账号', yes: '是', bio: 'TikTok 简介', latest: '最新视频', video: '视频', views: '次观看', noName: '尚未获取 TikTok 名称', ttName: 'TikTok 名称', following: '关注', likes: '获赞', follow: '粉丝', noAcc: '找不到该 TikTok 账号，请检查拼写', noPull: 'TikTok 暂无响应，可先保存，稍后会自动重试', stale: 'TikTok 暂无响应，显示上次获取的资料', cName: '卡上姓名', useTt: '使用 TikTok 名称', contact: '联系方式', contactPh: '电话或 LINE ID', fixed: '系统名称和员工编号用于匹配排班，只有管理员可以修改', sysName: '系统名称', save: '保存', saving: '保存中...', cancel: '取消', badId: 'TikTok ID 只能使用 a-z、0-9、_ 和 .，长度 2–24', saved: '员工卡已保存',
       home: '首页', card: '员工卡', nowTeam: '今日团队', nowDay: '今天', monthW: '本月上班', unset: '尚未填写', code: '员工编号', mine: '我的排班', duty: '每日当班 MC', W: '上班', O: '休息', L: '请假', H: '假日', dw: '天', hr: '小时', team: '团队', people: '人',
       legend: '✓ 上班 · – 休息 · 假 请假 · H 假日 · 点按日期查看详情', legendDuty: '数字为当班 MC 人数 · 点按日期查看各团队 MC', until: '数据截至 {d} 日', none: '当天暂无数据', pend: '待审批加班', holWork: '假日上班', edited: '管理员已在 ACE WORK 更正', norow: '本月 MC 行中还没有您的名字', hols: '本月假日', today: '今天', onDuty: '当班 MC', prev: '上个月', next: '下个月', load: '加载中...', retry: '重试', close: '关闭', noCode: '未设置', m: '假' }
   };
@@ -18137,7 +18137,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     }).join('');
   }
   /* TikTok picture: the server keeps a copy (getTikTokProfile), the browser remembers it for 12 hours. */
-  var ttWait = [], TT = {}, TT_KEY = 'ace_tt_card_v2', TT_MS = 12 * 3600e3;
+  var ttWait = [], TT = {}, TT_KEY = 'ace_tt_card_v3', TT_MS = 12 * 3600e3;
   var ID_OK = /^[A-Za-z0-9_.]{2,24}$/, IMG_OK = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
   function ttImg(r) { return r && IMG_OK.test(r.image || '') ? r.image : ''; }
   function ttPic(r) { return ttImg(r) || (r && /^https:\/\/unavatar\.io\/tiktok\/[A-Za-z0-9_.]+\?fallback=false$/.test(r.web || '') ? r.web : ''); }
@@ -18149,7 +18149,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     if (!ID_OK.test(id || '')) return '';
     var key = id.toLowerCase(), r = TT[key];
     if (!r) {
-      try { var c = JSON.parse(localStorage.getItem(TT_KEY) || 'null'); if (c && c.id === key && Date.now() - c.t < (c.r.name ? TT_MS : 6e5)) r = TT[key] = c.r; } catch (e) {}
+      try { var c = JSON.parse(localStorage.getItem(TT_KEY) || 'null'); if (c && c.id === key && Date.now() - c.t < (c.r.name && c.r.more ? TT_MS : 6e5)) r = TT[key] = c.r; } catch (e) {}
     }
     if (!r) {
       var arrived = function () { ttWait.splice(0).forEach(function (f) { f(); }); render(); };
@@ -18162,12 +18162,26 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     // No stored copy: this browser asks once itself, which can work when the server is refused.
     return '<img src="' + (ttImg(r) || 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false') + '" alt="" onerror="this.remove()">';
   }
-  /** The name on TikTok and its counts, once known: [[label, value]]. The bio is left out: people put phone and payment numbers in it. */
+  /** The name on TikTok, its counts and the rest, once known: [[label, value]]. The first two are shown on the card. */
   function ttFacts(id) {
     var r = TT[String(id || '').replace(/^@/, '').toLowerCase()];
     if (!r || !r.found) return [];
-    return [[t('ttName'), r.name], [t('follow'), r.followers], [t('following'), r.following], [t('likes'), r.likes]].filter(function (x) { return x[1]; })
+    var m = r.more || {};
+    return [[t('ttName'), r.name ? r.name + (m.verified ? ' ✓' : '') : ''], [t('follow'), r.followers], [t('following'), r.following], [t('likes'), r.likes], [t('videos'), m.videos], [t('friends'), m.friends], [t('joined'), m.joined ? ttDay(m.joined) : ''], [t('cat'), m.category], [t('priv'), m.priv ? t('yes') : '']].filter(function (x) { return x[1]; })
       .map(function (x) { return [x[0], typeof x[1] === 'number' ? x[1].toLocaleString() : x[1]]; });
+  }
+  function ttDay(s) { return new Date(s * 1000).toLocaleDateString({ th: 'th-TH', en: 'en-GB', zh: 'zh-CN' }[lang()], { day: 'numeric', month: 'short', year: 'numeric' }); }
+  /** Bio, link and latest videos as HTML, '' while unknown. */
+  function ttDetail(id) {
+    id = String(id || '').replace(/^@/, '');
+    var r = TT[id.toLowerCase()], m = (r && r.more) || {}, link = /^https?:\/\/[^\s"'<>]+$/i.test(m.link || '') ? m.link : '';
+    if (!r || !r.found || !(r.bio || link || (m.list || []).length)) return '';
+    css();
+    var a = function (href, text) { return '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + '</a>'; };
+    return '<div class="ah-more ace-av-skip" data-no-i18n>' + (r.bio ? '<h4>' + t('bio') + '</h4><p>' + esc(r.bio) + '</p>' : '') + (link ? '<p>' + a(link, link.replace(/^https?:\/\/(www\.)?/i, '')) + '</p>' : '') +
+      ((m.list || []).length ? '<h4>' + t('latest') + '</h4><ol>' + m.list.map(function (v) {
+        return /^\d+$/.test(v.id) ? '<li>' + a('https://www.tiktok.com/@' + id + '/video/' + v.id, v.title || t('video')) + '<span>' + Number(v.plays).toLocaleString() + ' ' + t('views') + ' · ' + esc(ttDay(v.at)) + '</span></li>' : '';
+      }).join('') + '</ol>' : '') + '</div>';
   }
   /** p = {name, tiktok, code, displayName, contact}; username only for another person's card (SUPER_ADMIN). */
   function editCard(p, username, saved) {
@@ -18183,29 +18197,32 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       '<p class="ah-err" role="alert"></p><div class="ah-act"><button type="button" data-x>' + t('cancel') + '</button><button type="button" class="pri" data-f="save">' + t('save') + '</button></div></div>');
     var q = function (s) { return d.querySelector(s); }, box = q('.ah-tt'), err = q('.ah-err'), nameBtn = q('[data-f="name"]'), saveBtn = q('[data-f="save"]'), pullBtn = q('[data-f="pull"]');
     var ttId = function () { return q('#ahTt').value.trim().replace(/^@+/, ''); };
-    var show = function (r) {
+    var why = {}, show = function (r) {
       tt = r && r.found ? r : null; nameBtn.disabled = !(tt && tt.name);
-      box.innerHTML = !r || r.wait ? '' : !r.found ? '<span>' + t(r.missing ? 'noAcc' : 'noPull') + '</span>' :
-        (ttPic(r) ? '<img src="' + ttPic(r) + '" alt="">' : '') + '<div><b class="ace-av-skip">' + esc(r.name || '@' + r.id) + '</b><span>@' + esc(r.id) + (r.followers ? ' · ' + r.followers.toLocaleString() + ' ' + t('follow') : '') + '</span>' + (r.stale ? '<span>' + t('stale') + '</span>' : '') + '</div>';
+      box.innerHTML = !r || r.wait ? '' : !r.found ? '<span>' + t(r.missing ? 'noAcc' : 'noPull') + reasons() + '</span>' :
+        (ttPic(r) ? '<img src="' + ttPic(r) + '" alt="">' : '') + '<div><b class="ace-av-skip">' + esc(r.name || '@' + r.id) + '</b><span>@' + esc(r.id) + (r.followers ? ' · ' + r.followers.toLocaleString() + ' ' + t('follow') : '') + '</span>' + (r.stale ? '<span>' + t('stale') + '</span>' : '') + (r.name ? '' : '<span>' + t('noName') + reasons() + '</span>') + '</div>';
     };
+    /** What each source answered, so that a screenshot of the dialog tells why nothing came. */
+    var reasons = function () { var l = Object.keys(why).map(function (k) { return k + ' ' + why[k]; }); return l.length ? '<br><small>' + esc(l.join(' · ')) + '</small>' : ''; };
     var asking = '';
     /* Asks the stored copy, TikTok and unavatar (server and this browser) at the same time and shows whatever comes first. */
     var pull = function () {
       var id = ttId(), n, left = 4, best = null, missing = false, timer; err.textContent = '';
       if (!ID_OK.test(id)) { err.textContent = t('badId'); return; }
       if (asking === id.toLowerCase()) return;
-      n = ++req; asking = id.toLowerCase(); show(null); pullBtn.disabled = true;
+      n = ++req; asking = id.toLowerCase(); why = {}; show(null); pullBtn.disabled = true;
       box.innerHTML = '<span><i class="fa-solid fa-spinner animate-spin"></i> ' + t('pulling') + '</span>';
       var over = function () { clearTimeout(timer); if (n === req) { asking = ''; pullBtn.disabled = false; } };
       var got = function (r) { // a later answer only adds to or refreshes the earlier one
         if (!r || !r.found || (r.stale && best)) return;
-        var b = best || {}; best = { success: true, id: r.id, found: true, stale: !!r.stale, name: r.name || b.name || '', bio: r.bio || b.bio || '', followers: r.followers || b.followers || 0, following: r.following || b.following || 0, likes: r.likes || b.likes || 0, image: ttImg(r) || b.image || '', web: r.web || b.web };
+        var b = best || {}; best = { success: true, id: r.id, found: true, stale: !!r.stale, name: r.name || b.name || '', bio: r.bio || b.bio || '', followers: r.followers || b.followers || 0, following: r.following || b.following || 0, likes: r.likes || b.likes || 0, more: Object.assign({}, b.more, r.more), image: ttImg(r) || b.image || '', web: r.web || b.web };
         ttKeep(id, best); if (n === req) show(best);
       };
       var end = function (r) {
         if (r && r.missing) missing = true;
+        if (r && r.why) Object.assign(why, r.why);
         got(r);
-        if (--left === 0 || (best && best.name && ttPic(best))) { over(); if (!best && n === req) show({ found: false, missing: missing }); }
+        if (--left === 0 || (best && best.name && ttPic(best))) { over(); if (n === req) show(best || { found: false, missing: missing }); }
       };
       timer = setTimeout(function () { if (!best && n === req) show({ found: false }); over(); }, 12000);
       ['stored', 'tiktok', 'embed', 'unavatar'].forEach(function (from) {
@@ -18246,7 +18263,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   function showQr(url) {
     dialog(t('qr'), '<div class="ah-qrb">' + ttQrSvg(url) + '<p>' + t('qrHow') + '</p><a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + t('qrOpen') + '</a></div>');
   }
-  window.aceCard = { qr: ttQr, showQr: showQr, picture: ttPicture, facts: ttFacts, edit: editCard, t: t };
+  window.aceCard = { qr: ttQr, showQr: showQr, picture: ttPicture, facts: ttFacts, detail: ttDetail, edit: editCard, t: t };
   function render() {
     var host = $('pageHome'); if (!host) return;
     var u = loggedUserInfo || {}, D = S.data, p = (D && D.profile) || { name: u.name || u.username || '' }, right;
@@ -18318,6 +18335,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       P + '.ah-lf{flex:none;width:112px;display:grid;gap:12px;align-content:start}' +
       '.ah-qr.ah-qr{display:block;width:112px;padding:4px 4px 6px;border:1px solid #d9caf0;border-radius:12px;background:#fff;color:#5b21b6;font-size:12px;font-weight:600;line-height:1.3;text-align:center;cursor:pointer}.ah-qr.ah-qr:hover{background:#f5f0fd}.ah-qr.ah-qr:focus-visible{outline:2px solid #7c3aed;outline-offset:2px}.ah-qr svg{display:block;width:100%;height:auto}.fp-hero-body .ah-qr{margin-top:14px}' +
       '.ah-qrb{display:grid;justify-items:center;gap:8px;padding:14px 0 6px;text-align:center;color:#2e1065}.ah-qrb svg{width:min(280px,70vw);height:auto}.ah-qrb p{margin:0;font-size:14px;color:#5b4a70}.ah-qrb a{margin-top:6px;padding:12px 20px;border-radius:11px;background:#5b21b6;color:#fff;font-size:14px;font-weight:600;text-decoration:none}' +
+      '.ah-more{width:100%;text-align:left;color:#2e1065;font-size:14px}.ah-more h4{margin:16px 0 4px;font-size:15px;font-weight:700}.ah-more p{margin:0;white-space:pre-line;overflow-wrap:anywhere}.ah-more a{color:#5b21b6;font-weight:600;text-decoration:underline;overflow-wrap:anywhere}.ah-more ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 24px;margin:0;padding:0;list-style:none}.ah-more li{padding:9px 0;border-top:1px solid #e9dff7}.ah-more span{display:block;font-size:13px;color:#5b4a70}' +
       '.ah-form{display:grid;gap:16px;padding-top:12px}.ah-form label{display:block;margin-bottom:6px;font-size:14px;font-weight:600;color:#2e1065}.ah-form input{width:100%;height:46px;padding:0 13px;border:1px solid #cdbbe8;border-radius:11px;background:#fff;color:#2e1065;font-size:16px}.ah-form input:focus{outline:2px solid #7c3aed;outline-offset:1px}' +
       '.ah-inrow{display:flex;gap:8px}.ah-inrow input{flex:1;min-width:0}.ah-form button{min-height:46px;padding:0 16px;border:1px solid #cdbbe8;border-radius:11px;background:#fff;color:#5b21b6;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}.ah-form button:hover{background:#f5f0fd}.ah-form button:disabled{opacity:.55;cursor:default}.ah-form button.pri{border-color:#5b21b6;background:#5b21b6;color:#fff}.ah-form button.pri:hover{background:#4c1d95}' +
       '.ah-tt{display:flex;align-items:center;gap:14px;margin-top:10px;padding:12px;border-radius:12px;background:#f6f1fd;font-size:14px;color:#4b3a6b}.ah-tt:empty{display:none}.ah-tt img{flex:none;width:64px;height:80px;border-radius:9px;object-fit:cover}.ah-tt b{display:block;font-size:16px;color:#2e1065;overflow-wrap:anywhere}.ah-tt span{display:block}' +

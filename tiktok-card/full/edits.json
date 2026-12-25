@@ -1,0 +1,194 @@
+{
+ "TikTokProfile.js": [
+  [
+   "'Following', 'Likes'];",
+   "'Following', 'Likes', 'More'];"
+  ],
+  [
+   "Only public data is kept: name, bio, counts and picture.",
+   "Only public data is kept: name, bio, counts, picture and the titles and views of up to 10 videos."
+  ],
+  [
+   "function ttpGet_(url, headers) {",
+   "/** Everything else TikTok shows on a profile, as {key: value} without the empty ones. Pictures of videos are left out: their addresses expire in two days. */\nfunction ttpMore_(user, stats, videos) {\n  var more = {}, put = function (k, v) { if (v) more[k] = v; };\n  put('videos', Number(stats.videoCount) || 0); put('friends', Number(stats.friendCount) || 0);\n  put('joined', Number(user.createTime) || 0); put('verified', user.verified === true); put('priv', user.privateAccount === true);\n  put('lang', /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(user.language || '') ? user.language : '');\n  var link = String((user.bioLink && user.bioLink.link) || ''), sort = String((user.commerceUserInfo && user.commerceUserInfo.category) || '');\n  put('link', /^https?:\\/\\/[^\\s\"'<>]{3,300}$/i.test(link) ? link : /^[a-z0-9-]+(\\.[a-z0-9-]+)+(\\/[^\\s\"'<>]*)?$/i.test(link) ? 'https://' + link : '');\n  put('category', sort.substring(0, 60));\n  var list = (Array.isArray(videos) ? videos : []).filter(function (v) { return v && /^\\d{15,22}$/.test(String(v.id)) && !v.privateItem; }).slice(0, 10).map(function (v) {\n    return { id: String(v.id), title: String(v.desc || '').substring(0, 120), plays: Number(v.playCount) || 0, at: Math.floor(Number(v.id) / 4294967296) }; // a video ID starts with its time in seconds\n  }).sort(function (a, b) { return b.at - a.at; });\n  if (list.length) more.list = list;\n  return more;\n}\n\n/** Why a source gave nothing, shown to the person who asked: {tiktok: 'HTTP 403'}. Kept for this request only. */\nvar ttpWhy_ = {};\n\nfunction ttpGet_(url, headers) {"
+  ],
+  [
+   "likes: Number(stats.heartCount) || 0,\n    pictures:",
+   "likes: Number(stats.heartCount) || 0, more: ttpMore_(user, stats, videos),\n    pictures:"
+  ],
+  [
+   "function ttpFound_(user, stats, pictures) {",
+   "function ttpFound_(user, stats, pictures, videos) {"
+  ],
+  [
+   "return ttpFound_(u, u, [u.avatarThumbUrl]); }",
+   "return ttpFound_(u, u, [u.avatarThumbUrl], data[k].videoList); }"
+  ],
+  [
+   "likes: 0, image: '', source: source };",
+   "likes: 0, more: {}, image: '', source: source };"
+  ],
+  [
+   "if (!got) console.warn('TikTok ' + path.split('@')[0] + ': HTTP ' + page.getResponseCode() + ' without a profile');",
+   "if (!got) { ttpWhy_[path.split(/[@?/]/)[0] || 'tiktok'] = 'HTTP ' + page.getResponseCode(); console.warn('TikTok ' + path.split('@')[0] + ': HTTP ' + page.getResponseCode() + ' without a profile'); }"
+  ],
+  [
+   "catch (e) { console.warn('TikTok ' + path.split('@')[0] + ': ' + e); return null; }",
+   "catch (e) { ttpWhy_[path.split(/[@?/]/)[0] || 'tiktok'] = String((e && e.message) || e).substring(0, 80); console.warn('TikTok ' + path.split('@')[0] + ': ' + e); return null; }"
+  ],
+  [
+   "out.likes = found.likes;",
+   "out.likes = found.likes; out.more = found.more;"
+  ],
+  [
+   "  var r = sheet.getRange(row, 1, 1, TTP_HEAD_.length).getValues()[0];\n",
+   "  var r = sheet.getRange(row, 1, 1, TTP_HEAD_.length).getValues()[0], more = null;\n  try { more = JSON.parse(r[12]); } catch (e) {}\n"
+  ],
+  [
+   "likes: Number(r[11]) || 0 };",
+   "likes: Number(r[11]) || 0, more: more || {}, full: !!more };"
+  ],
+  [
+   "['followers', 'following', 'likes'].forEach(function (k) { if (!p[k]) p[k] = old[k]; });",
+   "['followers', 'following', 'likes'].forEach(function (k) { if (!p[k]) p[k] = old[k]; });\n      for (var k in old.more) if (p.more[k] === undefined && !(p.source === 'tiktok' && k !== 'list')) p.more[k] = old.more[k];"
+  ],
+  [
+   "cells.push(p.following, p.likes);",
+   "cells.push(p.following, p.likes, p.source === 'unavatar' && !(old && old.full) ? '' : JSON.stringify(p.more));"
+  ],
+  [
+   "  var fresh = ttpFetch_(id, 'tiktok');\n  if (!fresh) {\n    fresh = ttpFetch_(id, 'embed');\n    if (fresh) fresh = ttpSave_(fresh);\n  }\n  if (!(fresh && (fresh.missing || (fresh.image && fresh.source !== 'embed')))) fresh = ttpFetch_(id, 'unavatar') || fresh;\n  return fresh && !fresh.missing ? ttpSave_(fresh) : fresh;\n",
+   "  var best = ttpFetch_(id, 'tiktok'), next;\n  if (best && best.missing) return best;\n  if (best) best = ttpSave_(best);\n  next = ttpFetch_(id, 'embed'); // the only one with the videos\n  if (next && !next.missing) best = ttpSave_(next);\n  if (!best || !best.image) { next = ttpFetch_(id, 'unavatar'); if (next) best = ttpSave_(next); }\n  return best;\n"
+  ],
+  [
+   "first, then copies older than 5 days.",
+   "first, then copies older than a day."
+  ],
+  [
+   "sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues()",
+   "sheet.getRange(2, 1, sheet.getLastRow() - 1, TTP_HEAD_.length).getValues()"
+  ],
+  [
+   "r[1] && r[6] ? Number",
+   "r[1] && r[6] && r[12] ? Number"
+  ],
+  [
+   "start - at(id) > 5 * 24 * 3600000;",
+   "start - at(id) > 24 * 3600000;"
+  ],
+  [
+   "likes: p.likes, image: p.image }; };",
+   "likes: p.likes, more: p.more, image: p.image, why: ttpWhy_ }; };"
+  ],
+  [
+   "(old.name ? TTP_FRESH_MS_ : 3600000)",
+   "(old.name && old.full ? TTP_FRESH_MS_ : 3600000)"
+  ],
+  [
+   "found: false, missing: miss === 'missing' };\n  });",
+   "found: false, missing: miss === 'missing', why: ttpWhy_ };\n  });"
+  ],
+  [
+   "['ถูกใจ', c.tt.likes]].filter(function (r) { return r[1]; });",
+   "['ถูกใจ', c.tt.likes], ['วิดีโอ', more.videos], ['เพื่อน', more.friends]].filter(function (r) { return r[1]; });"
+  ],
+  [
+   "    var rows = [['รหัสพนักงาน', c.code]",
+   "    var more = c.tt.more || {}, day = function (s) { return Utilities.formatDate(new Date(s * 1000), 'Asia/Bangkok', 'dd/MM/yyyy'); };\n    var rows = [['รหัสพนักงาน', c.code]"
+  ],
+  [
+   "['ชื่อ TikTok', c.tt.name]]",
+   "['ชื่อ TikTok', c.tt.name ? c.tt.name + (more.verified ? ' ✓' : '') : ''], ['เปิดบัญชีเมื่อ', more.joined ? day(more.joined) : ''], ['ประเภท', more.category]]"
+  ],
+  [
+   "      (c.tiktok ? '<a href=\"https://www.tiktok.com/@'",
+   "      (c.tt.bio ? '<h2>แนะนำตัวบน TikTok</h2><p class=\"bio\">' + esc(c.tt.bio) + '</p>' : '') +\n      (more.link ? '<p class=\"bio\"><a class=\"ln\" href=\"' + esc(more.link) + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + esc(more.link.replace(/^https?:\\/\\/(www\\.)?/i, '')) + '</a></p>' : '') +\n      (more.list ? '<h2>วิดีโอล่าสุด</h2><ol>' + more.list.map(function (v) { return '<li><a class=\"ln\" href=\"https://www.tiktok.com/@' + encodeURIComponent(c.tiktok) + '/video/' + v.id + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + (esc(v.title) || 'วิดีโอ') + '</a><span>' + num(v.plays) + ' วิว · ' + day(v.at) + '</span></li>'; }).join('') + '</ol>' : '') +\n      (c.tiktok ? '<a href=\"https://www.tiktok.com/@'"
+  ],
+  [
+   "ul{display:flex;justify-content:center;gap:26px;",
+   "h2{margin:22px 20px 6px;font-size:16px;text-align:left}.bio{margin:0 20px;text-align:left;white-space:pre-line;overflow-wrap:anywhere}ol{margin:0 20px;padding:0;list-style:none;text-align:left}ol li{padding:10px 0;border-top:1px solid #e9dff7}ol span{display:block;font-size:14px;color:#5b4a70}ul{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px;"
+  ],
+  [
+   "font-weight:600;text-decoration:none}.no{",
+   "font-weight:600;text-decoration:none}a.ln{display:inline;margin:0;padding:0;background:none;color:#5b21b6;text-decoration:underline;overflow-wrap:anywhere}.no{"
+  ]
+ ],
+ "Index.html": [
+  [
+   "ace_tt_card_v2",
+   "ace_tt_card_v3"
+  ],
+  [
+   "(c.r.name ? TT_MS : 6e5)",
+   "(c.r.name && c.r.more ? TT_MS : 6e5)"
+  ],
+  [
+   "  /** The name on TikTok and its counts, once known: [[label, value]]. The bio is left out: people put phone and payment numbers in it. */",
+   "  /** The name on TikTok, its counts and the rest, once known: [[label, value]]. The first two are shown on the card. */"
+  ],
+  [
+   "    return [[t('ttName'), r.name], [t('follow'), r.followers], [t('following'), r.following], [t('likes'), r.likes]].filter(",
+   "    var m = r.more || {};\n    return [[t('ttName'), r.name ? r.name + (m.verified ? ' ✓' : '') : ''], [t('follow'), r.followers], [t('following'), r.following], [t('likes'), r.likes], [t('videos'), m.videos], [t('friends'), m.friends], [t('joined'), m.joined ? ttDay(m.joined) : ''], [t('cat'), m.category], [t('priv'), m.priv ? t('yes') : '']].filter("
+  ],
+  [
+   "  /** p = {name, tiktok, code, displayName, contact}; username only",
+   "  function ttDay(s) { return new Date(s * 1000).toLocaleDateString({ th: 'th-TH', en: 'en-GB', zh: 'zh-CN' }[lang()], { day: 'numeric', month: 'short', year: 'numeric' }); }\n  /** Bio, link and latest videos as HTML, '' while unknown. */\n  function ttDetail(id) {\n    id = String(id || '').replace(/^@/, '');\n    var r = TT[id.toLowerCase()], m = (r && r.more) || {}, link = /^https?:\\/\\/[^\\s\"'<>]+$/i.test(m.link || '') ? m.link : '';\n    if (!r || !r.found || !(r.bio || link || (m.list || []).length)) return '';\n    css();\n    var a = function (href, text) { return '<a href=\"' + esc(href) + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + esc(text) + '</a>'; };\n    return '<div class=\"ah-more ace-av-skip\" data-no-i18n>' + (r.bio ? '<h4>' + t('bio') + '</h4><p>' + esc(r.bio) + '</p>' : '') + (link ? '<p>' + a(link, link.replace(/^https?:\\/\\/(www\\.)?/i, '')) + '</p>' : '') +\n      ((m.list || []).length ? '<h4>' + t('latest') + '</h4><ol>' + m.list.map(function (v) {\n        return /^\\d+$/.test(v.id) ? '<li>' + a('https://www.tiktok.com/@' + id + '/video/' + v.id, v.title || t('video')) + '<span>' + Number(v.plays).toLocaleString() + ' ' + t('views') + ' · ' + esc(ttDay(v.at)) + '</span></li>' : '';\n      }).join('') + '</ol>' : '') + '</div>';\n  }\n  /** p = {name, tiktok, code, displayName, contact}; username only"
+  ],
+  [
+   "picture: ttPicture, facts: ttFacts,",
+   "picture: ttPicture, facts: ttFacts, detail: ttDetail,"
+  ],
+  [
+   "likes: r.likes || b.likes || 0,",
+   "likes: r.likes || b.likes || 0, more: Object.assign({}, b.more, r.more),"
+  ],
+  [
+   "var show = function (r) {\n      tt =",
+   "var why = {}, show = function (r) {\n      tt ="
+  ],
+  [
+   "t(r.missing ? 'noAcc' : 'noPull') + '</span>' :",
+   "t(r.missing ? 'noAcc' : 'noPull') + reasons() + '</span>' :"
+  ],
+  [
+   "(r.stale ? '<span>' + t('stale') + '</span>' : '') + '</div>';",
+   "(r.stale ? '<span>' + t('stale') + '</span>' : '') + (r.name ? '' : '<span>' + t('noName') + reasons() + '</span>') + '</div>';"
+  ],
+  [
+   "    var asking = '';\n",
+   "    /** What each source answered, so that a screenshot of the dialog tells why nothing came. */\n    var reasons = function () { var l = Object.keys(why).map(function (k) { return k + ' ' + why[k]; }); return l.length ? '<br><small>' + esc(l.join(' · ')) + '</small>' : ''; };\n    var asking = '';\n"
+  ],
+  [
+   "        if (r && r.missing) missing = true;\n",
+   "        if (r && r.missing) missing = true;\n        if (r && r.why) Object.assign(why, r.why);\n"
+  ],
+  [
+   "asking = id.toLowerCase(); show(null);",
+   "asking = id.toLowerCase(); why = {}; show(null);"
+  ],
+  [
+   "if (--left === 0 || (best && best.name && ttPic(best))) { over(); if (!best && n === req) show({ found: false, missing: missing }); }",
+   "if (--left === 0 || (best && best.name && ttPic(best))) { over(); if (n === req) show(best || { found: false, missing: missing }); }"
+  ],
+  [
+   "ttName: 'ชื่อ TikTok',",
+   "videos: 'วิดีโอ', friends: 'เพื่อน', joined: 'เปิดบัญชีเมื่อ', cat: 'ประเภท', priv: 'บัญชีส่วนตัว', yes: 'ใช่', bio: 'แนะนำตัวบน TikTok', latest: 'วิดีโอล่าสุด', video: 'วิดีโอ', views: 'วิว', noName: 'ยังไม่ได้ชื่อจาก TikTok', ttName: 'ชื่อ TikTok',"
+  ],
+  [
+   "ttName: 'TikTok name',",
+   "videos: 'videos', friends: 'friends', joined: 'Joined', cat: 'Category', priv: 'Private account', yes: 'yes', bio: 'TikTok bio', latest: 'Latest videos', video: 'Video', views: 'views', noName: 'No name from TikTok yet', ttName: 'TikTok name',"
+  ],
+  [
+   "ttName: 'TikTok 名称',",
+   "videos: '视频', friends: '好友', joined: '注册时间', cat: '类别', priv: '私密账号', yes: '是', bio: 'TikTok 简介', latest: '最新视频', video: '视频', views: '次观看', noName: '尚未获取 TikTok 名称', ttName: 'TikTok 名称',"
+  ],
+  [
+   "      '.ah-form{display:grid;gap:16px;",
+   "      '.ah-more{width:100%;text-align:left;color:#2e1065;font-size:14px}.ah-more h4{margin:16px 0 4px;font-size:15px;font-weight:700}.ah-more p{margin:0;white-space:pre-line;overflow-wrap:anywhere}.ah-more a{color:#5b21b6;font-weight:600;text-decoration:underline;overflow-wrap:anywhere}.ah-more ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 24px;margin:0;padding:0;list-style:none}.ah-more li{padding:9px 0;border-top:1px solid #e9dff7}.ah-more span{display:block;font-size:13px;color:#5b4a70}' +\n      '.ah-form{display:grid;gap:16px;"
+  ],
+  [
+   "onclick=\"switchNavPage(\\'changePassword\\')\"><i class=\"fa-solid fa-key\"></i> เปลี่ยนรหัสผ่าน</button></div>' +\n    '</div>';",
+   "onclick=\"switchNavPage(\\'changePassword\\')\"><i class=\"fa-solid fa-key\"></i> เปลี่ยนรหัสผ่าน</button></div>' +\n    '</div>' + (C && C.detail ? '<div style=\"padding:0 24px 20px\">' + C.detail(tt) + '</div>' : '');"
+  ]
+ ]
+}
