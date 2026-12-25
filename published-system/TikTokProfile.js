@@ -3,13 +3,16 @@
  *
  * The picture is fetched here once and kept in the sheet TikTok_Profiles. Before this every browser asked
  * unavatar.io itself, which allows only 25 pictures a day per internet connection, so a whole office ran out quickly.
- * Order: TikTok's own profile page, then unavatar.io (Script Property UNAVATAR_API_KEY raises its limit).
+ * Sources: TikTok's own profile page and unavatar.io (Script Property UNAVATAR_API_KEY raises its limit). The page asks
+ * both at the same time, one call each, and shows the first answer. Every request has a short time limit, because
+ * UrlFetchApp waits up to 6 minutes by default and TikTok sometimes leaves a request hanging.
  * Only public data is kept: name, bio, followers and picture.
  */
 var TTP_SHEET_ = 'TikTok_Profiles';
 var TTP_HEAD_ = ['TikTok ID', 'Name', 'Bio', 'Followers', 'Fetched At', 'Source', 'Image 1', 'Image 2', 'Image 3', 'Image 4'];
 var TTP_CELL_ = 45000; // a sheet cell holds 50,000 characters
 var TTP_FRESH_MS_ = 7 * 24 * 60 * 60 * 1000;
+var TTP_WAIT_S_ = 6;
 var TTP_AGENT_ = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 /** Image answer as a data URL that fits the sheet, or ''. */
@@ -36,25 +39,26 @@ function ttpParsePage_(html) {
     pictures: [user.avatarMedium, user.avatarThumb].filter(function (u) { return /^https:\/\/[a-z0-9.-]+\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg)\.com\//i.test(String(u || '')); }) };
 }
 
-/** Asks the internet for one TikTok ID (already checked by featCleanTikTokId_). */
-function ttpFetch_(id) {
-  var out = { id: id, name: '', bio: '', followers: 0, image: '', source: '' };
+function ttpGet_(url, headers) {
+  return UrlFetchApp.fetch(url, { muteHttpExceptions: true, timeoutSeconds: TTP_WAIT_S_, headers: headers || {} });
+}
+
+/** Asks one source ('tiktok' or 'unavatar') for a TikTok ID already checked by featCleanTikTokId_. null = no answer. */
+function ttpFetch_(id, source) {
+  var out = { id: id, name: '', bio: '', followers: 0, image: '', source: source };
   try {
-    var page = UrlFetchApp.fetch('https://www.tiktok.com/@' + encodeURIComponent(id), { muteHttpExceptions: true, headers: { 'User-Agent': TTP_AGENT_, 'Accept-Language': 'en-US,en;q=0.9' } });
-    var found = page.getResponseCode() === 200 ? ttpParsePage_(page.getContentText()) : null;
-    if (found && found.missing) return { missing: true };
-    if (found && found.id.toLowerCase() === id.toLowerCase()) {
-      out.name = found.name; out.bio = found.bio; out.followers = found.followers; out.source = 'tiktok';
-      for (var i = 0; i < found.pictures.length && !out.image; i++) out.image = ttpImage_(UrlFetchApp.fetch(found.pictures[i], { muteHttpExceptions: true }));
-    }
-  } catch (e) { console.warn('TikTok page: ' + e); }
-  if (!out.image) {
-    try {
+    if (source === 'unavatar') {
       var key = featProps_().getProperty('UNAVATAR_API_KEY');
-      out.image = ttpImage_(UrlFetchApp.fetch('https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false', { muteHttpExceptions: true, headers: key ? { 'x-api-key': key } : {} }));
-      if (out.image && !out.source) out.source = 'unavatar';
-    } catch (e) { console.warn('unavatar: ' + e); }
-  }
+      out.image = ttpImage_(ttpGet_('https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false', key ? { 'x-api-key': key } : {}));
+    } else {
+      var page = ttpGet_('https://www.tiktok.com/@' + encodeURIComponent(id), { 'User-Agent': TTP_AGENT_, 'Accept-Language': 'en-US,en;q=0.9' });
+      var found = page.getResponseCode() === 200 ? ttpParsePage_(page.getContentText()) : null;
+      if (found && found.missing) return { missing: true };
+      if (!found || found.id.toLowerCase() !== id.toLowerCase()) return null;
+      out.name = found.name; out.bio = found.bio; out.followers = found.followers;
+      try { for (var i = 0; i < found.pictures.length && !out.image; i++) out.image = ttpImage_(ttpGet_(found.pictures[i])); } catch (e) { console.warn('TikTok picture: ' + e); }
+    }
+  } catch (e) { console.warn(source + ': ' + e); }
   return out.image || out.name ? out : null;
 }
 
@@ -72,44 +76,51 @@ function ttpStored_(id) {
   return { id: id, name: String(r[1]), bio: String(r[2]), followers: Number(r[3]) || 0, at: Number(new Date(r[4])) || 0, image: r.slice(6).join('') };
 }
 
+/** Stores what one source found; fields it does not have keep the stored value. Returns the stored result. */
 function ttpSave_(p) {
-  featWithLock_(function () {
+  return featWithLock_(function () {
     var ss = openAppSpreadsheet_(), sheet = ss.getSheetByName(TTP_SHEET_);
     if (!sheet) { sheet = ss.insertSheet(TTP_SHEET_); sheet.getRange(1, 1, 1, TTP_HEAD_.length).setValues([TTP_HEAD_]); }
+    var row = ttpRow_(sheet, p.id), old = row ? ttpStored_(p.id) : null;
+    if (old) {
+      if (!p.image) p.image = old.image;
+      if (p.source === 'unavatar') { p.name = old.name; p.bio = old.bio; p.followers = old.followers; }
+    }
     var cells = [/^\d+$/.test(p.id) ? "'" + p.id : sheetText_(p.id), sheetText_(p.name.substring(0, 100)), sheetText_(p.bio.substring(0, 300)), p.followers, new Date(), p.source];
     for (var i = 0; i < 4; i++) cells.push(p.image.substr(i * TTP_CELL_, TTP_CELL_));
-    sheet.getRange(ttpRow_(sheet, p.id) || sheet.getLastRow() + 1, 1, 1, cells.length).setValues([cells]);
+    sheet.getRange(row || sheet.getLastRow() + 1, 1, 1, cells.length).setValues([cells]);
+    return p;
   });
 }
 
 /**
- * Picture, name and followers of a TikTok ID. Uses the stored copy for 7 days; force asks TikTok again.
- * When TikTok does not answer, the older copy is returned with stale = true.
+ * Picture, name and followers of a TikTok ID.
+ * from: 'stored' = only the copy in the sheet; 'tiktok' / 'unavatar' = ask that source now;
+ * anything else = the stored copy while it is fresh (7 days), otherwise ask TikTok, then unavatar.
+ * When nobody answers, an older copy is returned with stale = true.
  */
-function getTikTokProfile(tiktokId, force, sessionToken) {
+function getTikTokProfile(tiktokId, from, sessionToken) {
   return featRun_(sessionToken, function () {
     var user = requireRole_(sessionToken, 'SESSION'), id = featCleanTikTokId_(tiktokId);
     if (!id) throw new Error('กรุณาใส่ TikTok ID');
-    var cache = CacheService.getScriptCache(), missKey = 'ttp_miss_' + id.toLowerCase(), old = ttpStored_(id);
+    var asked = from === 'tiktok' || from === 'unavatar';
+    var cache = CacheService.getScriptCache(), missKey = 'ttp_miss_' + id.toLowerCase(), miss = '';
     var answer = function (p, stale) { return { success: true, id: id, found: true, stale: !!stale, name: p.name, bio: p.bio, followers: p.followers, image: p.image }; };
-    if (old && old.image && force !== true && Date.now() - old.at < TTP_FRESH_MS_) return answer(old);
-    var miss = force === true ? null : cache.get(missKey), fresh = null;
+    var old = asked ? null : ttpStored_(id);
+    if (from === 'stored') return old ? answer(old) : { success: true, id: id, found: false };
+    if (old && old.image && Date.now() - old.at < TTP_FRESH_MS_) return answer(old);
+    if (!asked) miss = cache.get(missKey) || '';
     if (!miss) {
       var rateKey = 'ttp_rate_' + String(user.username).toLowerCase(), used = Number(cache.get(rateKey) || 0);
-      if (used >= 20) { if (old) return answer(old, true); throw new Error('ดึงข้อมูลจาก TikTok บ่อยเกินไป กรุณารอ 1 ชั่วโมง'); }
+      if (used >= 60) { if (old) return answer(old, true); throw new Error('ดึงข้อมูลจาก TikTok บ่อยเกินไป กรุณารอ 1 ชั่วโมง'); }
       cache.put(rateKey, String(used + 1), 3600);
-      fresh = ttpFetch_(id);
-      if (fresh && !fresh.missing) {
-        if (old) { // keep what this answer lacks
-          if (!fresh.image) fresh.image = old.image;
-          if (fresh.source === 'unavatar') { fresh.name = old.name; fresh.bio = old.bio; fresh.followers = old.followers; }
-        }
-        ttpSave_(fresh);
-        return answer(fresh);
-      }
-      miss = fresh && fresh.missing ? 'missing' : 'blocked';
-      cache.put(missKey, miss, 1800);
+      var fresh = ttpFetch_(id, asked ? from : 'tiktok');
+      if (!asked && !(fresh && (fresh.image || fresh.missing))) fresh = ttpFetch_(id, 'unavatar') || fresh;
+      if (fresh && !fresh.missing) return answer(ttpSave_(fresh));
+      miss = fresh ? 'missing' : 'blocked';
+      if (!asked) cache.put(missKey, miss, 1800);
     }
+    if (asked) old = ttpStored_(id);
     if (old) return answer(old, true);
     return { success: true, id: id, found: false, missing: miss === 'missing' };
   });

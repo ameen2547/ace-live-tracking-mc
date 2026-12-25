@@ -37,7 +37,8 @@ function load(web = {}) {
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k), getAll: () => ({}), putAll() {}, removeAll() {} }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
     Utilities: { formatDate: (d, _z, p) => bangkok(d, p), getUuid: () => 'u', DigestAlgorithm: {}, computeDigest: () => [1], base64EncodeWebSafe: () => 'x', base64Encode: (b) => Buffer.from(b).toString('base64') },
-    UrlFetchApp: { fetch(url) {
+    UrlFetchApp: { fetch(url, options) {
+      assert.ok(options.timeoutSeconds <= 10); // the default is 6 minutes
       asked.push(url);
       const hit = Object.keys(web).find((k) => url.startsWith(k)), v = hit ? web[hit] : 503;
       return { getResponseCode: () => (typeof v === 'number' ? v : 200), getContentText: () => String(v), getBlob: () => ({ getBytes: () => v }) };
@@ -73,7 +74,7 @@ test('TikTok refuses the server: unavatar, then the older copy, and a miss is no
   const s = load({ ...OK });
   s.c.getTikTokProfile('jy.aaaa', false, 'jya');
   Object.keys(s.web).forEach((k) => delete s.web[k]);
-  const again = s.c.getTikTokProfile('jy.aaaa', true, 'jya');
+  const again = s.c.getTikTokProfile('jy.aaaa', 'tiktok', 'jya');
   assert.equal(again.stale, true);
   assert.ok(again.image);
 });
@@ -97,4 +98,15 @@ test('own card: saved for this account only, system name untouched, ID not share
   assert.equal(s.c.saveMyCard({ tiktokId: '', displayName: '', contact: '' }, 'jya').success, true);
   assert.deepEqual({ ...s.c.ttpCard_({ username: 'jya' }) }, { displayName: '', contact: '' });
   assert.equal(s.c.saveMyCard({}, '').success, false);
+});
+
+test('two sources asked at the same time add up in one row; "stored" never goes online', () => {
+  const s = load({ ...OK, 'https://unavatar.io/': JPEG });
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', 'stored', 'jya').found, false);
+  assert.equal(s.asked.length, 0);
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', 'unavatar', 'jya').name, '');
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', 'tiktok', 'jya').name, '=JyA');
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', 'unavatar', 'jya').name, '=JyA');
+  assert.equal(s.sheets.TikTok_Profiles.rows.length, 2);
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', 'stored', 'jya').name, '=JyA');
 });

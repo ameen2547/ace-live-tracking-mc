@@ -18123,6 +18123,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   var TT = {}, TT_KEY = 'ace_tt_card_v1', TT_MS = 12 * 3600e3;
   var ID_OK = /^[A-Za-z0-9_.]{2,24}$/, IMG_OK = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
   function ttImg(r) { return r && IMG_OK.test(r.image || '') ? r.image : ''; }
+  function ttPic(r) { return ttImg(r) || (r && /^https:\/\/unavatar\.io\/tiktok\/[A-Za-z0-9_.]+\?fallback=false$/.test(r.web || '') ? r.web : ''); }
   function ttKeep(id, r) {
     TT[id.toLowerCase()] = r;
     if (ttImg(r)) try { localStorage.setItem(TT_KEY, JSON.stringify({ id: id.toLowerCase(), t: Date.now(), r: r })); } catch (e) {}
@@ -18158,17 +18159,37 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     var show = function (r) {
       tt = r && r.found ? r : null; nameBtn.disabled = !(tt && tt.name);
       box.innerHTML = !r || r.wait ? '' : !r.found ? '<span>' + t(r.missing ? 'noAcc' : 'noPull') + '</span>' :
-        (ttImg(r) ? '<img src="' + ttImg(r) + '" alt="">' : '') + '<div><b class="ace-av-skip">' + esc(r.name || '@' + r.id) + '</b><span>@' + esc(r.id) + (r.followers ? ' · ' + r.followers.toLocaleString() + ' ' + t('follow') : '') + '</span>' + (r.stale ? '<span>' + t('stale') + '</span>' : '') + '</div>';
+        (ttPic(r) ? '<img src="' + ttPic(r) + '" alt="">' : '') + '<div><b class="ace-av-skip">' + esc(r.name || '@' + r.id) + '</b><span>@' + esc(r.id) + (r.followers ? ' · ' + r.followers.toLocaleString() + ' ' + t('follow') : '') + '</span>' + (r.stale ? '<span>' + t('stale') + '</span>' : '') + '</div>';
     };
+    var asking = '';
+    /* Asks the stored copy, TikTok and unavatar (server and this browser) at the same time and shows whatever comes first. */
     var pull = function () {
-      var id = ttId(), n = ++req; err.textContent = '';
+      var id = ttId(), n, left = 3, best = null, missing = false, timer; err.textContent = '';
       if (!ID_OK.test(id)) { err.textContent = t('badId'); return; }
-      show(null); pullBtn.disabled = true; box.innerHTML = '<span><i class="fa-solid fa-spinner animate-spin"></i> ' + t('pulling') + '</span>';
-      featCall('getTikTokProfile', [id, true], function (r) { if (r.found) ttKeep(id, r); if (n === req) { pullBtn.disabled = false; show(r); } },
-        function (m) { if (n === req) { pullBtn.disabled = false; show(null); err.textContent = m; } });
+      if (asking === id.toLowerCase()) return;
+      n = ++req; asking = id.toLowerCase(); show(null); pullBtn.disabled = true;
+      box.innerHTML = '<span><i class="fa-solid fa-spinner animate-spin"></i> ' + t('pulling') + '</span>';
+      var over = function () { clearTimeout(timer); if (n === req) { asking = ''; pullBtn.disabled = false; } };
+      var got = function (r) { // a later answer only adds to or refreshes the earlier one
+        if (!r || !r.found || (r.stale && best)) return;
+        var b = best || {}; best = { success: true, id: r.id, found: true, stale: !!r.stale, name: r.name || b.name || '', bio: r.bio || b.bio || '', followers: r.followers || b.followers || 0, image: ttImg(r) || b.image || '', web: r.web || b.web };
+        ttKeep(id, best); if (n === req) show(best);
+      };
+      var end = function (r) {
+        if (r && r.missing) missing = true;
+        got(r);
+        if (--left === 0 || (best && best.name && ttPic(best))) { over(); if (!best && n === req) show({ found: false, missing: missing }); }
+      };
+      timer = setTimeout(function () { if (!best && n === req) show({ found: false }); over(); }, 12000);
+      ['stored', 'tiktok', 'unavatar'].forEach(function (from) {
+        featCall('getTikTokProfile', [id, from], function (r) { if (from === 'stored' && r.found) r.stale = false; end(r); }, function (m) { if (n === req && !best) err.textContent = m; end(null); });
+      });
+      var im = new Image(); im.onload = function () { got({ found: true, id: id, web: im.src }); };
+      im.src = 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false';
     };
     show(TT[(p.tiktok || '').toLowerCase()]);
-    q('#ahTt').addEventListener('input', function () { req++; pullBtn.disabled = false; show(TT[ttId().toLowerCase()]); });
+    q('#ahTt').addEventListener('input', function () { req++; asking = ''; pullBtn.disabled = false; err.textContent = ''; show(TT[ttId().toLowerCase()]); });
+    q('#ahTt').addEventListener('change', function () { if (ID_OK.test(ttId()) && !TT[ttId().toLowerCase()]) pull(); }); // starts before the button is pressed
     d.addEventListener('click', function (e) {
       var b = e.target.closest('[data-f]'); if (!b || b.disabled) return;
       if (b.dataset.f === 'pull') return pull();
