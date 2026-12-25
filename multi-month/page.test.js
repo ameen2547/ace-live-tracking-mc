@@ -1,4 +1,5 @@
 // ACE_SRC=<patched Index.html> ACE_SYS=<patched folder> H=<dev-harness real-server copy with node_modules> DATA=<months per VJ json> OUT=<folder> node page.test.js
+// From v166 on the app checks the hash of html2pdf.js 0.14.0: give that file in HTML2PDF.
 // The page against the real server files. DATA holds the figures of the sample report, so every total can be compared with it.
 const path = require('path'), fs = require('fs'), H = path.resolve(process.env.H), O = process.env.OUT;
 const { open, chromium, mock } = require(H + '/lib'), { setup } = require(H + '/server'), vm = require('vm');
@@ -55,7 +56,7 @@ const names = Object.keys(s.c).filter((n) => typeof s.c[n] === 'function' && !n.
     r = await p.evaluate(() => { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:-10000px;top:0;width:297mm'; document.body.appendChild(h); const pg = aceMultiMonth.build(h); const out = { n: pg.length, rows: h.querySelectorAll('tbody tr').length, over: pg.filter((x) => x.firstChild.scrollHeight > x.firstChild.clientHeight + 1 || x.firstChild.scrollWidth > x.firstChild.clientWidth + 1).length, empty: [...h.querySelectorAll('tbody')].filter((x) => !x.children.length).length, cut: [...h.querySelectorAll('th,td')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent).slice(0, 9), moving: [...h.querySelectorAll('*')].filter((x) => { const c = getComputedStyle(x); return c.animationName !== 'none' || c.opacity !== '1' || c.letterSpacing !== 'normal'; }).length, tall: Math.max(...[...h.querySelectorAll('tr.tot')].map((x) => x.offsetHeight)) }; h.remove(); return out; });
     ok(tag + ' report pages', r.over === 0 && r.empty === 0 && !r.cut.length && r.moving === 0 && r.tall < 32 && r.rows === 16 + 1 + F.vjs.length + 1, r); console.log('   pages', r.n);
     if (tag === 'pc') {
-      await p.route('**/html2pdf*', (q) => q.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(H + '/node_modules/html2pdf.js/dist/html2pdf.bundle.min.js') }));
+      await p.route('**/html2pdf*', (q) => q.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(process.env.HTML2PDF || H + '/node_modules/html2pdf.js/dist/html2pdf.bundle.min.js') }));
       await p.route('**/exceljs*/**', (q) => q.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(H + '/node_modules/exceljs/dist/exceljs.min.js') }));
       await p.evaluate(() => { window.aceExportWatermark = null; });
       for (const kind of ['pdf', 'excel']) { const d = p.waitForEvent('download', { timeout: 120000 }); await p.click(`[data-mmk=${kind}]`); const f = await d; await f.saveAs(`${O}/report.${kind === 'pdf' ? 'pdf' : 'xlsx'}`); ok('download ' + f.suggestedFilename(), true); }
