@@ -1,0 +1,18 @@
+{
+"เทียบหลายเดือน":["Multi-month","多月对比"],
+"เทียบ KPI หลายเดือน":["Multi-month KPI comparison","多月 KPI 对比"],
+"ยอด Diamond ย้อนหลังรายทีมและรายคน พร้อม % เปลี่ยนแปลงจากเดือนก่อน":["Past Diamond totals by team and by VJ, with % change from the month before","各团队和主播的历史钻石数，以及环比变化"],
+"ตั้งแต่เดือน":["From month","起始月份"],
+"ถึงเดือน":["To month","结束月份"],
+"ค้นหา VJ":["Search VJ","搜索主播"],
+"แสดง % KPI":["Show KPI %","显示 KPI %"],
+"ยอด Diamond สะสม":["Total Diamonds","钻石累计"],
+"VJ ที่ย้ายทีม":["VJs who changed team","换队主播"],
+"VJ มาใหม่":["New VJs","新主播"],
+"กดเพื่อดูเฉพาะกลุ่มนี้":["Tap to show only these","点按只看这些"],
+"1. ยอด Diamond รายทีม + % MoM":["1. Diamonds by team + MoM %","1. 各团队钻石数 + 环比 %"],
+"2. ผลงาน VJ รายคน + ย้ายทีม / VJ ใหม่":["2. Results by VJ + team changes / new VJs","2. 主播明细 + 换队 / 新主播"],
+"กำลังรวมข้อมูลทุกเดือน...":["Adding up all months...","正在汇总所有月份..."],
+"ไม่มีข้อมูลในช่วงเดือนที่เลือก":["No data in the chosen months","所选月份没有数据"],
+"ไม่พบ VJ ตามตัวกรองนี้":["No VJ matches this filter","没有符合条件的主播"]
+}

@@ -1,0 +1,425 @@
+<script id="ace-multi-month-js">
+/* ===== Multi-month KPI comparison (server: MultiMonth.js) ===== */
+(function boot() {
+  if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function' || !document.getElementById('navBtnMonthCompare')) return void setTimeout(boot, 60);
+  if (window.aceMultiMonth) return;
+  var PAGE = 'pageMultiMonth', $ = function (id) { return document.getElementById(id); }, esc = featEsc;
+  var data = null, view = { from: -1, to: -1, team: '', q: '', kind: '', same: false, kpi: false, all: false };
+  var SHORT = 60; // VJ rows drawn before "show all"
+  var MONTH_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  var MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+
+  var css = document.createElement('sty' + 'le'); css.id = 'aceMultiMonthCss';
+  css.textContent =
+    '#pageMultiMonth .mmk-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:14px}' +
+    '#pageMultiMonth .mmk-ctl label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#5b4691}' +
+    '#pageMultiMonth .mmk-ctl .feat-input{min-height:44px;min-width:130px}' +
+    '#pageMultiMonth .mmk-chk{flex-direction:row!important;align-items:center;gap:8px!important;min-height:44px;padding:0 12px;border:1px solid #d8c5e8;border-radius:10px;background:#fff;cursor:pointer}' +
+    '#pageMultiMonth .mmk-chk input{width:18px;height:18px;accent-color:#7e22ce}' +
+    '#pageMultiMonth .mmk-files{display:flex;flex-wrap:wrap;gap:8px}#pageMultiMonth .mmk-files .feat-btn{min-height:44px}' +
+    '#pageMultiMonth button.feat-stat{text-align:left;cursor:pointer;font:inherit;border-top-width:3px}' +
+    '#pageMultiMonth button.feat-stat[aria-pressed=true]{outline:2px solid #7e22ce;outline-offset:1px}' +
+    '#pageMultiMonth .mmk-t{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;color:#2e1065}' +
+    '#pageMultiMonth .mmk-t th{position:sticky;top:0;z-index:2;background:#1e1b4b;color:#fff;padding:9px 10px;text-align:right;white-space:nowrap;font-weight:600;line-height:1.3}' +
+    '#pageMultiMonth .mmk-t th small{display:block;font-size:11px;font-weight:500;color:inherit;opacity:.85}' +
+    '#pageMultiMonth .mmk-t td{padding:8px 10px;border-top:1px solid #ece4f7;text-align:right;white-space:nowrap;background:#fff}' +
+    '#pageMultiMonth .mmk-t .l{text-align:left}' +
+    '#pageMultiMonth .mmk-t .pin{position:sticky;left:0;z-index:1;text-align:left;font-weight:600}#pageMultiMonth .mmk-t th.pin{z-index:3}' +
+    '#pageMultiMonth .mmk-t .pin small{display:block;font-size:11px;font-weight:500;color:#6b5a7e}' +
+    '#pageMultiMonth .mmk-t .sum{background:#f6f0ff;color:#6b21a8;font-weight:700}#pageMultiMonth .mmk-t th.sum{background:#6b21a8;color:#fff}' +
+    '#pageMultiMonth .mmk-t tr.tot td{background:#ede4fb;font-weight:700;border-top:2px solid #a78bfa}' +
+    '#pageMultiMonth .mmk-c{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-variant-numeric:tabular-nums}' +
+    '#pageMultiMonth .mmk-k{display:block;font-size:11px;color:#92400e;margin-top:2px}' +
+    '.mmk-p{display:inline-block;min-width:54px;padding:2px 7px;border-radius:999px;text-align:center;font-size:11px;font-weight:700;line-height:1.35;background:#f1f5f9;color:#475569}' +
+    '.mmk-p.up{background:#d1fae5;color:#065f46}.mmk-p.dn{background:#ffe4e6;color:#9f1239}' +
+    '.mmk-n{display:inline-block;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:600;line-height:1.45;white-space:normal;text-align:left}' +
+    '.mmk-n.mv{background:#fef3c7;color:#854d0e}.mmk-n.nw{background:#f3e8ff;color:#6b21a8}' +
+    '#pageMultiMonth .mmk-note{min-width:190px;max-width:280px;white-space:normal!important}#pageMultiMonth .mmk-note .mmk-n+.mmk-n{margin-top:4px}' +
+    '@media(max-width:1023px){#pageMultiMonth .mmk-ctl label:not(.mmk-chk){flex:1 1 40%}#pageMultiMonth .mmk-ctl .feat-input{width:100%;min-width:0;font-size:16px}#pageMultiMonth .mmk-chk{flex:1 1 100%}' +
+      '#pageMultiMonth .mmk-files{width:100%}#pageMultiMonth .mmk-files .feat-btn{flex:1;justify-content:center}' +
+      '#pageMultiMonth .mmk-c{flex-direction:column;align-items:flex-end;gap:3px}#pageMultiMonth .mmk-t td,#pageMultiMonth .mmk-t th{padding:8px}#pageMultiMonth .mmk-t .pin{max-width:112px;white-space:normal}}' +
+    /* the printed report, A4 landscape */
+    '.mmr{width:297mm;height:209mm;box-sizing:border-box;position:relative;overflow:hidden;padding:9mm 10mm 12mm;background:#fff;color:#1e1b4b;font:400 9px/1.4 "IBM Plex Sans Thai","Noto Sans SC","Microsoft YaHei",sans-serif}' +
+    /* The app fades table rows in and spaces letters: a page drawn meanwhile loses rows. html2canvas draws break-word text one character at a time, which misplaces Thai vowels. */
+    '.mmr.mmr,.mmr.mmr *{animation:none!important;transition:none!important;opacity:1!important;letter-spacing:normal!important;word-break:normal!important;overflow-wrap:anywhere!important}.mmr *{box-sizing:border-box}.mmr-b{height:100%;overflow:hidden}' +
+    '.mmr-h{display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:10px;border-bottom:3px solid #9333ea;background:#17133a;color:#fff}' +
+    '.mmr-h img{width:46px;height:46px;border-radius:8px}.mmr-h b.t{display:block;font-size:19px;line-height:1.3}.mmr-h .s{font-size:11px;color:#ddd6fe}.mmr-h .r{margin-left:auto;padding-left:16px;border-left:1px solid #4c4780;text-align:right;font-size:10px;line-height:1.7}' +
+    '.mmr-s{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0 4px}.mmr-s div{padding:9px;border:1px solid #e2e8f0;border-top:3px solid #059669;border-radius:10px;background:#f8fafc;text-align:center;font-size:10px;color:#475569}' +
+    '.mmr-s div:nth-child(2){border-top-color:#d97706}.mmr-s div:nth-child(3){border-top-color:#9333ea}.mmr-s b{display:block;margin-top:2px;font-size:17px;line-height:1.3;color:#047857}.mmr-s div:nth-child(2) b{color:#b45309}.mmr-s div:nth-child(3) b{color:#7e22ce}' +
+    '.mmr h3{margin:12px 0 7px;padding-bottom:5px;border-bottom:2px solid #7e22ce;font-size:12px;font-weight:700}.mmr h3 small{font-size:9px;font-weight:500;color:#64748b}' +
+    '.mmr table{width:100%;border-collapse:collapse;table-layout:fixed}.mmr th{padding:6px 3px;background:#17133a;color:#fff;font-size:8.5px;font-weight:600;line-height:1.3;text-align:right;vertical-align:middle}.mmr th.m{background:#2b2656;text-align:center}.mmr td.m{padding-left:0;padding-right:0}' +
+    '.mmr td{padding:4px 3px;border-bottom:1px solid #eee8f7;font-size:9px;text-align:right;vertical-align:middle}.mmr td:not(.l){padding-left:1px;padding-right:1px;white-space:nowrap}.mmr td.m{padding-left:0;padding-right:0;text-align:center}.mmr .l{text-align:left}.mmr td.l b{font-weight:700}' +
+    '.mmr tbody tr:nth-child(even) td{background:#faf8fe}.mmr .sum{font-weight:700;color:#7e22ce}.mmr th.sum{background:#6b21a8;color:#fff}.mmr tr.tot td{background:#ede4fb!important;font-weight:700;color:#065f46}.mmr tr.tot td.l,.mmr tr.tot td.sum{color:#6b21a8}.mmr tr.tot td{padding:6px 1px;font-size:8px;white-space:nowrap}.mmr tr.tot .mmk-p{padding:1px 2px}.mmr tr.tot td.l{padding-left:3px}.mmr tr.tot td.sum{font-size:9px;padding-right:3px}' +
+    '.mmr .mmk-p{min-width:0;padding:1px 3px;font-size:7.5px;white-space:nowrap}.mmr .mmk-n{font-size:7.5px;padding:2px 5px;border-radius:5px}.mmr .k{display:block;font-size:7.5px;color:#92400e}' +
+    '.mmr-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.mmr-g div{padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;text-align:center;font-size:9px;color:#475569}.mmr-g b{display:block;font-size:10.5px;color:#1e1b4b}.mmr-g i{display:block;height:34px;margin:0 10px 6px;border-bottom:1px dashed #64748b}' +
+    '.mmr-f{position:absolute;left:10mm;right:10mm;bottom:5mm;display:flex;justify-content:space-between;font-size:8px;color:#64748b}';
+  document.head.appendChild(css);
+
+  /* ---- numbers ---- */
+  function num(v) { return (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 1 }); }
+  // Same rule as the sample report: nothing to compare with = 0%, started from zero = +100%.
+  function mom(now, before) { return before > 0 ? Math.round((now - before) / before * 1000) / 10 : now > 0 && before === 0 ? 100 : 0; }
+  function pill(p) { return p == null ? '<span class="mmk-p">-</span>' : '<span class="mmk-p' + (p > 0 ? ' up' : p < 0 ? ' dn' : '') + '">' + (p > 0 ? '+' : '') + num(p) + '%</span>'; }
+  function monthTh(m) { return MONTH_TH[m.m] + ' ' + m.y; }
+  function partial(m) { return m.closed > 0 && m.closed < m.days; }
+  /** Teams of one month in the order the VJ was in them; rows with no score only count when there is no other. */
+  function route(cells) {
+    var used = cells.filter(function (c) { return c[4] > 0; });
+    if (!used.length) return [cells[cells.length - 1][0]];
+    used.sort(function (a, b) { return a[4] - b[4] || a[1] - b[1]; });
+    var end = used[used.length - 1];
+    // Two teams on the same days is not a move: keep only the team the month ended in.
+    return used.filter(function (c, i) { return c === end || c[4] < used[i + 1][3]; }).map(function (c) { return c[0]; });
+  }
+
+  /** Everything the page and the files show, for the chosen months and filters. */
+  function compute() {
+    var same = sameOn(), at = same ? 2 : 1, idx = [], i;
+    for (i = view.from; i <= view.to; i++) idx.push(i);
+    var span = view.from > 0 ? [view.from - 1].concat(idx) : idx; // the month before, so the first MoM % is real
+    var teams = {}, vjs = [], moved = 0, fresh = 0;
+    data.vjs.forEach(function (v) {
+      var seen = Object.keys(v.months).map(Number).sort(function (a, b) { return a - b; });
+      var inRange = seen.filter(function (m) { return m >= view.from && m <= view.to; });
+      var amount = {}, any = false;
+      span.forEach(function (m) {
+        (v.months[m] || []).forEach(function (c) {
+          if (view.team && c[0] !== view.team) return;
+          if (m >= view.from) any = true;
+          amount[m] = (amount[m] || 0) + c[at];
+          var t = teams[c[0]] || (teams[c[0]] = { name: data.teams[c[0]], amount: {}, got: {}, target: {}, on: false });
+          t.amount[m] = (t.amount[m] || 0) + c[at];
+          if (m >= view.from) t.on = true;
+        });
+      });
+      if (!any) return;
+      var moves = [], last = null, path = {};
+      inRange.forEach(function (m) {
+        path[m] = route(v.months[m]);
+        path[m].forEach(function (t) { if (last && last !== t) moves.push([data.teams[last], data.teams[t]]); last = t; });
+      });
+      var row = { name: v.name, team: data.teams[last], amount: amount, moves: moves, isNew: view.to > 0 && v.first === view.to, kpi: {} };
+      idx.forEach(function (m) {
+        if (!v.targets[m] || !v.months[m]) return;
+        var got = v.months[m].reduce(function (s, c) { return s + c[1]; }, 0), t = teams[path[m][path[m].length - 1]];
+        row.kpi[m] = got / v.targets[m] * 100; // always the whole month against the whole target
+        if (t) { t.got[m] = (t.got[m] || 0) + got; t.target[m] = (t.target[m] || 0) + v.targets[m]; }
+      });
+      if (moves.length) moved++;
+      if (row.isNew) fresh++;
+      vjs.push(row);
+    });
+    var finish = function (r) {
+      r.total = 0;
+      r.cells = idx.map(function (m) {
+        var now = r.amount[m] || 0; r.total += now;
+        return { v: now, p: m > 0 ? mom(now, r.amount[m - 1] || 0) : 0, k: r.kpi && r.kpi[m] != null ? Math.round(r.kpi[m]) : null };
+      });
+      return r;
+    };
+    var big = function (a, b) { return b.total - a.total || String(a.name).localeCompare(String(b.name)); };
+    var list = Object.keys(teams).map(function (k) { return teams[k]; }).filter(function (t) { return t.on; });
+    var grand = { name: 'รวมทุกทีม', amount: {}, got: {}, target: {} };
+    list.forEach(function (t) {
+      t.kpi = {};
+      span.forEach(function (m) { grand.amount[m] = (grand.amount[m] || 0) + (t.amount[m] || 0); });
+      idx.forEach(function (m) {
+        if (!t.target[m]) return;
+        t.kpi[m] = t.got[m] / t.target[m] * 100;
+        grand.got[m] = (grand.got[m] || 0) + t.got[m]; grand.target[m] = (grand.target[m] || 0) + t.target[m];
+      });
+    });
+    // A team that closed before this range still counts in the month before it.
+    if (span !== idx) grand.amount[span[0]] = Object.keys(teams).reduce(function (s, k) { return s + (teams[k].amount[span[0]] || 0); }, 0);
+    grand.kpi = {}; idx.forEach(function (m) { if (grand.target[m]) grand.kpi[m] = grand.got[m] / grand.target[m] * 100; });
+    vjs = vjs.map(finish).sort(big); vjs.forEach(function (v, n) { v.rank = n + 1; });
+    var q = view.q.trim().toLowerCase();
+    var shown = vjs.filter(function (v) {
+      return (!q || v.name.toLowerCase().indexOf(q) >= 0) && (view.kind === 'moved' ? v.moves.length : view.kind === 'new' ? v.isNew : true);
+    });
+    return { months: idx.map(function (m) { return data.months[m]; }), teams: list.map(finish).sort(big), grand: finish(grand), vjs: vjs, shown: shown, moved: moved, fresh: fresh, same: same };
+  }
+  function sameOn() { return view.same && partial(data.months[view.to]); }
+  function hasKpi() { return data.vjs.some(function (v) { return Object.keys(v.targets).length; }); }
+  function noteHtml(v) {
+    var out = '';
+    if (v.isNew) out += '<span class="mmk-n nw">✨ NEW VJ</span> ';
+    if (v.moves.length) out += '<span class="mmk-n mv">🔄 ย้ายทีม: ' + esc(movesText(v)) + '</span>';
+    return out || '<span class="mmk-p">ปกติ</span>';
+  }
+  /** T1 ➔ T2 ➔ T3 */
+  function movesText(v) { return v.moves.length ? v.moves[0][0] + v.moves.map(function (m) { return ' ➔ ' + m[1]; }).join('') : ''; }
+  function period(x) {
+    var a = x.months[0], b = x.months[x.months.length - 1];
+    return (a === b ? monthTh(a) : monthTh(a) + ' – ' + monthTh(b)) + (x.same ? ' (เทียบวันที่ 1–' + data.upTo + ' ของทุกเดือน)' : '');
+  }
+
+  /* ---- page ---- */
+  function table(x, rows, kind) {
+    var isVj = kind === 'vj';
+    var head = '<tr><th class="pin l">' + (isVj ? 'VJ' : 'ทีม') + '</th>' + x.months.map(function (m) {
+      return '<th>' + esc(monthTh(m)) + '<small>' + (x.same ? 'วันที่ 1–' + data.upTo : partial(m) ? 'ถึงวันที่ ' + m.closed : 'MoM %') + '</small></th>';
+    }).join('') + '<th class="sum">ยอดสะสม</th>' + (isVj ? '<th class="l">หมายเหตุ</th>' : '') + '</tr>';
+    var line = function (r, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="pin">' + (isVj ? esc(r.name) + '<small>#' + r.rank + ' · ' + esc(r.team) + '</small>' : esc(r.name)) + '</td>' + r.cells.map(function (c) {
+        return '<td><div class="mmk-c"><span>' + num(c.v) + '</span>' + pill(c.p) + '</div>' + (view.kpi && c.k != null ? '<span class="mmk-k">KPI ' + num(c.k) + '%</span>' : '') + '</td>';
+      }).join('') + '<td class="sum">' + num(r.total) + '</td>' + (isVj ? '<td class="l mmk-note">' + noteHtml(r) + '</td>' : '') + '</tr>';
+    };
+    return '<div class="feat-table-wrap" tabindex="0"><table class="mmk-t"><thead>' + head + '</thead><tbody>' + rows.map(function (r) { return line(r); }).join('') + (isVj ? '' : line(x.grand, 'tot')) + '</tbody></table></div>';
+  }
+  function draw() {
+    var body = $('mmkBody'); if (!data || !body) return;
+    var last = data.months[view.to], can = partial(last);
+    $('mmkSameBox').hidden = !can; $('mmkSameBox').style.display = can ? '' : 'none';
+    if (can) $('mmkSameText').textContent = 'เทียบเฉพาะวันที่ 1–' + data.upTo + ' ของทุกเดือน';
+    $('mmkKpiBox').style.display = hasKpi() ? '' : 'none';
+    var x = compute(), wraps = body.querySelectorAll('.feat-table-wrap'), left = Array.prototype.map.call(wraps, function (w) { return w.scrollLeft; });
+    if (!x.vjs.length) { body.innerHTML = '<div class="feat-empty">ไม่มีข้อมูลในช่วงเดือนที่เลือก</div>'; return; }
+    var rows = view.all ? x.shown : x.shown.slice(0, SHORT);
+    var stat = function (kind, color, k, v, s) {
+      return '<button type="button" class="feat-stat" style="border-top-color:' + color + '" data-mmk-kind="' + kind + '" aria-pressed="' + (view.kind === kind && !!kind) + '"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></button>';
+    };
+    body.innerHTML =
+      (can && !x.same ? '<div class="feat-note">เดือน ' + esc(monthTh(last)) + ' ปิดยอดถึงวันที่ ' + last.closed + ' จาก ' + last.days + ' วัน ค่า MoM % ของเดือนนี้จึงเทียบกับเดือนก่อนแบบเต็มเดือน</div>' : '') +
+      '<div class="feat-grid" style="margin-bottom:16px">' +
+        stat('', '#059669', 'ยอด Diamond สะสม', num(x.grand.total) + ' 💎', esc(period(x))) +
+        stat('moved', '#d97706', 'VJ ที่ย้ายทีม', num(x.moved) + ' คน', 'กดเพื่อดูเฉพาะกลุ่มนี้') +
+        stat('new', '#9333ea', 'VJ มาใหม่', num(x.fresh) + ' คน', 'เริ่มเดือน ' + esc(monthTh(last))) + '</div>' +
+      '<section class="feat-card" style="margin-bottom:16px"><h3 class="feat-title" style="margin-bottom:12px">1. ยอด Diamond รายทีม + % MoM</h3>' + table(x, x.teams, 'team') + '</section>' +
+      '<section class="feat-card"><div class="feat-head" style="margin-bottom:12px"><h3 class="feat-title">2. ผลงาน VJ รายคน + ย้ายทีม / VJ ใหม่</h3><span class="feat-sub">' + num(x.shown.length) + ' / ' + num(x.vjs.length) + ' คน</span></div>' +
+        (rows.length ? table(x, rows, 'vj') : '<div class="feat-empty">ไม่พบ VJ ตามตัวกรองนี้</div>') +
+        (rows.length < x.shown.length ? '<button type="button" class="feat-btn" data-mmk-all style="margin:12px auto 0;display:flex;min-height:44px">แสดงทั้งหมด ' + num(x.shown.length) + ' คน</button>' : '') + '</section>';
+    Array.prototype.forEach.call(body.querySelectorAll('.feat-table-wrap'), function (w, i) { w.scrollLeft = left[i] || 0; });
+  }
+  function fill() {
+    // Months that were prepared but have no score yet are not offered as the end of the range.
+    var n = data.months.length, lastUsed = 0;
+    data.vjs.forEach(function (v) { Object.keys(v.months).forEach(function (m) { if (+m > lastUsed && v.months[m].some(function (c) { return c[1] > 0; })) lastUsed = +m; }); });
+    if (view.from < 0 || view.to >= n) { view.to = lastUsed; view.from = Math.max(0, lastUsed - 11); }
+    var opt = data.months.map(function (m, i) { return '<option value="' + i + '">' + esc(monthTh(m)) + '</option>'; }).join('');
+    $('mmkFrom').innerHTML = opt; $('mmkTo').innerHTML = opt; $('mmkFrom').value = view.from; $('mmkTo').value = view.to;
+    if (view.team && !data.teams[view.team]) view.team = '';
+    $('mmkTeam').innerHTML = '<option value="">ทุกทีม</option>' + Object.keys(data.teams).sort(function (a, b) { return data.teams[a].localeCompare(data.teams[b], undefined, { numeric: true }); })
+      .map(function (k) { return '<option value="' + esc(k) + '">' + esc(data.teams[k]) + '</option>'; }).join('');
+    $('mmkTeam').value = view.team;
+  }
+  function load(fresh) {
+    if (fresh === true && window.aceFastCache && aceFastCache.fresh) aceFastCache.fresh();
+    if (!data) featLoading('mmkBody', 'กำลังรวมข้อมูลทุกเดือน...');
+    var token = loggedUserInfo && loggedUserInfo.sessionToken;
+    featCall('getMultiMonthKpi', [], function (res) {
+      if (!loggedUserInfo || loggedUserInfo.sessionToken !== token) return;
+      data = res; owner = token;
+      if (!data.months.length || !data.vjs.length) { data = null; $('mmkBody').innerHTML = '<div class="feat-empty">ยังไม่มีข้อมูลรายเดือนที่คุณมีสิทธิ์ดู</div>'; return; }
+      fill(); draw();
+    }, function (m) { data = null; featError('mmkBody', m); }, fresh === true ? $('mmkReload') : null);
+  }
+  var owner = null;
+  function open() {
+    if (owner !== (loggedUserInfo && loggedUserInfo.sessionToken)) { data = null; view.from = view.to = -1; view.team = view.q = view.kind = ''; $('mmkQ').value = ''; }
+    load();
+  }
+
+  /* ---- report: the pages of the PDF and of the printout ---- */
+  function stamp() { var d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ' น.'; }
+  function filters() {
+    var out = []; if (view.team) out.push('ทีม ' + data.teams[view.team]);
+    if (view.kind) out.push(view.kind === 'new' ? 'เฉพาะ VJ ใหม่' : 'เฉพาะ VJ ที่ย้ายทีม');
+    if (view.q.trim()) out.push('ค้นหา "' + view.q.trim() + '"'); return out;
+  }
+  function fileName(x) {
+    var a = x.months[0], b = x.months[x.months.length - 1], s = function (m) { return m.y + '-' + ('0' + (m.m + 1)).slice(-2); };
+    return ('ACE LIVE Tracking - Multi-Month Performance Report ' + s(a) + (a === b ? '' : ' to ' + s(b)) + (view.team ? ' ' + data.teams[view.team] : '')).replace(/[\\/:*?"<>|]+/g, ' ');
+  }
+  function build(root, x) {
+    var body, n = x.months.length, who = loggedUserInfo || {};
+    var page = function () {
+      var p = document.createElement('div'); p.className = 'mmr'; p.setAttribute('data-no-i18n', '');
+      p.innerHTML = '<div class="mmr-b"></div><div class="mmr-f"><span>ACE LIVE Tracking System © Official Management Multi-Month Report</span><span class="n"></span><span>เอกสารสำคัญใช้ภายในองค์กรเท่านั้น</span></div>';
+      root.appendChild(p); body = p.firstChild;
+    };
+    var fits = function () { return body.scrollHeight <= body.clientHeight + 1; };
+    var add = function (html) {
+      var w = document.createElement('div'); w.innerHTML = html; var el = w.firstChild; body.appendChild(el);
+      if (!fits() && body.children.length > 1) { body.removeChild(el); page(); body.appendChild(el); }
+      return el;
+    };
+    page();
+    add('<div class="mmr-h"><img alt="" src="' + esc(window.ACE_LOGO || '') + '"><div><b class="t">ACE LIVE TRACKING</b><div class="s">รายงานเปรียบเทียบผลงานย้อนหลังหลายเดือน Multi-Month Performance Report</div><div class="s">' + esc([period(x)].concat(filters()).join(' · ')) + '</div></div>' +
+      '<div class="r">วันที่พิมพ์: <b>' + stamp() + '</b><br>ผู้ออกรายงาน: <b>' + esc(who.name || who.username || '-') + '</b><br>สถานะ: <b>Official Management Report</b></div></div>');
+    add('<div class="mmr-s"><div>💎 ยอด DIAMOND สะสม<b>' + num(x.grand.total) + '</b></div><div>🔄 จำนวน VJ ที่ย้ายทีม<b>' + num(x.moved) + ' คน</b></div><div>✨ VJ มาใหม่ (NEW VJ)<b>' + num(x.fresh) + ' คน</b></div></div>');
+    var section = function (title, isVj, rows, total) {
+      var zoom = n > 10 ? ' style="zoom:.82"' : '';
+      var cols = '<colgroup>' + (isVj ? '<col style="width:29px"><col style="width:70px"><col style="width:50px">' : '<col style="width:92px">') +
+        x.months.map(function () { return '<col><col style="width:44px">'; }).join('') + '<col style="width:68px">' + (isVj ? '<col style="width:112px">' : '') + '</colgroup>';
+      var head = '<thead><tr>' + (isVj ? '<th class="l">#</th><th class="l">ชื่อ VJ / 主播</th><th class="l">ทีม / 团队</th>' : '<th class="l">ทีม / 团队</th>') +
+        x.months.map(function (m) { return '<th>' + MONTH_EN[m.m].slice(0, n > (isVj ? 6 : 8) ? 3 : 9) + '<br>' + m.y + (!x.same && partial(m) ? '<br>(1–' + m.closed + ')' : '') + '</th><th class="m">MoM %</th>'; }).join('') +
+        '<th class="sum">สะสม / 累计</th>' + (isVj ? '<th class="l">หมายเหตุ / 备注</th>' : '') + '</tr></thead>';
+      var line = function (r, cls) {
+        return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' + (isVj ? '<td class="l">' + (r.rank ? '#' + r.rank : '') + '</td><td class="l"><b>' + esc(r.name) + '</b></td><td class="l">' + esc(r.team || '') + '</td>' : '<td class="l"><b>' + esc(r.name) + '</b></td>') +
+          r.cells.map(function (c) { return '<td>' + num(c.v) + (view.kpi && c.k != null ? '<span class="k">KPI ' + num(c.k) + '%</span>' : '') + '</td><td class="m">' + pill(c.p) + '</td>'; }).join('') +
+          '<td class="sum">' + num(r.total) + '</td>' + (isVj ? '<td class="l">' + (cls ? '' : noteHtml(r)) + '</td>' : '') + '</tr>';
+      };
+      var tb, start = function (more) {
+        var box = add('<div><h3>' + title + (more ? ' (ต่อ)' : ' <small>หน่วย: Diamond 💎</small>') + '</h3><table' + zoom + '>' + cols + head + '<tbody></tbody></table></div>');
+        tb = box.querySelector('tbody');
+      };
+      start(false);
+      rows.map(function (r) { return line(r); }).concat(total ? [line(total, 'tot')] : []).forEach(function (html) {
+        var t = document.createElement('tbody'); t.innerHTML = html; var tr = t.firstChild; tb.appendChild(tr);
+        if (fits()) return;
+        tb.removeChild(tr);
+        // A heading with no row under it moves to the next page with its first row.
+        if (!tb.children.length && body.children.length > 1) { body.removeChild(tb.parentNode.parentNode); page(); start(false); }
+        else { page(); start(true); }
+        tb.appendChild(tr);
+      });
+    };
+    section('1. สรุปผลยอด DIAMOND รายทีม + % MoM CHANGE (团队多月月度分析)', false, x.teams, Object.assign({}, x.grand, { name: 'รวม / 总计' }));
+    var whole = x.shown.length === x.vjs.length;
+    section('2. สรุปผลงาน VJ รายคน + หมายเหตุย้ายทีม & VJ ใหม่ (主播多月明细及备注)', true, x.shown, whole ? Object.assign({}, x.grand, { name: 'รวม ' + x.vjs.length + ' คน', team: '' }) : null);
+    var sign = function (t) { return '<div><b>' + t + '</b><i></i>(...................................................)<br>วันที่ ......./......./.......</div>'; };
+    add('<div class="mmr-g">' + sign('ผู้รายงานข้อมูล (Prepared By)') + sign('ผู้ตรวจสอบ (Verified By)') + sign('ผู้รับทราบ (Acknowledged By)') + sign('ผู้อนุมัติ (Approved By)') + '</div>');
+    var all = root.querySelectorAll('.mmr');
+    Array.prototype.forEach.call(all, function (p, i) { p.querySelector('.n').textContent = 'หน้า ' + (i + 1) + ' / ' + all.length; });
+    return Array.prototype.slice.call(all);
+  }
+  function holder(id) { var h = document.createElement('div'); if (id) h.id = id; h.style.cssText = 'position:fixed;left:-10000px;top:0;width:297mm'; document.body.appendChild(h); return h; }
+  function log(kind, x) {
+    if (['ADMIN', 'SUPER_ADMIN'].indexOf(String((loggedUserInfo || {}).role || '').toUpperCase()) < 0) return;
+    try { recordExportActivity(kind, 'เทียบ KPI หลายเดือน', [period(x)].concat(filters()).join(' · ')); } catch (e) {}
+  }
+  function ready() {
+    if (!data) { showToast('ยังไม่มีข้อมูลในหน้านี้ กรุณาโหลดข้อมูลก่อน', 'warning'); return null; }
+    var s = window.aceFastCache && aceFastCache.status && aceFastCache.status(PAGE);
+    if (s) { showToast(s.s === 'checking' ? 'กำลังตรวจข้อมูลล่าสุด รอสักครู่แล้วกดอีกครั้ง' : 'ข้อมูลหน้านี้ยังไม่ใช่ข้อมูลล่าสุด เชื่อมต่ออินเทอร์เน็ตหรือกดแสดงข้อมูลใหม่ก่อน', 'warning'); return null; }
+    var x = compute(); if (!x.shown.length) { showToast('ไม่พบ VJ ตามตัวกรองนี้', 'warning'); return null; }
+    return x;
+  }
+  function busy(on) { Array.prototype.forEach.call(document.querySelectorAll('#pageMultiMonth .mmk-files button'), function (b) { b.disabled = on; }); }
+  async function pdf() {
+    var x = ready(); if (!x) return;
+    busy(true); showToast('กำลังสร้าง PDF...', 'info');
+    var h = holder();
+    try {
+      await ensureExportAsset('html2pdf');
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      var pages = build(h, x), doc = null;
+      for (var i = 0; i < pages.length; i++) {
+        if (doc) doc.addPage('a4', 'landscape');
+        // One canvas per page: a single canvas for the whole report is larger than browsers allow.
+        var job = window.html2pdf().set({ pdf: doc, margin: 0, enableLinks: false, image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape', compress: true }, pagebreak: { mode: [] } }).from(pages[i].cloneNode(true)).toCanvas();
+        var canvas = await job.get('canvas'), made = job.toPdf();
+        doc = await made.get('pdf');
+        canvas.width = canvas.height = 0;
+        if (doc.internal.getNumberOfPages() !== i + 1) throw new Error('หน้ารายงานเกิน A4');
+        await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      doc.save(fileName(x) + '.pdf'); log('EXPORT_REPORT_PDF', x);
+      showToast('ดาวน์โหลด PDF แล้ว (' + pages.length + ' หน้า A4 แนวนอน)', 'success');
+    } catch (e) { showToast('สร้าง PDF ไม่สำเร็จ: ' + ((e && e.message) || e), 'error'); }
+    finally { h.remove(); busy(false); }
+  }
+  async function print() {
+    var u = navigator.userAgent;
+    if (/; wv\)/.test(u) || (/Android/.test(u) && /Version\/[\d.]+ Chrome/.test(u))) { showToast('ในแอปมือถือ ระบบจะสร้างไฟล์ PDF ให้ เปิดไฟล์แล้วกดพิมพ์ได้เลย', 'info'); return pdf(); }
+    var x = ready(); if (!x) return;
+    // Same root as the other reports, whose own print style is portrait and is made again when needed.
+    ['arkPrintRoot', 'arkPrintCss'].forEach(function (id) { var e = $(id); if (e) e.remove(); });
+    var st = document.createElement('sty' + 'le'); st.id = 'arkPrintCss';
+    st.textContent = '@media print{@page{size:A4 landscape;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important;height:auto!important;overflow:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      'body>*:not(#arkPrintRoot){display:none!important}#arkPrintRoot{position:static!important;width:297mm!important}#arkPrintRoot,#arkPrintRoot *{visibility:visible!important}#arkPrintRoot .mmr{break-after:page}#arkPrintRoot .mmr:last-child{break-after:auto}}';
+    document.head.appendChild(st);
+    var root = holder('arkPrintRoot'), opened = false, on = function () { opened = true; };
+    // Phones return from print() before the pages are drawn, so the pages stay until printing has ended.
+    var clean = function () { clearTimeout(late); window.removeEventListener('afterprint', soon); root.remove(); if (st.textContent === rules) st.remove(); };
+    var rules = st.textContent, late = setTimeout(clean, 120000), soon = function () { setTimeout(clean, 1000); };
+    window.addEventListener('afterprint', soon);
+    window.addEventListener('beforeprint', on); busy(true);
+    var blocked = false;
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      build(root, x);
+      window.print();
+      await new Promise(function (r) { setTimeout(r, 400); });
+      blocked = !opened;
+      if (!blocked) log('EXPORT_PDF', x);
+    } catch (e) { blocked = true; }
+    window.removeEventListener('beforeprint', on); busy(false);
+    if (blocked) { clean(); showToast('เครื่องนี้สั่งพิมพ์ตรงไม่ได้ ระบบจะสร้าง PDF ให้ เปิดไฟล์แล้วกดพิมพ์ได้เลย', 'warning'); pdf(); }
+  }
+  function specs(x) {
+    var intro = [['Multi-Month Performance Report · เทียบ KPI หลายเดือน'], [[period(x)].concat(filters()).join(' · ')], ['วันที่พิมพ์: ' + stamp() + ' · ผู้ออกรายงาน: ' + ((loggedUserInfo || {}).name || '-')]];
+    var sheet = function (name, lead, rows, tail) {
+      var step = view.kpi ? 3 : 2, head = lead.map(function (l) { return l[0]; }), nums = [], pcts = [], widths = lead.map(function (l) { return l[1]; });
+      x.months.forEach(function (m, i) {
+        head.push(m.name, 'MoM %'); widths.push(16, 10); nums.push(lead.length + i * step); pcts.push(lead.length + i * step + 1);
+        if (view.kpi) { head.push('KPI %'); widths.push(10); pcts.push(lead.length + i * step + 2); }
+      });
+      nums.push(head.length); head.push('ยอดสะสม'); widths.push(16);
+      tail.forEach(function (t) { head.push(t[0]); widths.push(t[1]); });
+      return { name: name, intro: intro, header: head, widths: widths, numCols: nums, pctCols: pcts, rows: rows.map(function (r) {
+        var out = lead.map(function (l) { return l[2](r); });
+        r.cells.forEach(function (c) { out.push(c.v, c.p / 100); if (view.kpi) out.push(c.k == null ? '' : c.k / 100); });
+        out.push(r.total); tail.forEach(function (t) { out.push(t[2](r)); }); return out;
+      }) };
+    };
+    return [
+      sheet('รายทีม', [['ทีม', 18, function (r) { return r.name; }]], x.teams.concat([x.grand]), []),
+      sheet('รายคน', [['#', 6, function (r) { return r.rank; }], ['VJ', 18, function (r) { return r.name; }], ['ทีมล่าสุด', 14, function (r) { return r.team; }]], x.shown,
+        [['VJ ใหม่', 10, function (r) { return r.isNew ? 'ใหม่' : ''; }], ['ย้ายทีม', 40, movesText]])
+    ];
+  }
+  async function excel() {
+    var x = ready(); if (!x) return;
+    busy(true);
+    try {
+      var s = specs(x), name = fileName(x) + '.xlsx', ok = false;
+      try { ok = await featRpExcelJs(s, name); } catch (e) { ok = false; }
+      if (!ok) await featRpExcelPlain(s, name);
+      log('EXPORT_REPORT_XLSX', x); showToast('ดาวน์โหลด Excel แล้ว', 'success');
+    } catch (e) { showToast('สร้าง Excel ไม่สำเร็จ: ' + ((e && e.message) || e), 'error'); }
+    finally { busy(false); }
+  }
+  window.aceMultiMonth = { load: load, compute: function () { return compute(); }, view: view, draw: draw, build: function (root) { return build(root, compute()); }, specs: function () { return specs(compute()); }, pdf: pdf, print: print, excel: excel };
+
+  /* ---- menu entry and page ---- */
+  FEAT_PAGES.multiMonth = { btn: 'navBtnMultiMonth', page: PAGE, roles: ['SUPER_ADMIN', 'ADMIN', 'OP'], load: open };
+  var main = $('mainAppContent');
+  if (main && !$(PAGE)) {
+    var div = document.createElement('div'); div.id = PAGE; div.className = 'hidden space-y-6';
+    div.innerHTML = '<section class="feat-card"><div class="feat-head"><div><h2 class="feat-title"><i class="fa-solid fa-chart-line"></i> เทียบ KPI หลายเดือน</h2><p class="feat-sub">ยอด Diamond ย้อนหลังรายทีมและรายคน พร้อม % เปลี่ยนแปลงจากเดือนก่อน</p></div>' +
+      '<div class="mmk-files"><button type="button" class="feat-btn" data-mmk="pdf"><i class="fa-solid fa-file-pdf"></i> PDF</button><button type="button" class="feat-btn" data-mmk="excel"><i class="fa-solid fa-file-excel"></i> Excel</button><button type="button" class="feat-btn" data-mmk="print"><i class="fa-solid fa-print"></i> พิมพ์</button></div></div>' +
+      '<div class="mmk-ctl"><label><span>ตั้งแต่เดือน</span><select id="mmkFrom" class="feat-input"></select></label><label><span>ถึงเดือน</span><select id="mmkTo" class="feat-input"></select></label>' +
+      '<label><span>ทีม</span><select id="mmkTeam" class="feat-input"></select></label><label><span>ค้นหา VJ</span><input id="mmkQ" type="search" class="feat-input" autocomplete="off"></label>' +
+      '<label class="mmk-chk" id="mmkSameBox" style="display:none"><input type="checkbox" id="mmkSame"><span id="mmkSameText"></span></label>' +
+      '<label class="mmk-chk" id="mmkKpiBox" style="display:none"><input type="checkbox" id="mmkKpi"><span>แสดง % KPI</span></label>' +
+      '<button type="button" class="feat-btn" id="mmkReload" style="min-height:44px"><i class="fa-solid fa-rotate"></i> โหลดใหม่</button></div></section><div id="mmkBody"></div>';
+    main.appendChild(div);
+    var redraw = function () { view.all = false; draw(); };
+    $('mmkFrom').onchange = function () { view.from = +this.value; if (view.to < view.from) { view.to = view.from; $('mmkTo').value = view.to; } redraw(); };
+    $('mmkTo').onchange = function () { view.to = +this.value; if (view.from > view.to) { view.from = view.to; $('mmkFrom').value = view.from; } redraw(); };
+    $('mmkTeam').onchange = function () { view.team = this.value; redraw(); };
+    $('mmkSame').onchange = function () { view.same = this.checked; redraw(); };
+    $('mmkKpi').onchange = function () { view.kpi = this.checked; draw(); };
+    var wait = 0; $('mmkQ').oninput = function () { view.q = this.value; clearTimeout(wait); wait = setTimeout(redraw, 200); };
+    $('mmkReload').onclick = function () { load(true); };
+    div.addEventListener('click', function (e) {
+      var f = e.target.closest('[data-mmk]'), k = e.target.closest('[data-mmk-kind]');
+      if (f) return void ({ pdf: pdf, excel: excel, print: print })[f.dataset.mmk]();
+      if (k) { view.kind = view.kind === k.dataset.mmkKind ? '' : k.dataset.mmkKind; return redraw(); }
+      if (e.target.closest('[data-mmk-all]')) { view.all = true; draw(); }
+    });
+  }
+  var after = $('navBtnMonthCompare');
+  if (after && !$('navBtnMultiMonth')) {
+    var b = after.cloneNode(false); b.id = 'navBtnMultiMonth'; b.classList.add('hidden');
+    b.removeAttribute('aria-current'); b.removeAttribute('title'); b.removeAttribute('aria-label');
+    b.setAttribute('onclick', "switchNavPage('multiMonth')");
+    b.innerHTML = '<i class="fa-solid fa-chart-line text-base"></i><span>เทียบหลายเดือน</span>';
+    after.parentNode.insertBefore(b, after.nextSibling);
+  }
+  try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+})();
+</script>
