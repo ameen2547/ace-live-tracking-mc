@@ -33,12 +33,6 @@ function wgIso_(value) {
   return p ? p.y + '-' + ('0' + (p.m + 1)).slice(-2) + '-' + ('0' + p.d).slice(-2) : '';
 }
 
-function wgTime_(value) {
-  if (value instanceof Date) return featFormat_(value, 'HH:mm');
-  var m = String(value == null ? '' : value).trim().match(/^(\d{1,2}):(\d{2})/);
-  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
-}
-
 /** Rows of a sheet as {HEADER: value}; [] when the sheet does not exist. */
 function wgRows_(book, name) {
   var sheet = book.getSheetByName(name);
@@ -52,14 +46,14 @@ function wgRows_(book, name) {
   });
 }
 
-/** Holidays, approved leave, OT, corrections and shift times of one month. Cached 5 minutes. */
+/** Holidays, approved leave, OT and corrections of one month. Cached 5 minutes. */
 function wgAttendance_(year, month) {
   var cache = CacheService.getScriptCache(), key = 'wg_att1_' + year + '_' + month;
   try { var hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) {}
   var book = SpreadsheetApp.openById(mspOtWorkbookId_());
   var ym = year + '-' + ('0' + (month + 1)).slice(-2), first = ym + '-01', last = ym + '-31';
   var text = function (v) { return String(v == null ? '' : v).trim(); };
-  var out = { holidays: [], leaves: [], ot: {}, edits: {}, shifts: {} };
+  var out = { holidays: [], leaves: [], ot: {}, edits: {} };
   wgRows_(book, 'Holidays').forEach(function (r) {
     var date = wgIso_(r.DATE);
     if (date.slice(0, 7) === ym) out.holidays.push({ day: +date.slice(8), name: text(r.NAME).substring(0, 150), team: text(r.TEAM) || 'ALL' });
@@ -80,9 +74,6 @@ function wgAttendance_(year, month) {
     var period = r.PERIOD instanceof Date ? featFormat_(r.PERIOD, 'yyyy-MM') : text(r.PERIOD).replace(/^'/, '').slice(0, 7);
     if (period !== ym || text(r.ROLE).toUpperCase() !== 'MC' || !Number(r.DAY)) return;
     out.edits[text(r.NAME_KEY) + '|' + Number(r.DAY)] = { s: text(r.STATUS).toUpperCase(), ot: Number(r.OT_HOURS) || 0 };
-  });
-  wgRows_(book, 'Shift_Settings').forEach(function (r) {
-    if (text(r.TEAM)) out.shifts[text(r.TEAM).toUpperCase()] = { start: wgTime_(r.WORK_START), end: wgTime_(r.WORK_END), late: wgTime_(r.LATE_THRESHOLD) };
   });
   try { cache.put(key, JSON.stringify(out), 300); } catch (e) {}
   return out;
@@ -109,7 +100,7 @@ function wgBuild_(sheet, parsed, roster) {
   if (!month) throw new Error('ชื่อชีตไม่มีเดือนและปี จึงสร้างตารางงานไม่ได้');
   var dim = featDaysInMonth_(month.y, month.m), groups = {}, until = 0, error = '', att, d;
   try { att = wgAttendance_(month.y, month.m); } catch (e) {
-    att = { holidays: [], leaves: [], ot: {}, edits: {}, shifts: {} };
+    att = { holidays: [], leaves: [], ot: {}, edits: {} };
     error = 'อ่านวันหยุด วันลา และ OT จาก ACE WORK ไม่ได้: ' + String((e && e.message) || e);
   }
   Object.keys(parsed.mcRows).forEach(function (team) {
@@ -162,7 +153,7 @@ function wgBuild_(sheet, parsed, roster) {
   });
   rows.sort(function (a, b) { return b.worked - a.worked || a.off - b.off || a.name.localeCompare(b.name); });
   return { sheetName: sheet.getName(), year: month.y, month: month.m, daysInMonth: dim, until: until, holidays: holidays, rows: rows,
-    shifts: att.shifts, error: error, readAt: featFormat_(new Date(), 'yyyy-MM-dd HH:mm') };
+    error: error, readAt: featFormat_(new Date(), 'yyyy-MM-dd HH:mm') };
 }
 
 function wgCount_(row) {
@@ -203,7 +194,6 @@ function wgForUser_(user, scope, sheet, parsed) {
     delete r.key;
     return r;
   });
-  delete grid.shifts;
   grid.leaveVisible = all;
   return grid;
 }
@@ -224,8 +214,6 @@ function getMyHome(monthName, sessionToken) {
     var person = roster[wgKey_(user.name)] || roster[wgKey_(user.username)] || null;
     var tiktok = '';
     try { tiktok = signupUserTikTokMap_()[String(user.name || '').trim()] || ''; } catch (e) {}
-    // Same fallback times as ACE WORK when a team has no line of its own in Shift_Settings.
-    var shift = person && !grid.error ? grid.shifts[person.team.toUpperCase()] || { start: '08:30', end: '17:30', late: '08:45' } : null;
     var duty = null, pages = user.customRolePages;
     if (!row && (!pages || pages.indexOf('mcSchedule') >= 0)) {
       try {
@@ -245,7 +233,7 @@ function getMyHome(monthName, sessionToken) {
     var today = featParts_(new Date());
     return {
       success: true,
-      profile: { name: user.name || user.username || '', team: person ? person.team : '', code: person ? person.code : '', tiktok: tiktok || (person ? person.tiktok : ''), shift: shift },
+      profile: { name: user.name || user.username || '', team: person ? person.team : '', code: person ? person.code : '', tiktok: tiktok || (person ? person.tiktok : '') },
       sheetName: grid.sheetName, year: grid.year, month: grid.month, daysInMonth: grid.daysInMonth, until: grid.until,
       today: today.y === grid.year && today.m === grid.month ? today.d : 0,
       months: getMonthlySheets_(ss).map(function (s) { var m = featSheetMonth_(s.getName()); return m && { name: s.getName(), at: m.y * 12 + m.m }; })

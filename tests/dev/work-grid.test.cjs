@@ -44,7 +44,6 @@ function load({ user = { role: 'SUPER_ADMIN', name: 'Boss', username: 'boss' }, 
       ['2026-12', 'MC', 'dan', 'Dan', 2, 'W', 1, 'private note'],
       ['2026-12', 'VJ', 'dan', 'Dan', 3, 'W', 1, ''],
     ]),
-    Shift_Settings: sheet([['TEAM', 'WORK_START', 'WORK_END', 'LATE_THRESHOLD'], ['MC', '08:30:00', '17:30:00', '08:45:00']]),
   };
   const context = {
     CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) },
@@ -119,12 +118,11 @@ test('start page: own row and card, or who is on duty when there is no own row',
   const ann = load({ user: { role: 'ADMIN', name: 'Ann', username: 'x' }, scope: { all: false, teams: ['A'] } }).home();
   assert.equal(ann.row.name, 'Ann');
   assert.equal(ann.duty, null);
-  assert.deepEqual(ann.profile, { name: 'Ann', team: 'MC', code: 'E-1', tiktok: 'ann_mc', shift: { start: '08:30', end: '17:30', late: '08:45' } });
+  assert.deepEqual(ann.profile, { name: 'Ann', team: 'MC', code: 'E-1', tiktok: 'ann_mc' });
   assert.equal(ann.today, 5);
   const boss = load().home();
   assert.equal(boss.row, null);
   assert.deepEqual(boss.duty[2], [['A', 'Ann, Bob'], ['B', 'Bob']]);
-  assert.equal(boss.profile.shift, null);
   const limited = load({ user: { role: 'OP', name: 'Op', username: 'op', customRolePages: ['op'] } }).home();
   assert.equal(limited.duty, null);
   assert.equal(load({ user: { role: 'VJ', name: 'V1' } }).home().success, false);
@@ -134,5 +132,4 @@ test('without the attendance workbook the table still shows the sheet and says w
   const g = load({ attendanceError: 'no access' }).grid();
   assert.equal(marks(row(g, 'Ann')), 'WWOWOW.');
   assert.match(g.error, /no access/);
-  assert.equal(load({ attendanceError: 'x', user: { role: 'ADMIN', name: 'Ann' } }).home().profile.shift, null);
 });
