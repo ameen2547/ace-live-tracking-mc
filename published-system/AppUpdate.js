@@ -3,11 +3,12 @@
  * Bump APP_BUILD_ here AND in Index.html (ACE_APP_BUILD) on every deploy,
  * and add a line at the TOP of APP_CHANGELOG_ (Thai; the UI translates known phrases).
  */
-var APP_BUILD_ = '2026-12-25-keys93';
+var APP_BUILD_ = '2026-12-25-ssocode94';
 var APP_DESKTOP_VERSION_ = '1.4.1';
 var APP_ANDROID_VERSION_ = '1.1.0';
 
 var APP_CHANGELOG_ = [
+  { build: '2026-12-25-ssocode94', date: '2026-12-25', items: ['SUPER_ADMIN บันทึกรหัสเชื่อมกับ ACE WORK ได้ในแอป'] },
   { build: '2026-12-25-keys93', date: '2026-12-25', items: ['ตั้งปุ่มลัดคีย์บอร์ดเองได้ แยกตามบัญชี (กด ? เพื่อเปิด)'] },
   { build: '2026-12-25-motion92', date: '2026-12-25', items: ['มือถือ: ปุ่มมีแอนิเมชันตอนกด และกดเมนูได้ทุกครั้งระหว่างโหลด'] },
   { build: '2026-12-25-flair91', date: '2026-12-25', items: ['เมนูด้านข้างแต่ละกลุ่มมีสีของตัวเอง และแยกกลุ่ม บัญชี & ช่วยเหลือ'] },

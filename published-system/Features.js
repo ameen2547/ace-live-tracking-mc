@@ -4837,16 +4837,22 @@ var ACE_SSO_SHEET_ = 'SSO_Links';
 
 function aceSsoBase64_(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, ''); }
 
-/** Returns the ticket's payload, or null. A valid ticket is used up by this call. */
-function aceSsoReadTicket_(ticket) {
-  var secret = String(PropertiesService.getScriptProperties().getProperty('ACE_SSO_SECRET') || '').trim();
+/** True when the ticket was signed with this secret. Says nothing about its age or use. */
+function aceSsoSignedWith_(ticket, secret) {
   var parts = String(ticket || '').split('.');
-  if (secret.length < 32 || parts.length !== 2 || String(ticket).length > 2000 || !/^[\w-]+$/.test(parts[0]) || !/^[\w-]+$/.test(parts[1])) return null;
+  if (secret.length < 32 || parts.length !== 2 || String(ticket).length > 2000 || !/^[\w-]+$/.test(parts[0]) || !/^[\w-]+$/.test(parts[1])) return false;
   var expected = aceSsoBase64_(Utilities.computeHmacSha256Signature(parts[0], secret, Utilities.Charset.UTF_8));
-  if (expected.length !== parts[1].length) return null;
+  if (expected.length !== parts[1].length) return false;
   var diff = 0;
   for (var i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ parts[1].charCodeAt(i);
-  if (diff) return null;
+  return !diff;
+}
+function aceSsoSecret_() { return String(PropertiesService.getScriptProperties().getProperty('ACE_SSO_SECRET') || '').trim(); }
+
+/** Returns the ticket's payload, or null. A valid ticket is used up by this call. */
+function aceSsoReadTicket_(ticket) {
+  if (!aceSsoSignedWith_(ticket, aceSsoSecret_())) return null;
+  var parts = String(ticket).split('.');
   var padded = parts[0] + '==='.slice((parts[0].length + 3) % 4);
   var data = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(padded)).getDataAsString('UTF-8'));
   if (data.v !== 1 || data.iss !== 'work' || data.aud !== ACE_SSO_SELF_ || !/^[AE]:.{1,200}$/.test(data.sub || '') || !/^[a-f0-9]{32}$/i.test(data.jti || '')) return null;
@@ -4929,6 +4935,7 @@ function aceSsoRoleAllowed_(subject, role) {
 function signInWithWorkTicket(ticket, platform) {
   appPlatform_ = normalizePlatform_(platform);
   try {
+    if (!aceSsoSignedWith_(ticket, aceSsoSecret_())) return { success: false, setup: true, message: 'ACE Live Tracking ยังไม่มีรหัสเชื่อมที่ตรงกับ ACE WORK ให้เข้าสู่ระบบตามปกติ ถ้าเป็น SUPER_ADMIN จะใส่รหัสได้หลังเข้าสู่ระบบ' };
     var who = aceSsoReadTicket_(ticket);
     if (!who) return { success: false, message: 'ลิงก์จาก ACE WORK หมดอายุหรือถูกใช้ไปแล้ว กรุณากดเปิดใหม่ หรือเข้าสู่ระบบตามปกติ' };
     var ss = openAppSpreadsheet_();
@@ -4943,6 +4950,21 @@ function signInWithWorkTicket(ticket, platform) {
     console.error('Work SSO: ' + err);
     return { success: false, message: 'เข้าระบบจาก ACE WORK ไม่สำเร็จ กรุณาเข้าสู่ระบบตามปกติ' };
   }
+}
+
+/**
+ * Saves the shared code from inside the app: this project has more script properties than Google's settings page can edit.
+ * The code must match the ticket ACE WORK just sent, so a wrong or cut-off code is never saved.
+ */
+function saveWorkSsoSecret(secret, ticket, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SUPER_ADMIN');
+    var code = String(secret || '').trim();
+    if (!/^[\x21-\x7E]{32,200}$/.test(code) || !aceSsoSignedWith_(ticket, code)) return { success: false, message: 'รหัสไม่ตรงกับ ACE WORK ตรวจว่าคัดลอกครบทั้งรหัส แล้วลองใหม่' };
+    PropertiesService.getScriptProperties().setProperty('ACE_SSO_SECRET', code);
+    featAudit_('SSO_SECRET_SAVED', user, 'ACE_SSO_SECRET', 'บันทึกรหัสเชื่อมกับ ACE WORK');
+    return { success: true, message: 'บันทึกรหัสเชื่อมแล้ว เปิดจาก ACE WORK อีกครั้งเพื่อเชื่อมบัญชี' };
+  });
 }
 
 /** Remembers the signed-in account for the ACE WORK person, after they confirm on screen. */
