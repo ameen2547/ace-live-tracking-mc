@@ -1,0 +1,58 @@
+<script id="ace-sidebar-flair-js">
+/* Sidebar flair (paste before the last </body>, Index.html only). From 1024px up, every menu group gets its own colour:
+   tinted icon chips, a colour rail, a glowing active entry in the group colour, and a coloured group heading.
+   Works with or without the desktop v2 block. Phones/tablets below 1024px are not touched. CSS is injected from JS. */
+(function () {
+  if (window.__aceSidebarFlair) return; window.__aceSidebarFlair = 1;
+  var P = 'html body:not(#_f1):not(#_f2):not(#_f3):not(#_f4):not(#_f5):not(#_f6):not(#_f7):not(#_f8):not(#_f9) #sidebarMenuScroll ';
+  function r(sel, body) { return sel.split(',').map(function (s) { return P + s.trim(); }).join(',') + '{' + body.replace(/;/g, '!important;') + '}'; }
+  function css() {
+    if (document.getElementById('aceSidebarFlairCss')) return;
+    var mix = function (pct, other) { return 'color-mix(in srgb,var(--amg,#8b5cf6) ' + pct + '%,' + (other || 'transparent') + ')'; };
+    var s = document.createElement('sty' + 'le'); s.id = 'aceSidebarFlairCss';
+    s.textContent = '@media screen and (min-width:1024px){' +
+      /* group heading */
+      r('.nav-group-title', 'margin:14px 0 4px;padding:7px 8px;border:0;border-radius:12px;background:linear-gradient(90deg,' + mix(22) + ',' + mix(4) + ');color:' + mix(55, '#fff') + ';font-size:12.5px;font-weight:700;letter-spacing:.01em;transition:background .2s;') +
+      r('.nav-group-title:first-child', 'margin-top:2px;') +
+      r('.nav-group-title:hover', 'background:linear-gradient(90deg,' + mix(34) + ',' + mix(8) + ');') +
+      r('.nav-group-title .amg-ic', 'width:26px;height:26px;margin:0;border-radius:9px;display:grid;place-items:center;font-size:12px;color:#fff;background:linear-gradient(135deg,' + mix(100) + ',' + mix(70, '#1e1033') + ');box-shadow:0 4px 12px -3px var(--amg,#8b5cf6);') +
+      r('.nav-group-title .amg-ic i', 'display:inline-block;') +
+      r('.nav-group-title .amg-n', 'min-width:22px;padding:1px 7px;border-radius:999px;background:' + mix(30) + ';color:#fff;font-size:10.5px;font-weight:700;') +
+      r('.nav-group-title > i.fa-chevron-down', 'color:' + mix(60, '#fff') + ';opacity:.8;transition:transform .25s ease;') +
+      /* entries */
+      r('.nav-item[data-sidebar-group]:not(.hidden):not(.sidebar-group-folded)', 'position:relative;margin:1px 0 1px 10px;width:calc(100% - 10px);border-radius:11px;transition:background .18s,transform .18s,box-shadow .18s;') +
+      r('.nav-item[data-sidebar-group]:not(.hidden):not(.sidebar-group-folded)::after', 'content:"";position:absolute;left:-7px;top:6px;bottom:6px;width:2px;border-radius:2px;background:' + mix(35) + ';') +
+      r('.nav-item[data-sidebar-group] > i', 'width:28px;height:28px;flex:none;border-radius:9px;display:grid;place-items:center;font-size:13px;background:' + mix(18) + ';color:' + mix(45, '#fff') + ';border:0;box-shadow:none;transition:background .18s,color .18s,transform .18s;') +
+      r('.nav-item[data-sidebar-group]:hover', 'background:' + mix(16) + ';transform:translateX(2px);color:#fff;') +
+      r('.nav-item[data-sidebar-group]:hover > i', 'background:' + mix(40) + ';color:#fff;transform:scale(1.06);') +
+      r('.nav-item[data-sidebar-group][aria-current=page],.nav-item[data-sidebar-group].active', 'background:linear-gradient(100deg,' + mix(95) + ',' + mix(55, '#2c1b4a') + ');color:#fff;font-weight:600;box-shadow:0 8px 20px -8px var(--amg,#8b5cf6);transform:none;') +
+      r('.nav-item[data-sidebar-group][aria-current=page]::after,.nav-item[data-sidebar-group].active::after', 'background:var(--amg,#8b5cf6);width:3px;box-shadow:0 0 8px var(--amg,#8b5cf6);') +
+      r('.nav-item[data-sidebar-group][aria-current=page] > i,.nav-item[data-sidebar-group].active > i', 'background:rgba(255,255,255,.22);color:#fff;') +
+      /* collapsed sidebar: chips only */
+      r('.nav-item[data-sidebar-group]:not(.hidden):not(.sidebar-group-folded)', 'margin:1px 0;width:100%;').replace(/^html body/, 'html body.sidebar-compact') +
+      '}';
+    document.head.appendChild(s);
+  }
+  /* Each entry takes the colour of its group heading. */
+  function paint() {
+    var box = document.getElementById('sidebarMenuScroll'); if (!box) return;
+    var col = {};
+    Array.prototype.forEach.call(box.querySelectorAll('[data-sidebar-group-toggle]'), function (h) {
+      var c = h.style.getPropertyValue('--amg'); if (c) col[h.getAttribute('data-sidebar-group-toggle')] = c;
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-sidebar-group]'), function (b) {
+      var c = col[b.getAttribute('data-sidebar-group')];
+      if (c && b.style.getPropertyValue('--amg') !== c) b.style.setProperty('--amg', c);
+    });
+  }
+  function start() {
+    if (!document.getElementById('sidebarMenuScroll') || typeof window.aceMenuGroupsSidebar !== 'function') return void setTimeout(start, 200);
+    css(); paint();
+    var orig = window.aceMenuGroupsSidebar;
+    window.aceMenuGroupsSidebar = function () { var out = orig.apply(this, arguments); paint(); return out; };
+    var n = 0, t = setInterval(function () { paint(); if (++n > 30) clearInterval(t); }, 1000);
+    try { new MutationObserver(function () { paint(); }).observe(document.getElementById('sidebarMenuScroll'), { childList: true }); } catch (e) {}
+  }
+  start();
+})();
+</script>
