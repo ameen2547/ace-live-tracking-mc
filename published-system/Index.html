@@ -18024,7 +18024,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   function failed(m) { state = null; page.innerHTML = '<section class="feat-card"><div class="feat-note warn">' + featEsc(m) + '</div></section>'; }
   function groupOf(u) { return u.role === 'ADMIN' ? 'MC' : u.role; }
   function render() {
-    var clock = state.on ? new Date(state.until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+    var clock = state.on ? new Date(state.until).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' }) : '';
     var groups = (state.users || []).map(groupOf).filter(function (g, i, a) { return a.indexOf(g) === i; });
     if (groups.indexOf(group) < 0) group = '';
     page.innerHTML = '<section class="feat-card"><h2 class="feat-title"><i class="fa-solid fa-code"></i> ' + featEsc(t('nav')) + '</h2><p class="feat-sub">' + featEsc(t('sub')) + '</p>' +
