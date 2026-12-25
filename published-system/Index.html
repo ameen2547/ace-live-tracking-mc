@@ -13993,7 +13993,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-26-ttfull'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-26-login'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีอัปเดตใหม่', head: 'มีเวอร์ชันใหม่', now: 'ตอนนี้', when: 'อัปเดตเมื่อ', whatsNew: 'มีอะไรใหม่:', none: 'ปรับปรุงระบบ', msg: 'กดอัปเดตเลยเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ไว้ทีหลัง', page: 'ดูหน้าเวอร์ชัน' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
@@ -14720,7 +14720,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
 <script id="ace-version-badge-js">
 (function(){
   // ต้องแก้เลขนี้ทุกครั้งที่ Deploy เวอร์ชันใหม่ (ตรงกับเลขใน Manage deployments)
-  var ACE_WEB_DEPLOY = 98;
+  var ACE_WEB_DEPLOY = 99;
   function desktopVer(){ var m = /ACELiveDesktop\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function mobileAppVer(){ var m = /ACELiveAndroid\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function standalone(){ try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /github\.io/.test(document.referrer||''); } catch(e){ return false; } }
@@ -19317,31 +19317,22 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
 })();
 </script>
 <script id="ace-mobile-login-js">
-/* Phone sign-in screen (max-width 767px): clock over a city, brand row, two tabs, then the form.
+/* Phone sign-in screen (max-width 767px): clock over a city, brand row, then the form.
    Only the look changes. The form, its ids and its submit handler are the ones already in the page. */
 (function () {
   var overlay = document.getElementById('loginOverlay');
   var shell = overlay && overlay.querySelector('.login-shell');
-  var form = document.getElementById('loginForm'), user = document.getElementById('loginUsername');
-  if (!shell || !form || !user || document.getElementById('amlHero')) return;
+  var form = document.getElementById('loginForm');
+  if (!shell || !form || document.getElementById('amlHero')) return;
 
-  var TEXT = {
-    th: { staff: 'พนักงาน', admin: 'ผู้ดูแลระบบ', staffUser: 'ชื่อผู้ใช้งานพนักงาน', adminUser: 'ชื่อผู้ใช้งานผู้ดูแลระบบ', staffHint: 'สำหรับ MC และ OP', adminHint: 'สำหรับผู้ดูแลระบบและผู้บริหาร', tabs: 'ประเภทผู้ใช้งาน' },
-    en: { staff: 'Staff', admin: 'Administrator', staffUser: 'Staff username', adminUser: 'Administrator username', staffHint: 'For MC and OP', adminHint: 'For administrators and executives', tabs: 'User type' },
-    zh: { staff: '员工', admin: '管理员', staffUser: '员工用户名', adminUser: '管理员用户名', staffHint: '适用于 MC 和 OP', adminHint: '适用于管理员和高管', tabs: '用户类型' }
-  };
   var LOCALE = { th: 'th-TH-u-ca-buddhist-nu-latn', en: 'en-GB', zh: 'zh-CN' };
   var langSelect = document.getElementById('loginLanguageSelect');
-  function lang() { var v = String((langSelect && langSelect.value) || 'th').slice(0, 2); return TEXT[v] ? v : 'th'; }
-
-  function el(tag, id, parent, before) {
-    var n = document.createElement(tag); n.id = id; n.setAttribute('data-no-i18n', '');
-    parent.insertBefore(n, before || null); return n;
-  }
+  function lang() { var v = String((langSelect && langSelect.value) || 'th').slice(0, 2); return LOCALE[v] ? v : 'th'; }
 
   /* ---------- city ---------- */
   function windows(list) { return list.map(function (p) { return '<rect x="' + p[0] + '" y="' + p[1] + '" width="10" height="13" />'; }).join(''); }
-  var hero = el('div', 'amlHero', shell, shell.firstChild);
+  var hero = document.createElement('div'); hero.id = 'amlHero'; hero.setAttribute('data-no-i18n', '');
+  shell.insertBefore(hero, shell.firstChild);
   hero.innerHTML =
     '<svg class="aml-sky" viewBox="0 0 936 690" preserveAspectRatio="xMinYMin meet" aria-hidden="true">' +
       '<circle cx="250" cy="168" r="102" fill="#fff" fill-opacity=".2" /><circle cx="250" cy="174" r="71" fill="#ffdf70" />' +
@@ -19372,37 +19363,11 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   var langBox = langSelect && langSelect.parentNode;
   if (langBox) { langBox.classList.add('aml-lang'); var globe = document.createElement('i'); globe.className = 'fa-solid fa-globe aml-globe'; globe.setAttribute('aria-hidden', 'true'); langBox.appendChild(globe); }
 
-  /* ---------- tabs: a label for the person; both use the same sign-in ---------- */
-  var tabs = el('div', 'amlTabs', form, form.firstChild);
-  tabs.setAttribute('role', 'group');
-  tabs.innerHTML = '<button type="button" data-kind="staff"><i class="fa-solid fa-user" aria-hidden="true"></i><span></span></button>' +
-    '<button type="button" data-kind="admin"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span></span></button>';
-  var KEY = 'ace_login_tab', kind = 'staff';
-  try { if (localStorage.getItem(KEY) === 'admin') kind = 'admin'; } catch (e) {}
-  var userLabel = el('label', 'amlUserLabel', user.parentNode, user); userLabel.htmlFor = 'loginUsername';
-  var hint = el('p', 'amlHint', user.parentNode);
-  user.parentNode.classList.add('aml-user');
-  function paint() {
-    var t = TEXT[lang()];
-    tabs.setAttribute('aria-label', t.tabs);
-    Array.prototype.forEach.call(tabs.children, function (b) {
-      b.lastChild.textContent = t[b.dataset.kind];
-      b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
-    });
-    userLabel.textContent = t[kind + 'User']; hint.textContent = t[kind + 'Hint'];
-    tick();
-  }
-  tabs.addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b) return;
-    kind = b.dataset.kind; try { localStorage.setItem(KEY, kind); } catch (err) {}
-    paint();
-  });
-
   /* ---------- look ---------- */
   var P = 'html body.login-screen:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5):not(#_m6):not(#_m7) #loginOverlay';
   function r(sel, body) { return sel.split(',').map(function (x) { return P + ' ' + x.trim(); }).join(',') + '{' + body.replace(/;/g, '!important;') + '}'; }
   var css = document.createElement('sty' + 'le'); css.id = 'aceMobileLogin';
-  css.textContent = '#amlHero,#amlTabs,#amlUserLabel,#amlHint,.aml-globe{display:none}@media (max-width:767px){' +
+  css.textContent = '#amlHero,.aml-globe{display:none}@media (max-width:767px){' +
     P + '{padding:0!important;align-items:stretch!important;background:#fff!important}' +
     r('.login-shell', 'display:flex;flex-direction:column;width:100%;max-width:none;height:auto;min-height:100%;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;overflow-x:hidden;overflow-y:auto;background:#fff;') +
     /* The two panels dissolve, so their parts can be put in one column. */
@@ -19421,35 +19386,25 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     r('.login-info-panel > div:first-child > div:first-child > div:first-child', 'flex:none;width:50px;height:50px;border-radius:50%;padding:2px;background:linear-gradient(135deg,#d946ef,#60a5fa);') +
     r('.login-info-panel > div:first-child > div:first-child img', 'border-radius:50%;') +
     r('#loginSystemOrganization', 'font-size:18px;line-height:1.35;font-weight:700;color:#0b1f3f;') + r('#loginSystemSubtitle', 'font-size:13px;line-height:1.5;color:#5b6b82;') +
-    r('#loginForm', 'order:3;flex:none;display:block;margin:0;padding:12px 22px 0;') +
+    r('#loginForm', 'order:3;flex:none;display:block;margin:0;padding:22px 22px 0;') +
     r('#loginForm > *', 'margin-top:0;margin-bottom:0;') + r('#loginForm > div', 'margin-bottom:14px;') +
-    r('#amlTabs', 'display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #e3e8ef;') +
-    r('#amlTabs button', 'display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0 0 -1px;padding:0 6px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;box-shadow:none;font-size:15px;font-weight:500;color:#46566e;') +
-    r('#amlTabs button[aria-pressed=true]', 'border-bottom-color:#bc3d9c;font-weight:700;color:#0b1f3f;') +
-    r('#amlTabs button:focus-visible', 'outline:2px solid #1660a3;outline-offset:-3px;') +
     r('#loginForm label', 'display:block;margin:0 0 6px;font-size:14px;line-height:1.5;font-weight:600;letter-spacing:0;text-transform:none;color:#0b1f3f;') +
-    r('#loginForm label > i,#loginForm .aml-user > label:first-child', 'display:none;') +
-    r('#amlHint', 'display:block;margin:5px 0 0;font-size:12.5px;line-height:1.5;color:#5b6b82;') +
+    r('#loginForm label > i', 'display:none;') +
     r('#loginForm input', 'height:50px;padding:0 14px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;box-shadow:none;color:#0b1f3f;font-size:16px;') +
     r('#loginForm input::placeholder', 'color:#66758c;opacity:1;') +
     r('#loginForm input:focus', 'border-color:#1660a3;box-shadow:0 0 0 3px rgba(22,96,163,.2);') +
     r('#loginError:not(.hidden)', 'color:#b91c1c;font-size:13px;') +
     r('#loginBtn', 'height:52px;margin:4px 0 0;border:0;border-radius:12px;background:#0f5ba7;box-shadow:0 6px 14px -6px rgba(15,91,167,.6);color:#fff;font-size:16px;font-weight:700;') +
     r('#loginBtn:active', 'background:#0c4a89;') +
-    r('#loginWelcomeBanner:not(.hidden)', 'order:4;flex:none;justify-content:center;gap:8px;margin:0 22px calc(18px + env(safe-area-inset-bottom));padding:0;min-height:0;border:0;background:none;box-shadow:none;color:#46566e;font-size:13px;font-weight:500;line-height:1.5;text-shadow:none;text-align:center;') +
+    r('#loginWelcomeBanner:not(.hidden)', 'order:4;flex:none;justify-content:center;gap:8px;margin:0 0 calc(18px + env(safe-area-inset-bottom));padding:0 22px;min-height:0;border:0;background:none;box-shadow:none;color:#46566e;font-size:13px;font-weight:500;line-height:1.5;text-shadow:none;text-align:center;') +
     r('#loginWelcomeBanner > i', 'color:#46566e;') + r('#loginWelcomeBanner > span', 'flex:0 1 auto;width:auto;margin:0;padding:0;color:#46566e;text-shadow:none;white-space:normal;') + r('#loginWelcomeBanner::after', 'display:none;') +
     r('#loginRuntimeBuild', 'margin:12px 0 6px;font-size:11px;color:#66758c;') +
   '}';
   document.head.appendChild(css);
 
-  if (langSelect) langSelect.addEventListener('change', function () { setTimeout(paint, 0); });
-  /* The app also sets the select itself when it loads a saved language, which fires no event. */
-  var shown = '';
-  setInterval(function () {
-    if (!document.body.classList.contains('login-screen')) return;
-    if (shown !== lang()) { shown = lang(); paint(); } else tick();
-  }, 1000);
-  paint();
+  if (langSelect) langSelect.addEventListener('change', function () { setTimeout(tick, 0); });
+  setInterval(function () { if (document.body.classList.contains('login-screen')) tick(); }, 1000);
+  tick();
 })();
 </script>
 </body>
