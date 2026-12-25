@@ -1,6 +1,6 @@
-// node apply.js <published-system folder>: fetches the TikTok cards ahead of time (hourly trigger), on top of live v160 or newer. Writes nothing when any anchor is missing.
+// node apply.js <published-system folder>: fetches the TikTok cards ahead of time (hourly trigger) and adds the TikTok profile QR, on top of live v160 or newer. Writes nothing when any anchor is missing.
 const fs = require('fs'), path = require('path');
-const dir = process.argv[2], BUILD = '2026-12-25-ttprefetch', edits = JSON.parse(fs.readFileSync(path.join(__dirname, 'edits.json'), 'utf8'));
+const dir = process.argv[2], BUILD = '2026-12-25-ttqr', edits = JSON.parse(fs.readFileSync(path.join(__dirname, 'edits.json'), 'utf8'));
 const out = {}, read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
 const change = (f, fn) => { const raw = read(f), crlf = raw.includes('\r\n'), next = fn(raw.replace(/\r\n/g, '\n')); out[f] = crlf ? next.replace(/\n/g, '\r\n') : next; };
 const once = (s, a, b, f) => { const n = s.split(a).length - 1; if (n !== 1) throw new Error(f + ': anchor found ' + n + ' times: ' + a.slice(0, 90)); return s.split(a).join(b); };
@@ -13,6 +13,6 @@ change('Index.html', (s) => {
 });
 for (const f of ['Features.js', 'TikTokProfile.js']) change(f, (s) => edits[f].reduce((t, [a, b]) => once(t, a, b, f), s));
 change('AppUpdate.js', (s) => once(once(s, "APP_BUILD_ = '" + old + "'", "APP_BUILD_ = '" + BUILD + "'", 'AppUpdate.js'), 'var APP_CHANGELOG_ = [\n',
-  "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-25', items: ['ระบบดึงรูปและชื่อ TikTok ของทุกบัญชีเก็บไว้ล่วงหน้าทุกชั่วโมง ไม่ต้องกดดึงเอง'] },\n", 'AppUpdate.js'));
+  "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-25', items: ['ระบบดึงรูปและชื่อ TikTok ของทุกบัญชีเก็บไว้ล่วงหน้าทุกชั่วโมง ไม่ต้องกดดึงเอง', 'บัตรพนักงานและหน้าโปรไฟล์มี QR โปรไฟล์ TikTok กดเพื่อขยาย'] },\n", 'AppUpdate.js'));
 for (const f in out) fs.writeFileSync(path.join(dir, f), out[f]);
 console.log('old build ' + old + '; changed: ' + Object.keys(out).join(', '));

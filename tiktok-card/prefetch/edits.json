@@ -19,6 +19,38 @@
   [
    "    show(TT[(p.tiktok || '').toLowerCase()]);\n",
    "    var known = TT[(p.tiktok || '').toLowerCase()];\n    show(known);\n    if (ID_OK.test(p.tiktok || '') && !(known && known.name)) pull(); // no need to press the button\n"
+  ],
+  [
+   "window.aceCard = { picture: ttPicture,",
+   "/** QR code of the TikTok profile as a button that opens it large; '' until the QR library has loaded (done runs then). */\n  function ttQrSvg(id) { var q = window.qrcode(0, 'M'); q.addData('https://www.tiktok.com/@' + id); q.make(); return q.createSvgTag({ cellSize: 4, margin: 12, scalable: true }); }\n  function ttQr(id, done) {\n    id = String(id || '').replace(/^@/, '');\n    if (!ID_OK.test(id)) return '';\n    if (!window.qrcode) { featLoadQrLib().then(done, function () {}); return ''; }\n    css();\n    return '<button type=\"button\" class=\"ah-qr\" data-no-i18n onclick=\"aceCard.showQr(\\'' + id + '\\')\" aria-label=\"' + t('qr') + ' @' + id + '\">' + ttQrSvg(id) + '<span>' + t('qrS') + '</span></button>';\n  }\n  function showQr(id) {\n    dialog(t('qr'), '<div class=\"ah-qrb\">' + ttQrSvg(id) + '<b class=\"ace-av-skip\">@' + esc(id) + '</b><p>' + t('qrHow') + '</p><a href=\"https://www.tiktok.com/@' + encodeURIComponent(id) + '\" target=\"_blank\" rel=\"noopener noreferrer\">' + t('qrOpen') + '</a></div>');\n  }\n  window.aceCard = { qr: ttQr, showQr: showQr, picture: ttPicture,"
+  ],
+  [
+   "'<div class=\"ah-idb\"><span class=\"ah-ph\" aria-hidden=\"true\">' + esc(initial) + pic + '</span><div class=\"ah-idi\">",
+   "'<div class=\"ah-idb\"><div class=\"ah-lf\"><span class=\"ah-ph\" aria-hidden=\"true\">' + esc(initial) + pic + '</span>' + ttQr(p.tiktok, render) + '</div><div class=\"ah-idi\">"
+  ],
+  [
+   "ttName: 'ชื่อ TikTok',",
+   "qr: 'QR โปรไฟล์ TikTok', qrS: 'สแกนดู TikTok', qrHow: 'สแกนด้วยกล้องมือถือเพื่อเปิดโปรไฟล์', qrOpen: 'เปิดโปรไฟล์ TikTok', ttName: 'ชื่อ TikTok',"
+  ],
+  [
+   "ttName: 'TikTok name',",
+   "qr: 'TikTok profile QR', qrS: 'Scan for TikTok', qrHow: 'Scan with a phone camera to open the profile', qrOpen: 'Open TikTok profile', ttName: 'TikTok name',"
+  ],
+  [
+   "ttName: 'TikTok 名称',",
+   "qr: 'TikTok 主页二维码', qrS: '扫码看 TikTok', qrHow: '用手机相机扫码打开主页', qrOpen: '打开 TikTok 主页', ttName: 'TikTok 名称',"
+  ],
+  [
+   "      '.ah-form{display:grid;gap:16px;",
+   "      P + '.ah-lf{flex:none;width:112px;display:grid;gap:12px;align-content:start}' +\n      '.ah-qr.ah-qr{display:block;width:112px;padding:4px 4px 6px;border:1px solid #d9caf0;border-radius:12px;background:#fff;color:#5b21b6;font-size:12px;font-weight:600;line-height:1.3;text-align:center;cursor:pointer}.ah-qr.ah-qr:hover{background:#f5f0fd}.ah-qr.ah-qr:focus-visible{outline:2px solid #7c3aed;outline-offset:2px}.ah-qr svg{display:block;width:100%;height:auto}.fp-hero-body .ah-qr{margin-top:14px}' +\n      '.ah-qrb{display:grid;justify-items:center;gap:8px;padding:14px 0 6px;text-align:center;color:#2e1065}.ah-qrb svg{width:min(280px,70vw);height:auto}.ah-qrb b{font-size:18px}.ah-qrb p{margin:0;font-size:14px;color:#5b4a70}.ah-qrb a{margin-top:6px;padding:12px 20px;border-radius:11px;background:#5b21b6;color:#fff;font-size:14px;font-weight:600;text-decoration:none}' +\n      '.ah-form{display:grid;gap:16px;"
+  ],
+  [
+   "P + '.ah-ph{width:98px;height:124px}' +",
+   "P + '.ah-lf{width:98px}' + P + '.ah-ph{width:98px;height:124px}' + P + '.ah-qr{width:98px}' +"
+  ],
+  [
+   "      '<div class=\"fp-hero-actions\"><button type=\"button\" class=\"feat-btn primary\" onclick=\"featEditProfile(\\'USER\\',' + featJs(me.key)",
+   "      (C && C.qr ? C.qr(tt, function () { if (featState.dir && featState.dir.me === me) featRenderMyProfile(); }) : '') +\n      '<div class=\"fp-hero-actions\"><button type=\"button\" class=\"feat-btn primary\" onclick=\"featEditProfile(\\'USER\\',' + featJs(me.key)"
   ]
  ]
 }
