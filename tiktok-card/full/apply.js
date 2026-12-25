@@ -13,6 +13,6 @@ change('Index.html', (s) => {
 });
 change('TikTokProfile.js', (s) => edits['TikTokProfile.js'].reduce((t, [a, b]) => once(t, a, b, 'TikTokProfile.js'), s));
 change('AppUpdate.js', (s) => once(once(s, "APP_BUILD_ = '" + old + "'", "APP_BUILD_ = '" + BUILD + "'", 'AppUpdate.js'), 'var APP_CHANGELOG_ = [\n',
-  "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-26', items: ['ดึงข้อมูล TikTok ครบขึ้น: วิดีโอ เพื่อน วันที่เปิดบัญชี แนะนำตัว ลิงก์ และวิดีโอล่าสุด', 'ถ้าดึงไม่ได้ หน้าแก้ไขบัตรจะบอกสาเหตุ'] },\n", 'AppUpdate.js'));
+  "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-26', items: ['ดึงข้อมูล TikTok ครบขึ้น: วิดีโอ เพื่อน วันที่เปิดบัญชี แนะนำตัว ลิงก์ และวิดีโอล่าสุด', 'ถ้าดึงไม่ได้ หน้าแก้ไขบัตรจะบอกสาเหตุ', 'หน้าคำนวณยอดเกมขึ้นรายชื่อทันที แล้วอัปเดตตามหลัง'] },\n", 'AppUpdate.js'));
 for (const f in out) fs.writeFileSync(path.join(dir, f), out[f]);
 console.log('old build ' + old + '; changed: ' + Object.keys(out).join(', '));

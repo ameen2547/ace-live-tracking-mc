@@ -12800,19 +12800,39 @@ function featCopyAppLink() {
           if (prevD) date.value = prevD;
           window.calcFetch();
         };
+        function calcCacheKey(c) { return 'ace_calc_vjs|' + c.user + '|' + c.sheet + '|' + c.team + '|' + c.day; }
+        function calcShow(list, body) {
+          S.list = list;
+          if (!S.list.length) { body.innerHTML = '<p class="calc-note">' + esc(T.noVj) + '</p>'; return; }
+          load(); render();
+        }
+        function calcSame(a, b) { return a.length === b.length && a.every(function (v, i) { return String(v.vjName) === String(b[i].vjName); }); }
         window.calcFetch = function () {
           var c = ctx(), body = document.getElementById('calcBody'); if (!body) return;
           S.list = [];
           if (!c.team || !c.day) { body.innerHTML = '<p class="calc-note">' + esc(T.needTeam) + '</p>'; return; }
-          body.innerHTML = '<p class="calc-note"><i class="fa-solid fa-spinner animate-spin"></i> ' + esc(T.loading) + '</p>';
-          var id = ++S.req;
+          var id = ++S.req, shown = null; S.stale = false;
+          /* 1) instant: members already loaded on the entry page for the same team/day */
+          try {
+            if (typeof currentVJs !== 'undefined' && currentVJs && currentVJs.length && g('teamSelect') === c.team && g('dateSelect') === c.day && g('headerSheetSelect') === c.sheet)
+              shown = currentVJs.map(function (v) { return { vjName: v.vjName, value: v.value }; });
+          } catch (e) {}
+          /* 2) instant: last list for this team/day saved on this device (12 h) */
+          if (!shown) {
+            try { var raw = JSON.parse(store().getItem(calcCacheKey(c)) || 'null'); if (raw && raw.list && raw.list.length && Date.now() - raw.at < 12 * 3600000) shown = raw.list; } catch (e) {}
+          }
+          if (shown) { S.stale = true; calcShow(shown, body); }
+          else body.innerHTML = '<p class="calc-note"><i class="fa-solid fa-spinner animate-spin"></i> ' + esc(T.loading) + '</p>';
+          /* 3) refresh from the server in the background; re-render only if the roster changed */
           serverRun().withSuccessHandler(function (res) {
             if (id !== S.req) return;
-            if (!res || !res.success) { body.innerHTML = '<p class="calc-note">' + esc(res && res.message || T.noVj) + '</p>'; return; }
-            S.list = (res.vjs || []).map(function (v) { return { vjName: v.vjName, value: v.value }; });
-            if (!S.list.length) { body.innerHTML = '<p class="calc-note">' + esc(T.noVj) + '</p>'; return; }
-            load(); render();
-          }).withFailureHandler(function (e) { if (id === S.req) body.innerHTML = '<p class="calc-note">' + esc(e && e.message || e) + '</p>'; })
+            if (!res || !res.success) { if (!shown) body.innerHTML = '<p class="calc-note">' + esc(res && res.message || T.noVj) + '</p>'; return; }
+            S.stale = false;
+            var list = (res.vjs || []).map(function (v) { return { vjName: v.vjName, value: v.value }; });
+            try { store().setItem(calcCacheKey(c), JSON.stringify({ at: Date.now(), list: list })); } catch (e) {}
+            if (shown && calcSame(shown, list)) { S.list = list; return; }
+            calcShow(list, body);
+          }).withFailureHandler(function (e) { if (id === S.req && !shown) body.innerHTML = '<p class="calc-note">' + esc(e && e.message || e) + '</p>'; })
             .getDailyEntryVJs(c.team, c.day, c.sheet);
         };
 
@@ -12950,7 +12970,7 @@ function featCopyAppLink() {
           var cats = String(g('calcCats')).split(',').map(function (s) { return s.trim().slice(0, 30); }).filter(function (s, i, a) { return s && a.indexOf(s) === i; });
           if (!cats.length) return; S.st.cats = cats; try { store().setItem('ace_calc_cats', JSON.stringify(cats)); } catch (e) {} save(); render();
         };
-        window.calcFillStart = function () { vjs().forEach(function (v) { if (isNum(v.value)) S.st.start[vjKey(v)] = String(v.value).replace(/[,\s]/g, ''); }); save(); render(); };
+        window.calcFillStart = function () { if (S.stale) return showToast('กำลังโหลดยอดล่าสุด รอสักครู่แล้วกดอีกครั้ง', 'info'); vjs().forEach(function (v) { if (isNum(v.value)) S.st.start[vjKey(v)] = String(v.value).replace(/[,\s]/g, ''); }); save(); render(); };
         window.calcSend = function () {
           var c = S.c, list = vjs(), picks = {}, n = 0;
           list.forEach(function (v) { var k = vjKey(v); if (hasCalc(k)) { picks[k] = String(Math.round(vjTotal(k) * 100) / 100); n++; } });
