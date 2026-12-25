@@ -10336,13 +10336,14 @@ function featLoadAccount(username) {
       if (!spot || !img) return;
       spot.style.position = 'relative'; spot.style.overflow = 'hidden'; spot.insertAdjacentHTML('beforeend', img);
       spot.lastElementChild.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+      document.getElementById('featAccTt').innerHTML = C.facts(card.tiktok).map(function (x) { return featEsc(x[0]) + ' <b>' + featEsc(x[1]) + '</b>'; }).join(' · ');
     };
     document.getElementById('featAccInfo').innerHTML =
       featAvatar('USER', a.username, 'lg') +
       '<div class="acc-meta"><div class="acc-name' + (card && card.tiktok ? ' ace-av-skip' : '') + '">' + featEsc(a.name) + '</div>' +
       '<div class="acc-sub">@' + featEsc(a.username) + ' · <span class="feat-badge feat-b-on">' + featEsc(a.role || '-') + '</span>' + (a.disabled ? ' <span class="feat-badge feat-b-behind">ปิดใช้งาน</span>' : '') + '</div>' +
       '<div class="acc-sub">' + (res.sessions || []).length + ' อุปกรณ์ที่ล็อกอินอยู่ · เซสชันหมดอายุเองใน 6 ชั่วโมง</div>' +
-      (card && C ? '<div class="acc-sub ace-av-skip" data-no-i18n>' + [['TikTok ID', card.tiktok || C.t('noCode')], [C.t('cName'), card.displayName], [C.t('contact'), card.contact]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' <b>' + featEsc(x[1]) + '</b>'; }).join(' · ') + '</div>' : '') + '</div>' +
+      (card && C ? '<div class="acc-sub ace-av-skip" data-no-i18n>' + [['TikTok ID', card.tiktok || C.t('noCode')], [C.t('cName'), card.displayName], [C.t('contact'), card.contact]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' <b>' + featEsc(x[1]) + '</b>'; }).join(' · ') + '</div><div class="acc-sub ace-av-skip" id="featAccTt" data-no-i18n></div>' : '') + '</div>' +
       (card && C && !(window.aceViewAs && window.aceViewAs.on) ? '<button type="button" id="featAccEdit" class="feat-btn" data-no-i18n><i class="fa-solid fa-pen"></i> ' + C.t('editT') + '</button>' : '');
     photo();
     var editBtn = document.getElementById('featAccEdit');
@@ -10455,17 +10456,20 @@ function featRenderMyProfile() {
   var me = featState.dir.me, p = me.profile || {};
   var img = featPhotos() && p.image ? safeImageUrl(p.image) : (me.avatar ? safeImageUrl(me.avatar) : '');
   var roleLabel = { SUPER_ADMIN: 'Super Admin', ADMIN: 'MC · Admin', VJ: 'VJ', OP: 'OP' }[me.role] || me.role || '-';
-  var box = document.getElementById('featMyProfile');
+  var box = document.getElementById('featMyProfile'), C = window.aceCard, tt = String(me.tiktokId || '').replace(/^@/, '');
+  // TikTok picture, name and counts (ace-home-js); drawn again when they arrive.
+  var ttImg = C && !img ? C.picture(tt, function () { if (featState.dir && featState.dir.me === me) featRenderMyProfile(); }) : '', facts = C ? C.facts(tt) : [];
   box.classList.add('fp-hero');
   box.innerHTML =
     '<div class="fp-hero-cover"><span class="fp-hero-tag"><i class="fa-solid fa-id-badge"></i> โปรไฟล์ของฉัน</span></div>' +
     '<div class="fp-hero-body">' +
-      '<div class="fp-hero-ava"><span>' + featInitials(me.name || me.key) + '</span>' + (img ? '<img src="' + img + '" alt="" onerror="this.remove()" style="position:absolute;inset:0">' : '') +
+      '<div class="fp-hero-ava"><span>' + featInitials(me.name || me.key) + '</span>' + (img ? '<img src="' + img + '" alt="" onerror="this.remove()" style="position:absolute;inset:0">' : ttImg.replace('<img ', '<img style="position:absolute;inset:0" ')) +
         (featPhotos() ? '<button type="button" class="fp-cam" title="เปลี่ยนรูป" aria-label="เปลี่ยนรูปโปรไฟล์" onclick="featEditProfile(\'USER\',' + featJs(me.key) + ')"><i class="fa-solid fa-camera"></i></button>' : '') + '</div>' +
       '<div class="fp-hero-info">' +
         '<div class="fp-hero-name">' + featEsc(me.name || me.key) + '</div>' +
         '<div class="fp-chips"><span class="fp-chip strong">' + featEsc(roleLabel) + '</span><span class="fp-chip"><i class="fa-solid fa-user"></i> ' + featEsc(me.key) + '</span>' + (me.tiktokId ? '<span class="fp-chip"><i class="fa-brands fa-tiktok"></i> @' + featEsc(String(me.tiktokId).replace(/^@/, '')) + '</span>' : '') +
           (p.contact ? '<span class="fp-chip"><i class="fa-solid fa-phone"></i> ' + featEsc(p.contact) + '</span>' : '') + '</div>' +
+        (facts.length ? '<div class="fp-chips ace-av-skip" data-no-i18n style="margin-top:6px">' + facts.map(function (x) { return '<span class="fp-chip">' + featEsc(x[0]) + ' <b>' + featEsc(x[1]) + '</b></span>'; }).join('') + '</div>' : '') +
         (p.note ? '<p class="fp-hero-note">' + featEsc(p.note) + '</p>' : '') +
       '</div>' +
       '<div class="fp-hero-actions"><button type="button" class="feat-btn primary" onclick="featEditProfile(\'USER\',' + featJs(me.key) + ')"><i class="fa-solid fa-pen"></i> แก้ไขโปรไฟล์</button>' +
@@ -18019,13 +18023,13 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
    rejects new style tags. */
 (function () {
   var T = {
-    th: { edit: 'แก้ไข', editT: 'แก้ไขข้อมูลบนบัตร', pull: 'ดึงข้อมูล', pulling: 'กำลังดึงจาก TikTok...', follow: 'ผู้ติดตาม', noAcc: 'ไม่พบบัญชี TikTok นี้ ตรวจตัวสะกดอีกครั้ง', noPull: 'TikTok ยังไม่ตอบ บันทึกไว้ก่อนได้ ระบบจะลองดึงรูปใหม่ภายหลัง', stale: 'TikTok ยังไม่ตอบ แสดงข้อมูลที่ดึงไว้ล่าสุด', cName: 'ชื่อบนบัตร', useTt: 'ใช้ชื่อจาก TikTok', contact: 'ช่องทางติดต่อ', contactPh: 'เบอร์โทร หรือ LINE ID', fixed: 'ชื่อในระบบและรหัสพนักงานใช้จับคู่กับตารางงาน จึงแก้ได้เฉพาะผู้ดูแล', sysName: 'ชื่อในระบบ', save: 'บันทึก', saving: 'กำลังบันทึก...', cancel: 'ยกเลิก', badId: 'TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2–24 ตัว', saved: 'บันทึกข้อมูลบนบัตรแล้ว',
+    th: { edit: 'แก้ไข', editT: 'แก้ไขข้อมูลบนบัตร', pull: 'ดึงข้อมูล', pulling: 'กำลังดึงจาก TikTok...', ttName: 'ชื่อ TikTok', following: 'กำลังติดตาม', likes: 'ถูกใจ', follow: 'ผู้ติดตาม', noAcc: 'ไม่พบบัญชี TikTok นี้ ตรวจตัวสะกดอีกครั้ง', noPull: 'TikTok ยังไม่ตอบ บันทึกไว้ก่อนได้ ระบบจะลองดึงรูปใหม่ภายหลัง', stale: 'TikTok ยังไม่ตอบ แสดงข้อมูลที่ดึงไว้ล่าสุด', cName: 'ชื่อบนบัตร', useTt: 'ใช้ชื่อจาก TikTok', contact: 'ช่องทางติดต่อ', contactPh: 'เบอร์โทร หรือ LINE ID', fixed: 'ชื่อในระบบและรหัสพนักงานใช้จับคู่กับตารางงาน จึงแก้ได้เฉพาะผู้ดูแล', sysName: 'ชื่อในระบบ', save: 'บันทึก', saving: 'กำลังบันทึก...', cancel: 'ยกเลิก', badId: 'TikTok ID ใช้ได้เฉพาะ a-z, 0-9, _ และ . ยาว 2–24 ตัว', saved: 'บันทึกข้อมูลบนบัตรแล้ว',
       home: 'หน้าแรก', card: 'บัตรพนักงาน', nowTeam: 'วันนี้อยู่ทีม', nowDay: 'วันนี้', monthW: 'ทำงานเดือนนี้', unset: 'ยังไม่ระบุ', code: 'รหัสพนักงาน', mine: 'ตารางงานของฉัน', duty: 'MC เข้างานรายวัน', W: 'ทำงาน', O: 'หยุด', L: 'ลา', H: 'วันหยุด', dw: 'วัน', hr: 'ชม.', team: 'ทีม', people: 'คน',
       legend: '✓ ทำงาน · – หยุด · ล ลา · H วันหยุด · แตะวันที่เพื่อดูรายละเอียด', legendDuty: 'ตัวเลขคือจำนวน MC ที่เข้างาน · แตะวันที่เพื่อดูว่าใครอยู่ทีมไหน', until: 'มีข้อมูลถึงวันที่ {d}', none: 'ยังไม่มีข้อมูลของวันนี้', pend: 'OT รออนุมัติ', holWork: 'ทำงานวันหยุด', edited: 'แก้ไขโดยแอดมินใน ACE WORK', norow: 'ยังไม่มีชื่อคุณในแถว MC ของเดือนนี้', hols: 'วันหยุดเดือนนี้', today: 'วันนี้', onDuty: 'MC เข้างาน', prev: 'เดือนก่อน', next: 'เดือนถัดไป', load: 'กำลังโหลด...', retry: 'ลองใหม่', close: 'ปิด', noCode: 'ยังไม่มี', m: 'ล' },
-    en: { edit: 'Edit', editT: 'Edit my card', pull: 'Get profile', pulling: 'Getting it from TikTok...', follow: 'followers', noAcc: 'No TikTok account with this ID. Check the spelling.', noPull: 'TikTok is not answering. You can save now; the picture will be tried again later.', stale: 'TikTok is not answering. Showing the last copy.', cName: 'Name on card', useTt: 'Use TikTok name', contact: 'Contact', contactPh: 'Phone or LINE ID', fixed: 'Your system name and employee ID are matched with the schedule, so only an admin can change them.', sysName: 'System name', save: 'Save', saving: 'Saving...', cancel: 'Cancel', badId: 'TikTok IDs use a-z, 0-9, _ and . (2–24 characters)', saved: 'Card saved',
+    en: { edit: 'Edit', editT: 'Edit my card', pull: 'Get profile', pulling: 'Getting it from TikTok...', ttName: 'TikTok name', following: 'following', likes: 'likes', follow: 'followers', noAcc: 'No TikTok account with this ID. Check the spelling.', noPull: 'TikTok is not answering. You can save now; the picture will be tried again later.', stale: 'TikTok is not answering. Showing the last copy.', cName: 'Name on card', useTt: 'Use TikTok name', contact: 'Contact', contactPh: 'Phone or LINE ID', fixed: 'Your system name and employee ID are matched with the schedule, so only an admin can change them.', sysName: 'System name', save: 'Save', saving: 'Saving...', cancel: 'Cancel', badId: 'TikTok IDs use a-z, 0-9, _ and . (2–24 characters)', saved: 'Card saved',
       home: 'Home', card: 'Employee card', nowTeam: 'Team today', nowDay: 'Today', monthW: 'Worked this month', unset: 'Not set yet', code: 'Employee ID', mine: 'My schedule', duty: 'MCs on duty by day', W: 'Worked', O: 'Off', L: 'Leave', H: 'Holiday', dw: 'days', hr: 'hrs', team: 'Team', people: 'people',
       legend: '✓ worked · – off · L leave · H holiday · tap a day for details', legendDuty: 'Numbers are MCs on duty · tap a day to see who runs each team', until: 'Data up to day {d}', none: 'No data for this day yet', pend: 'OT waiting for approval', holWork: 'Worked on a holiday', edited: 'Corrected by an admin in ACE WORK', norow: 'Your name is not in this month’s MC rows yet', hols: 'Holidays this month', today: 'Today', onDuty: 'MCs on duty', prev: 'Previous month', next: 'Next month', load: 'Loading...', retry: 'Try again', close: 'Close', noCode: 'Not set', m: 'L' },
-    zh: { edit: '编辑', editT: '编辑员工卡', pull: '获取资料', pulling: '正在从 TikTok 获取...', follow: '粉丝', noAcc: '找不到该 TikTok 账号，请检查拼写', noPull: 'TikTok 暂无响应，可先保存，稍后会自动重试', stale: 'TikTok 暂无响应，显示上次获取的资料', cName: '卡上姓名', useTt: '使用 TikTok 名称', contact: '联系方式', contactPh: '电话或 LINE ID', fixed: '系统名称和员工编号用于匹配排班，只有管理员可以修改', sysName: '系统名称', save: '保存', saving: '保存中...', cancel: '取消', badId: 'TikTok ID 只能使用 a-z、0-9、_ 和 .，长度 2–24', saved: '员工卡已保存',
+    zh: { edit: '编辑', editT: '编辑员工卡', pull: '获取资料', pulling: '正在从 TikTok 获取...', ttName: 'TikTok 名称', following: '关注', likes: '获赞', follow: '粉丝', noAcc: '找不到该 TikTok 账号，请检查拼写', noPull: 'TikTok 暂无响应，可先保存，稍后会自动重试', stale: 'TikTok 暂无响应，显示上次获取的资料', cName: '卡上姓名', useTt: '使用 TikTok 名称', contact: '联系方式', contactPh: '电话或 LINE ID', fixed: '系统名称和员工编号用于匹配排班，只有管理员可以修改', sysName: '系统名称', save: '保存', saving: '保存中...', cancel: '取消', badId: 'TikTok ID 只能使用 a-z、0-9、_ 和 .，长度 2–24', saved: '员工卡已保存',
       home: '首页', card: '员工卡', nowTeam: '今日团队', nowDay: '今天', monthW: '本月上班', unset: '尚未填写', code: '员工编号', mine: '我的排班', duty: '每日当班 MC', W: '上班', O: '休息', L: '请假', H: '假日', dw: '天', hr: '小时', team: '团队', people: '人',
       legend: '✓ 上班 · – 休息 · 假 请假 · H 假日 · 点按日期查看详情', legendDuty: '数字为当班 MC 人数 · 点按日期查看各团队 MC', until: '数据截至 {d} 日', none: '当天暂无数据', pend: '待审批加班', holWork: '假日上班', edited: '管理员已在 ACE WORK 更正', norow: '本月 MC 行中还没有您的名字', hols: '本月假日', today: '今天', onDuty: '当班 MC', prev: '上个月', next: '下个月', load: '加载中...', retry: '重试', close: '关闭', noCode: '未设置', m: '假' }
   };
@@ -18132,7 +18136,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     }).join('');
   }
   /* TikTok picture: the server keeps a copy (getTikTokProfile), the browser remembers it for 12 hours. */
-  var ttWait = [], TT = {}, TT_KEY = 'ace_tt_card_v1', TT_MS = 12 * 3600e3;
+  var ttWait = [], TT = {}, TT_KEY = 'ace_tt_card_v2', TT_MS = 12 * 3600e3;
   var ID_OK = /^[A-Za-z0-9_.]{2,24}$/, IMG_OK = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
   function ttImg(r) { return r && IMG_OK.test(r.image || '') ? r.image : ''; }
   function ttPic(r) { return ttImg(r) || (r && /^https:\/\/unavatar\.io\/tiktok\/[A-Za-z0-9_.]+\?fallback=false$/.test(r.web || '') ? r.web : ''); }
@@ -18144,7 +18148,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     if (!ID_OK.test(id || '')) return '';
     var key = id.toLowerCase(), r = TT[key];
     if (!r) {
-      try { var c = JSON.parse(localStorage.getItem(TT_KEY) || 'null'); if (c && c.id === key && Date.now() - c.t < TT_MS) r = TT[key] = c.r; } catch (e) {}
+      try { var c = JSON.parse(localStorage.getItem(TT_KEY) || 'null'); if (c && c.id === key && Date.now() - c.t < (c.r.name ? TT_MS : 6e5)) r = TT[key] = c.r; } catch (e) {}
     }
     if (!r) {
       var arrived = function () { ttWait.splice(0).forEach(function (f) { f(); }); render(); };
@@ -18156,6 +18160,13 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     if (r.wait) { if (done) ttWait.push(done); return ''; }
     // No stored copy: this browser asks once itself, which can work when the server is refused.
     return '<img src="' + (ttImg(r) || 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false') + '" alt="" onerror="this.remove()">';
+  }
+  /** The name on TikTok and its counts, once known: [[label, value]]. The bio is left out: people put phone and payment numbers in it. */
+  function ttFacts(id) {
+    var r = TT[String(id || '').replace(/^@/, '').toLowerCase()];
+    if (!r || !r.found) return [];
+    return [[t('ttName'), r.name], [t('follow'), r.followers], [t('following'), r.following], [t('likes'), r.likes]].filter(function (x) { return x[1]; })
+      .map(function (x) { return [x[0], typeof x[1] === 'number' ? x[1].toLocaleString() : x[1]]; });
   }
   /** p = {name, tiktok, code, displayName, contact}; username only for another person's card (SUPER_ADMIN). */
   function editCard(p, username, saved) {
@@ -18179,7 +18190,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     var asking = '';
     /* Asks the stored copy, TikTok and unavatar (server and this browser) at the same time and shows whatever comes first. */
     var pull = function () {
-      var id = ttId(), n, left = 3, best = null, missing = false, timer; err.textContent = '';
+      var id = ttId(), n, left = 4, best = null, missing = false, timer; err.textContent = '';
       if (!ID_OK.test(id)) { err.textContent = t('badId'); return; }
       if (asking === id.toLowerCase()) return;
       n = ++req; asking = id.toLowerCase(); show(null); pullBtn.disabled = true;
@@ -18187,7 +18198,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       var over = function () { clearTimeout(timer); if (n === req) { asking = ''; pullBtn.disabled = false; } };
       var got = function (r) { // a later answer only adds to or refreshes the earlier one
         if (!r || !r.found || (r.stale && best)) return;
-        var b = best || {}; best = { success: true, id: r.id, found: true, stale: !!r.stale, name: r.name || b.name || '', bio: r.bio || b.bio || '', followers: r.followers || b.followers || 0, image: ttImg(r) || b.image || '', web: r.web || b.web };
+        var b = best || {}; best = { success: true, id: r.id, found: true, stale: !!r.stale, name: r.name || b.name || '', bio: r.bio || b.bio || '', followers: r.followers || b.followers || 0, following: r.following || b.following || 0, likes: r.likes || b.likes || 0, image: ttImg(r) || b.image || '', web: r.web || b.web };
         ttKeep(id, best); if (n === req) show(best);
       };
       var end = function (r) {
@@ -18196,9 +18207,12 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
         if (--left === 0 || (best && best.name && ttPic(best))) { over(); if (!best && n === req) show({ found: false, missing: missing }); }
       };
       timer = setTimeout(function () { if (!best && n === req) show({ found: false }); over(); }, 12000);
-      ['stored', 'tiktok', 'unavatar'].forEach(function (from) {
+      ['stored', 'tiktok', 'embed', 'unavatar'].forEach(function (from) {
         featCall('getTikTokProfile', [id, from], function (r) { if (from === 'stored' && r.found) r.stale = false; end(r); }, function (m) { if (n === req && !best) err.textContent = m; end(null); });
       });
+      // This browser asks TikTok for the name too: Google's server can be refused while a normal computer is not.
+      if (window.fetch) fetch('https://www.tiktok.com/oembed?url=https://www.tiktok.com/@' + encodeURIComponent(id), { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (x) { return x.ok ? x.json() : null; })
+        .then(function (o) { if (o && typeof o.author_name === 'string' && o.author_name) got({ found: true, id: id, name: o.author_name.slice(0, 100) }); }).catch(function () {});
       var im = new Image(); im.onload = function () { got({ found: true, id: id, web: im.src }); };
       im.src = 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false';
     };
@@ -18217,7 +18231,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       }, function (m) { saveBtn.disabled = false; saveBtn.textContent = t('save'); err.textContent = m; });
     });
   }
-  window.aceCard = { picture: ttPicture, edit: editCard, t: t };
+  window.aceCard = { picture: ttPicture, facts: ttFacts, edit: editCard, t: t };
   function render() {
     var host = $('pageHome'); if (!host) return;
     var u = loggedUserInfo || {}, D = S.data, p = (D && D.profile) || { name: u.name || u.username || '' }, right;
@@ -18226,7 +18240,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     var field = function (k, v, c) { return v ? '<div' + (c ? ' class="' + c + '"' : '') + '><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>' : ''; };
     var n = S.now, bars = barcode(p.code), initial = Array.from(String(p.displayName || p.name || '?').trim())[0] || '?';
     var card = '<div class="ah-id" role="group" aria-label="' + t('card') + '"><div class="ah-idh"><i class="ah-slot" aria-hidden="true"></i><img src="' + FEAT_LOGO_DATA + '" alt=""><b>ACE Content Entertainment</b>' + (D && !(window.aceViewAs && window.aceViewAs.on) ? '<button type="button" class="ah-edit" data-act="edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>' + t('edit') + '</button>' : '<span>' + t('card') + '</span>') + '</div>' +
-      '<div class="ah-idb"><span class="ah-ph" aria-hidden="true">' + esc(initial) + pic + '</span><div class="ah-idi"><h2 class="ace-av-skip">' + esc(p.displayName || p.name) + '</h2><p>' + esc([role.trim(), p.team].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ')) + '</p><dl>' + field(t('code'), p.code) + field('TikTok ID', p.tiktok) + field(t('contact'), p.contact) + '</dl></div></div>' +
+      '<div class="ah-idb"><span class="ah-ph" aria-hidden="true">' + esc(initial) + pic + '</span><div class="ah-idi"><h2 class="ace-av-skip">' + esc(p.displayName || p.name) + '</h2><p>' + esc([role.trim(), p.team].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ')) + '</p><dl>' + field(t('code'), p.code) + field('TikTok ID', p.tiktok) + ttFacts(p.tiktok).slice(0, 2).map(function (x) { return field(x[0], x[1], 'ace-av-skip'); }).join('') + field(t('contact'), p.contact) + '</dl></div></div>' +
       (n ? '<dl class="ah-idt">' + field(t(n.teams.length ? 'nowTeam' : 'nowDay'), n.teams.join(', ') || (n.mark ? t(n.mark) : t('unset'))) + field(t('monthW'), n.worked + ' ' + t('dw')) + '</dl>' : '') +
       (bars ? '<div class="ah-bar">' + bars + '</div>' : '') + '</div>';
     if (S.error && !D) right = '<div class="ah-msg"><p>' + esc(S.error) + '</p><button type="button" class="feat-btn primary" data-act="retry">' + t('retry') + '</button></div>';

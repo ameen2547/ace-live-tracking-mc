@@ -1,0 +1,184 @@
+{
+ "Index.html": [
+  [
+   "  featCall('getAccountOverview', [username], function (res) {\n    featState.acc = res;\n    var a = res.account || {};\n    document.getElementById('featAccInfo').innerHTML =\n      featAvatar('USER', a.username, 'lg') +\n      '<div class=\"acc-meta\"><div class=\"acc-name\">' + featEsc(a.name) + '</div>' +\n      '<div class=\"acc-sub\">@' + featEsc(a.username) + ' · <span class=\"feat-badge feat-b-on\">' + featEsc(a.role || '-') + '</span>' + (a.disabled ? ' <span class=\"feat-badge feat-b-behind\">ปิดใช้งาน</span>' : '') + '</div>' +\n      '<div class=\"acc-sub\">' + (res.sessions || []).length + ' อุปกรณ์ที่ล็อกอินอยู่ · เซสชันหมดอายุเองใน 6 ชั่วโมง</div></div>';\n    var pick = document.getElementById('featAccUser');\n    if (res.users && pick) {",
+   "  featCall('getAccountOverview', [username], function (res) {\n    featState.acc = res;\n    var a = res.account || {}, card = res.card, C = window.aceCard;\n    // TikTok picture and \"edit\" (ace-home-js); the letter stays underneath in case the picture cannot load.\n    var photo = function () {\n      var spot = document.querySelector('#featAccInfo .feat-avatar'), img = card && C && featState.acc === res ? C.picture(card.tiktok, photo) : '';\n      if (!spot || !img) return;\n      spot.style.position = 'relative'; spot.style.overflow = 'hidden'; spot.insertAdjacentHTML('beforeend', img);\n      spot.lastElementChild.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';\n    };\n    document.getElementById('featAccInfo').innerHTML =\n      featAvatar('USER', a.username, 'lg') +\n      '<div class=\"acc-meta\"><div class=\"acc-name' + (card && card.tiktok ? ' ace-av-skip' : '') + '\">' + featEsc(a.name) + '</div>' +\n      '<div class=\"acc-sub\">@' + featEsc(a.username) + ' · <span class=\"feat-badge feat-b-on\">' + featEsc(a.role || '-') + '</span>' + (a.disabled ? ' <span class=\"feat-badge feat-b-behind\">ปิดใช้งาน</span>' : '') + '</div>' +\n      '<div class=\"acc-sub\">' + (res.sessions || []).length + ' อุปกรณ์ที่ล็อกอินอยู่ · เซสชันหมดอายุเองใน 6 ชั่วโมง</div>' +\n      (card && C ? '<div class=\"acc-sub ace-av-skip\" data-no-i18n>' + [['TikTok ID', card.tiktok || C.t('noCode')], [C.t('cName'), card.displayName], [C.t('contact'), card.contact]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' <b>' + featEsc(x[1]) + '</b>'; }).join(' · ') + '</div>' : '') + '</div>' +\n      (card && C && !(window.aceViewAs && window.aceViewAs.on) ? '<button type=\"button\" id=\"featAccEdit\" class=\"feat-btn\" data-no-i18n><i class=\"fa-solid fa-pen\"></i> ' + C.t('editT') + '</button>' : '');\n    photo();\n    var editBtn = document.getElementById('featAccEdit');\n    if (editBtn) editBtn.onclick = function () { C.edit(card, res.self ? '' : a.username, function () { featLoadAccount(username); }); };\n    var pick = document.getElementById('featAccUser');\n    if (res.users && pick) {"
+  ],
+  [
+   "  }\n  /* TikTok picture: the server keeps a copy (getTikTokProfile), the browser remembers it for 12 hours. */\n  var TT = {}, TT_KEY = 'ace_tt_card_v1', TT_MS = 12 * 3600e3;\n  var ID_OK = /^[A-Za-z0-9_.]{2,24}$/, IMG_OK = /^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;\n  function ttImg(r) { return r && IMG_OK.test(r.image || '') ? r.image : ''; }",
+   "  }\n  /* TikTok picture: the server keeps a copy (getTikTokProfile), the browser remembers it for 12 hours. */\n  var ttWait = [], TT = {}, TT_KEY = 'ace_tt_card_v1', TT_MS = 12 * 3600e3;\n  var ID_OK = /^[A-Za-z0-9_.]{2,24}$/, IMG_OK = /^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;\n  function ttImg(r) { return r && IMG_OK.test(r.image || '') ? r.image : ''; }"
+  ],
+  [
+   "    if (ttImg(r)) try { localStorage.setItem(TT_KEY, JSON.stringify({ id: id.toLowerCase(), t: Date.now(), r: r })); } catch (e) {}\n  }\n  function ttPicture(id) {\n    if (!ID_OK.test(id || '')) return '';\n    var key = id.toLowerCase(), r = TT[key];",
+   "    if (ttImg(r)) try { localStorage.setItem(TT_KEY, JSON.stringify({ id: id.toLowerCase(), t: Date.now(), r: r })); } catch (e) {}\n  }\n  function ttPicture(id, done) { // done runs when a picture that had to be fetched has arrived\n    if (!ID_OK.test(id || '')) return '';\n    var key = id.toLowerCase(), r = TT[key];"
+  ],
+  [
+   "    }\n    if (!r) {\n      TT[key] = { wait: true };\n      featCall('getTikTokProfile', [id, false], function (res) { ttKeep(id, res); render(); }, function () { TT[key] = { found: false }; render(); });\n      return '';\n    }\n    if (r.wait) return '';\n    // No stored copy: this browser asks once itself, which can work when the server is refused.\n    return '<img src=\"' + (ttImg(r) || 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false') + '\" alt=\"\" onerror=\"this.remove()\">';\n  }\n  function editCard() {\n    var p = S.data.profile, tt = null, req = 0;\n    var row = function (id, label, value, ph, max, extra) {\n      return '<div><label for=\"' + id + '\">' + label + '</label><div class=\"ah-inrow\"><input id=\"' + id + '\" value=\"' + esc(value) + '\" placeholder=\"' + esc(ph) + '\" maxlength=\"' + max + '\" autocomplete=\"off\"' + (id === 'ahTt' ? ' autocapitalize=\"none\" spellcheck=\"false\"' : '') + '>' + (extra || '') + '</div>';",
+   "    }\n    if (!r) {\n      var arrived = function () { ttWait.splice(0).forEach(function (f) { f(); }); render(); };\n      TT[key] = { wait: true };\n      if (done) ttWait.push(done);\n      featCall('getTikTokProfile', [id, false], function (res) { ttKeep(id, res); arrived(); }, function () { TT[key] = { found: false }; arrived(); });\n      return '';\n    }\n    if (r.wait) { if (done) ttWait.push(done); return ''; }\n    // No stored copy: this browser asks once itself, which can work when the server is refused.\n    return '<img src=\"' + (ttImg(r) || 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false') + '\" alt=\"\" onerror=\"this.remove()\">';\n  }\n  /** p = {name, tiktok, code, displayName, contact}; username only for another person's card (SUPER_ADMIN). */\n  function editCard(p, username, saved) {\n    var tt = null, req = 0;\n    var row = function (id, label, value, ph, max, extra) {\n      return '<div><label for=\"' + id + '\">' + label + '</label><div class=\"ah-inrow\"><input id=\"' + id + '\" value=\"' + esc(value) + '\" placeholder=\"' + esc(ph) + '\" maxlength=\"' + max + '\" autocomplete=\"off\"' + (id === 'ahTt' ? ' autocapitalize=\"none\" spellcheck=\"false\"' : '') + '>' + (extra || '') + '</div>';"
+  ],
+  [
+   "      if (id && !ID_OK.test(id)) { err.textContent = t('badId'); return; }\n      err.textContent = ''; saveBtn.disabled = true; saveBtn.textContent = t('saving');\n      featCall('saveMyCard', [{ tiktokId: id, displayName: name === p.name ? '' : name, contact: q('#ahContact').value.trim() }], function () {\n        d.close(); showToast(t('saved'), 'success'); load(true);\n      }, function (m) { saveBtn.disabled = false; saveBtn.textContent = t('save'); err.textContent = m; });\n    });\n  }\n  function render() {\n    var host = $('pageHome'); if (!host) return;",
+   "      if (id && !ID_OK.test(id)) { err.textContent = t('badId'); return; }\n      err.textContent = ''; saveBtn.disabled = true; saveBtn.textContent = t('saving');\n      featCall('saveMyCard', [{ username: username || '', tiktokId: id, displayName: name === p.name ? '' : name, contact: q('#ahContact').value.trim() }], function () {\n        d.close(); showToast(t('saved'), 'success'); S.at = 0; saved();\n      }, function (m) { saveBtn.disabled = false; saveBtn.textContent = t('save'); err.textContent = m; });\n    });\n  }\n  window.aceCard = { picture: ttPicture, edit: editCard, t: t };\n  function render() {\n    var host = $('pageHome'); if (!host) return;"
+  ],
+  [
+   "    if (b.dataset.wc) { S.day = +b.dataset.wc; render(); var again = document.querySelector('#pageHome [data-wc=\"' + S.day + '\"]'); if (again) again.focus({ preventScroll: true }); return; }\n    if (b.dataset.month) { S.month = b.dataset.month; return load(true); }\n    if (b.dataset.act === 'edit') return editCard();\n    if (b.dataset.act === 'retry') load(true);\n  }",
+   "    if (b.dataset.wc) { S.day = +b.dataset.wc; render(); var again = document.querySelector('#pageHome [data-wc=\"' + S.day + '\"]'); if (again) again.focus({ preventScroll: true }); return; }\n    if (b.dataset.month) { S.month = b.dataset.month; return load(true); }\n    if (b.dataset.act === 'edit') return editCard(S.data.profile, '', function () { load(true); });\n    if (b.dataset.act === 'retry') load(true);\n  }"
+  ],
+  [
+   "ace_tt_card_v1",
+   "ace_tt_card_v2"
+  ],
+  [
+   "if (c && c.id === key && Date.now() - c.t < TT_MS)",
+   "if (c && c.id === key && Date.now() - c.t < (c.r.name ? TT_MS : 6e5))"
+  ],
+  [
+   "  /** p = {name, tiktok, code, displayName, contact}; username only",
+   "  /** The name on TikTok and its counts, once known: [[label, value]]. The bio is left out: people put phone and payment numbers in it. */\n  function ttFacts(id) {\n    var r = TT[String(id || '').replace(/^@/, '').toLowerCase()];\n    if (!r || !r.found) return [];\n    return [[t('ttName'), r.name], [t('follow'), r.followers], [t('following'), r.following], [t('likes'), r.likes]].filter(function (x) { return x[1]; })\n      .map(function (x) { return [x[0], typeof x[1] === 'number' ? x[1].toLocaleString() : x[1]]; });\n  }\n  /** p = {name, tiktok, code, displayName, contact}; username only"
+  ],
+  [
+   "var id = ttId(), n, left = 3,",
+   "var id = ttId(), n, left = 4,"
+  ],
+  [
+   "followers: r.followers || b.followers || 0,",
+   "followers: r.followers || b.followers || 0, following: r.following || b.following || 0, likes: r.likes || b.likes || 0,"
+  ],
+  [
+   "['stored', 'tiktok', 'unavatar'].forEach",
+   "['stored', 'tiktok', 'embed', 'unavatar'].forEach"
+  ],
+  [
+   "      var im = new Image(); im.onload = function () { got({ found: true, id: id, web: im.src }); };",
+   "      // This browser asks TikTok for the name too: Google's server can be refused while a normal computer is not.\n      if (window.fetch) fetch('https://www.tiktok.com/oembed?url=https://www.tiktok.com/@' + encodeURIComponent(id), { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (x) { return x.ok ? x.json() : null; })\n        .then(function (o) { if (o && typeof o.author_name === 'string' && o.author_name) got({ found: true, id: id, name: o.author_name.slice(0, 100) }); }).catch(function () {});\n      var im = new Image(); im.onload = function () { got({ found: true, id: id, web: im.src }); };"
+  ],
+  [
+   "window.aceCard = { picture: ttPicture,",
+   "window.aceCard = { picture: ttPicture, facts: ttFacts,"
+  ],
+  [
+   "field('TikTok ID', p.tiktok) + field(t('contact'), p.contact) + '</dl>",
+   "field('TikTok ID', p.tiktok) + ttFacts(p.tiktok).slice(0, 2).map(function (x) { return field(x[0], x[1], 'ace-av-skip'); }).join('') + field(t('contact'), p.contact) + '</dl>"
+  ],
+  [
+   "follow: 'ผู้ติดตาม',",
+   "ttName: 'ชื่อ TikTok', following: 'กำลังติดตาม', likes: 'ถูกใจ', follow: 'ผู้ติดตาม',"
+  ],
+  [
+   "follow: 'followers',",
+   "ttName: 'TikTok name', following: 'following', likes: 'likes', follow: 'followers',"
+  ],
+  [
+   "follow: '粉丝',",
+   "ttName: 'TikTok 名称', following: '关注', likes: '获赞', follow: '粉丝',"
+  ],
+  [
+   "  var box = document.getElementById('featMyProfile');\n  box.classList.add('fp-hero');",
+   "  var box = document.getElementById('featMyProfile'), C = window.aceCard, tt = String(me.tiktokId || '').replace(/^@/, '');\n  // TikTok picture, name and counts (ace-home-js); drawn again when they arrive.\n  var ttImg = C && !img ? C.picture(tt, function () { if (featState.dir && featState.dir.me === me) featRenderMyProfile(); }) : '', facts = C ? C.facts(tt) : [];\n  box.classList.add('fp-hero');"
+  ],
+  [
+   "onerror=\"this.remove()\" style=\"position:absolute;inset:0\">' : '') +\n        (featPhotos()",
+   "onerror=\"this.remove()\" style=\"position:absolute;inset:0\">' : ttImg.replace('<img ', '<img style=\"position:absolute;inset:0\" ')) +\n        (featPhotos()"
+  ],
+  [
+   "        (p.note ? '<p class=\"fp-hero-note\">'",
+   "        (facts.length ? '<div class=\"fp-chips ace-av-skip\" data-no-i18n style=\"margin-top:6px\">' + facts.map(function (x) { return '<span class=\"fp-chip\">' + featEsc(x[0]) + ' <b>' + featEsc(x[1]) + '</b></span>'; }).join('') + '</div>' : '') +\n        (p.note ? '<p class=\"fp-hero-note\">'"
+  ],
+  [
+   "      spot.lastElementChild.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';\n",
+   "      spot.lastElementChild.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';\n      document.getElementById('featAccTt').innerHTML = C.facts(card.tiktok).map(function (x) { return featEsc(x[0]) + ' <b>' + featEsc(x[1]) + '</b>'; }).join(' · ');\n"
+  ],
+  [
+   "}).join(' · ') + '</div>' : '') + '</div>' +\n      (card && C && !(window",
+   "}).join(' · ') + '</div><div class=\"acc-sub ace-av-skip\" id=\"featAccTt\" data-no-i18n></div>' : '') + '</div>' +\n      (card && C && !(window"
+  ]
+ ],
+ "Features.js": [
+  [
+   "      sessions: featSessView_(list, currentId)\n    };\n    if (featIsSuper_(me)) {\n      out.users = users.map(function (u) { return { username: u.username, name: u.name || u.username, role: u.role }; });",
+   "      sessions: featSessView_(list, currentId)\n    };\n    try { out.card = ttpAccountCard_(account); } catch (e) {} // TikTokProfile.gs: what the edit dialog of this page needs\n    if (featIsSuper_(me)) {\n      out.users = users.map(function (u) { return { username: u.username, name: u.name || u.username, role: u.role }; });"
+  ],
+  [
+   "tiktokId: scope.vj && vjs.length === 1 ? vjs[0].tiktokId : '' },",
+   "tiktokId: scope.vj ? (vjs.length === 1 ? vjs[0].tiktokId : '') : ttpAccountCard_(user).tiktok },"
+  ]
+ ],
+ "TikTokProfile.js": [
+  [
+   "}\n\n/**\n * Saves the signed-in person's own card: form = {tiktokId, displayName, contact}.\n * The system name and the employee code stay as they are: the schedule, leave and OT are matched by them.\n */\nfunction saveMyCard(form, sessionToken) {\n  return featRun_(sessionToken, function () {\n    var user = requireRole_(sessionToken, 'SESSION');\n    if (user.role === 'VJ') throw new Error('role นี้ไม่มีบัตรพนักงาน');\n    form = form || {};\n    var id = featCleanTikTokId_(form.tiktokId), before = ttpUserTikTok_(user);\n    var name = String(form.displayName || '').trim(), contact = String(form.contact || '').trim();",
+   "}\n\n/** Card of one account for the account page: {name, tiktok, code, displayName, contact}. */\nfunction ttpAccountCard_(account) {\n  var roster = wgRoster_(), person = roster[wgKey_(account.name)] || roster[wgKey_(account.username)] || {}, card = ttpCard_(account);\n  return { name: account.name || account.username, tiktok: ttpUserTikTok_(account) || (/^[A-Za-z0-9_.]{2,24}$/.test(person.tiktok || '') ? person.tiktok : ''), code: person.code || '',\n    displayName: card.displayName, contact: card.contact };\n}\n\n/**\n * Saves a card: form = {tiktokId, displayName, contact, username?}. People save their own; SUPER_ADMIN may name another account.\n * The system name and the employee code stay as they are: the schedule, leave and OT are matched by them.\n */\nfunction saveMyCard(form, sessionToken) {\n  return featRun_(sessionToken, function () {\n    var by = requireRole_(sessionToken, 'SESSION'), user = by;\n    if (by.role === 'VJ') throw new Error('role นี้ไม่มีบัตรพนักงาน');\n    form = form || {};\n    if (form.username && featKey_(form.username) !== featKey_(by.username)) {\n      if (!featIsSuper_(by)) throw new Error('แก้บัตรของคนอื่นได้เฉพาะ SUPER_ADMIN');\n      user = featFindUser_(featReadUsers_(featUsersSheet_()), form.username);\n      if (!user) throw new Error('ไม่พบบัญชีนี้');\n    }\n    var id = featCleanTikTokId_(form.tiktokId), before = ttpUserTikTok_(user);\n    var name = String(form.displayName || '').trim(), contact = String(form.contact || '').trim();"
+  ],
+  [
+   "        sheet.getRange(me.row, col).setValue(/^\\d+$/.test(id) ? \"'\" + id : sheetText_(id));\n      });\n      featAudit_('CARD_TIKTOK', user, 'Admin_Users', 'TikTok ID: ' + (before || '-') + ' → ' + (id || '-'));\n    }\n    var old = featProfiles_()['USER|' + featKey_(user.username)] || {}, card = ttpCard_(user);",
+   "        sheet.getRange(me.row, col).setValue(/^\\d+$/.test(id) ? \"'\" + id : sheetText_(id));\n      });\n      featAudit_('CARD_TIKTOK', by, 'Admin_Users', user.username + ' TikTok ID: ' + (before || '-') + ' → ' + (id || '-'));\n    }\n    var old = featProfiles_()['USER|' + featKey_(user.username)] || {}, card = ttpCard_(user);"
+  ],
+  [
+   "'Image 3', 'Image 4'];",
+   "'Image 3', 'Image 4', 'Following', 'Likes'];"
+  ],
+  [
+   " * Sources: TikTok's own profile page and unavatar.io (Script Property UNAVATAR_API_KEY raises its limit). The page asks\n * both at the same time, one call each, and shows the first answer.",
+   " * Sources: TikTok's own profile page; the two addresses TikTok makes for other sites (embed page, oembed), which still give\n * the name when the profile page is refused; and unavatar.io, picture only (Script Property UNAVATAR_API_KEY raises its\n * limit). The page asks them at the same time, one call each, and shows the first answer."
+  ],
+  [
+   " * Only public data is kept: name, bio, followers and picture.",
+   " * Only public data is kept: name, bio, counts and picture."
+  ],
+  [
+   "  return { id: String(user.uniqueId), name: String(user.nickname || ''), bio: String(user.signature || ''), followers: Number(stats.followerCount) || 0,\n    // Largest first; the 100 px one always fits when the others are too big for the sheet.\n    pictures: [user.avatarMedium, user.avatarThumb].filter(function (u) { return /^https:\\/\\/[a-z0-9.-]+\\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg)\\.com\\//i.test(String(u || '')); }) };\n}\n",
+   "  // Largest first; the 100 px one always fits when the others are too big for the sheet.\n  return ttpFound_(user, stats, [user.avatarMedium, user.avatarThumb]);\n}\n\nfunction ttpFound_(user, stats, pictures) {\n  return { id: String(user.uniqueId), name: String(user.nickname || ''), bio: String(user.signature || ''),\n    followers: Number(stats.followerCount) || 0, following: Number(stats.followingCount) || 0, likes: Number(stats.heartCount) || 0,\n    pictures: pictures.filter(function (u) { return /^https:\\/\\/[a-z0-9.-]+\\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg)\\.com\\//i.test(String(u || '')); }) };\n}\n\n/** Reads TikTok's embed page (made for showing a profile on other sites). null = no profile in it. */\nfunction ttpParseEmbed_(html) {\n  var m = String(html).match(/<script[^>]*id=\"__FRONTITY_CONNECT_STATE__\"[^>]*>([\\s\\S]*?)<\\/script>/), data;\n  if (!m) return null;\n  try { data = JSON.parse(m[1]).source.data; } catch (e) { return null; }\n  for (var k in data) { var u = data[k] && data[k].userInfo; if (u && u.uniqueId) return ttpFound_(u, u, [u.avatarThumbUrl]); }\n  return null;\n}\n\n/** Name only, from TikTok's oembed address. */\nfunction ttpParseOembed_(text) {\n  try { var o = JSON.parse(text); } catch (e) { return null; }\n  var at = String((o && o.author_url) || '').match(/^https:\\/\\/www\\.tiktok\\.com\\/@([A-Za-z0-9_.]+)$/);\n  return at && o.author_name ? ttpFound_({ uniqueId: at[1], nickname: o.author_name }, {}, []) : null;\n}\n"
+  ],
+  [
+   "/** Asks one source ('tiktok' or 'unavatar')",
+   "/** Asks one source ('tiktok', 'embed' or 'unavatar')"
+  ],
+  [
+   "bio: '', followers: 0, image: '', source: source };",
+   "bio: '', followers: 0, following: 0, likes: 0, image: '', source: source };"
+  ],
+  [
+   "      var page = ttpGet_('https://www.tiktok.com/@' + encodeURIComponent(id), { 'User-Agent': TTP_AGENT_, 'Accept-Language': 'en-US,en;q=0.9' });\n      var found = page.getResponseCode() === 200 ? ttpParsePage_(page.getContentText()) : null;\n",
+   "      var ask = function (path, parse) {\n        try {\n          var page = ttpGet_('https://www.tiktok.com/' + path, { 'User-Agent': TTP_AGENT_, 'Accept-Language': 'en-US,en;q=0.9' });\n          var got = page.getResponseCode() === 200 ? parse(page.getContentText()) : null;\n          if (!got) console.warn('TikTok ' + path.split('@')[0] + ': HTTP ' + page.getResponseCode() + ' without a profile');\n          return got;\n        } catch (e) { console.warn('TikTok ' + path.split('@')[0] + ': ' + e); return null; }\n      };\n      var at = '@' + encodeURIComponent(id);\n      var found = source === 'embed' ? ask('embed/' + at, ttpParseEmbed_) || ask('oembed?url=https://www.tiktok.com/' + at, ttpParseOembed_) : ask(at, ttpParsePage_);\n"
+  ],
+  [
+   "out.followers = found.followers;",
+   "out.followers = found.followers; out.following = found.following; out.likes = found.likes;"
+  ],
+  [
+   "image: r.slice(6).join('') };",
+   "image: r.slice(6, 10).join(''), following: Number(r[10]) || 0, likes: Number(r[11]) || 0 };"
+  ],
+  [
+   "setValues([TTP_HEAD_]); }\n    var row",
+   "setValues([TTP_HEAD_]); }\n    else if (sheet.getLastColumn() < TTP_HEAD_.length) sheet.getRange(1, 1, 1, TTP_HEAD_.length).setValues([TTP_HEAD_]);\n    var row"
+  ],
+  [
+   "      if (!p.image) p.image = old.image;\n      if (p.source === 'unavatar') { p.name = old.name; p.bio = old.bio; p.followers = old.followers; }\n",
+   "      if (!p.image || (p.source === 'embed' && old.image)) p.image = old.image; // the embed page only has a 100 px picture\n      if (!p.name) p.name = old.name;\n      if (!p.bio) p.bio = old.bio;\n      ['followers', 'following', 'likes'].forEach(function (k) { if (!p[k]) p[k] = old[k]; });\n"
+  ],
+  [
+   "cells.push(p.image.substr(i * TTP_CELL_, TTP_CELL_));",
+   "cells.push(p.image.substr(i * TTP_CELL_, TTP_CELL_));\n    cells.push(p.following, p.likes);"
+  ],
+  [
+   " * from: 'stored' = only the copy in the sheet; 'tiktok' / 'unavatar' = ask that source now;\n * anything else = the stored copy while it is fresh (7 days), otherwise ask TikTok, then unavatar.",
+   " * from: 'stored' = only the copy in the sheet; 'tiktok' / 'embed' / 'unavatar' = ask that source now;\n * anything else = the stored copy while it is fresh (7 days; 1 hour while the name is missing), otherwise ask them in turn."
+  ],
+  [
+   "var asked = from === 'tiktok' || from === 'unavatar';",
+   "var asked = from === 'tiktok' || from === 'embed' || from === 'unavatar';"
+  ],
+  [
+   "followers: p.followers, image: p.image }; };",
+   "followers: p.followers, following: p.following, likes: p.likes, image: p.image }; };"
+  ],
+  [
+   "if (old && old.image && Date.now() - old.at < TTP_FRESH_MS_) return",
+   "if (old && old.image && Date.now() - old.at < (old.name ? TTP_FRESH_MS_ : 3600000)) return"
+  ],
+  [
+   "      if (!asked && !(fresh && (fresh.image || fresh.missing))) fresh = ttpFetch_(id, 'unavatar') || fresh;\n      if (fresh && !fresh.missing) return answer(ttpSave_(fresh));\n",
+   "      if (!asked && !fresh) {\n        fresh = ttpFetch_(id, 'embed');\n        if (fresh) fresh = ttpSave_(fresh);\n      }\n      if (!asked && !(fresh && (fresh.missing || (fresh.image && fresh.source !== 'embed')))) fresh = ttpFetch_(id, 'unavatar') || fresh;\n      if (fresh && !fresh.missing) return answer(ttpSave_(fresh));\n"
+  ]
+ ]
+}

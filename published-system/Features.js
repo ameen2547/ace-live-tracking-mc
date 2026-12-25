@@ -2091,7 +2091,7 @@ function getProfileDirectory(sessionToken) {
     return {
       success: true,
       role: user.role,
-      me: { key: user.username, name: user.name, role: user.role, profile: featPublicProfile_(mine, true), avatar: scope.vj && vjs.length === 1 ? vjs[0].fallback : '', tiktokId: scope.vj && vjs.length === 1 ? vjs[0].tiktokId : '' },
+      me: { key: user.username, name: user.name, role: user.role, profile: featPublicProfile_(mine, true), avatar: scope.vj && vjs.length === 1 ? vjs[0].fallback : '', tiktokId: scope.vj ? (vjs.length === 1 ? vjs[0].tiktokId : '') : ttpAccountCard_(user).tiktok },
       photosEnabled: FEAT_PROFILE_PHOTOS_,
       vjs: vjs,
       teams: teamList,

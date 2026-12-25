@@ -120,3 +120,19 @@ test('SUPER_ADMIN edits the card of another account; others cannot, and the log 
   const { tiktok, displayName, contact } = s.c.ttpAccountCard_({ username: 'jya', name: 'JyA' });
   assert.deepEqual([tiktok, displayName, contact], ['jy.aaaa', 'J', 'c']);
 });
+
+test('profile page refused: the embed page or oembed gives the name, and a nameless copy is asked again', () => {
+  const embed = `<script id="__FRONTITY_CONNECT_STATE__" type="application/json">${JSON.stringify({ source: { data: { '/embed/@jy.aaaa': { userInfo: { uniqueId: 'jy.aaaa', nickname: 'JyA 🦊', followerCount: 5, followingCount: 6, heartCount: 7, avatarThumbUrl: 'https://p16.tiktokcdn.com/t.jpeg' } } } } })}</script>`;
+  const s = load({ 'https://www.tiktok.com/@': 'please wait', 'https://unavatar.io/': JPEG });
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', false, 'jya').name, '');
+  s.sheets.TikTok_Profiles.rows[1][4] = new Date(Date.now() - 2 * 3600e3);
+  s.web['https://www.tiktok.com/embed/'] = embed;
+  s.web['https://p16.tiktokcdn.com/'] = [0x89, 0x50, 1];
+  const p = s.c.getTikTokProfile('jy.aaaa', false, 'jya');
+  assert.deepEqual([p.name, p.followers, p.following, p.likes], ['JyA 🦊', 5, 6, 7]);
+  assert.match(p.image, /^data:image\/jpeg/); // the 100 px picture does not replace a better one
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', 'stored', 'bob').likes, 7);
+  assert.equal(s.sheets.TikTok_Profiles.rows.length, 2);
+  const o = load({ 'https://www.tiktok.com/oembed': JSON.stringify({ author_name: 'JyA', author_url: 'https://www.tiktok.com/@jy.aaaa' }) });
+  assert.equal(o.c.getTikTokProfile('jy.aaaa', 'embed', 'jya').name, 'JyA');
+});
