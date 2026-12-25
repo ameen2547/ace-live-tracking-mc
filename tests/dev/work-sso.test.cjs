@@ -117,3 +117,21 @@ test('two-step verification is still asked, and deleting an account removes its 
   s.sheets.Admin_Users.rows.push(['mint', 'p', 'Someone else', 'MC']);
   assert.equal(s.open(ticket()).needLink, true);
 });
+
+test('a SUPER_ADMIN can save the shared code, only when it matches the ticket', () => {
+  const s = setup(), old = ticket({}, 'n'.repeat(40));
+  assert.equal(s.open(ticket({ exp: Date.now() - 1 })).setup, undefined, 'an old ticket is not a setup problem');
+  assert.equal(s.open(old).setup, true, 'code differs');
+  s.props.delete('ACE_SSO_SECRET');
+  const used = ticket();
+  assert.equal(s.open(used).setup, true, 'no code yet');
+  assert.equal(s.c.saveWorkSsoSecret(SECRET, used, s.login('mint')).success, false, 'not a SUPER_ADMIN');
+  assert.equal(s.c.saveWorkSsoSecret(SECRET, used, 'x'.repeat(72)).success, false, 'no session');
+  assert.equal(s.c.saveWorkSsoSecret(SECRET.slice(0, 40), used, s.login('boss')).success, false, 'cut off');
+  assert.equal(s.c.saveWorkSsoSecret('', '', s.login('boss')).success, false);
+  assert.equal(s.props.has('ACE_SSO_SECRET'), false);
+  const saved = s.c.saveWorkSsoSecret(' ' + SECRET + '\n', used, s.login('boss'));
+  assert.equal(saved.success, true, saved.message);
+  assert.equal(JSON.stringify(s.sheets).includes(SECRET), false, 'never written to a sheet');
+  assert.equal(s.open(ticket()).needLink, true);
+});

@@ -16454,9 +16454,16 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     <script id="ace-work-sso-js">
       (function () {
         var el = function (id) { return document.getElementById(id); };
-        var watching = 0;
-        function close() { clearInterval(watching); el('aceWorkSso').style.display = 'none'; }
+        var watching = 0, usedTicket = '';
+        function close() { clearInterval(watching); el('aceWorkSsoCode').value = ''; el('aceWorkSso').style.display = 'none'; }
+        /* withCode: true = 6-digit code, 'secret' = the shared code from ACE WORK */
         function panel(text, okText, onOk, withCode) {
+          var secret = withCode === 'secret', input = el('aceWorkSsoCode');
+          input.type = secret ? 'password' : 'text';
+          input.maxLength = secret ? 200 : 6;
+          input.inputMode = secret ? 'text' : 'numeric';
+          input.autocomplete = secret ? 'off' : 'one-time-code';
+          input.setAttribute('aria-label', secret ? 'รหัสเชื่อม' : 'รหัส 6 หลัก');
           el('aceWorkSso').style.display = 'block';
           el('aceWorkSsoText').textContent = text;
           el('aceWorkSsoCode').style.display = withCode ? 'block' : 'none';
@@ -16484,6 +16491,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
         function platform() { return window.aceClientPlatform ? window.aceClientPlatform() : ''; }
         function handle(res) {
           if (res.otpRequired && res.otpTicket) { askCode(res.otpTicket, res.message); return; }
+          if (res.setup) { panel(res.message); whenSignedIn(askSecret); return; }
           if (!res.success) { panel(res.message); return; }
           if (res.needLink) { waitToLink(res); return; }
           whenReady(function () {
@@ -16504,10 +16512,10 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
             });
           }, true);
         }
-        /* First time: the owner signs in here themselves and confirms, so a link sent by someone else cannot attach their account. */
-        function waitToLink(res) {
-          panel('เชื่อมกับ ACE WORK ครั้งแรก: เข้าสู่ระบบด้วยบัญชี ACE Live Tracking ของคุณตามปกติ 1 ครั้ง');
+        /* Runs once the person has signed in here with their own password. */
+        function whenSignedIn(fn) {
           var until = Date.now() + 9 * 60 * 1000;
+          clearInterval(watching);
           watching = setInterval(function () {
             if (Date.now() > until) { close(); return; }
             var user = null;
@@ -16515,16 +16523,34 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
             var main = el('mainAppContent');
             if (!user || !user.sessionToken || !main || main.classList.contains('hidden')) return;
             clearInterval(watching);
+            fn(user);
+          }, 500);
+        }
+        function askSecret(user, message) {
+          if (user.role !== 'SUPER_ADMIN') { close(); return; }
+          panel(message || 'วางรหัสเชื่อมจาก ACE WORK (ค่า ACE_SSO_SECRET เดียวกับที่ ACE Portal ใช้)', 'บันทึกรหัส', function () {
+            el('aceWorkSsoOk').disabled = true;
+            call('saveWorkSsoSecret', [el('aceWorkSsoCode').value.trim(), usedTicket, user.sessionToken], function (res) {
+              el('aceWorkSsoCode').value = '';
+              if (res.success) panel(res.message); else askSecret(user, res.message);
+            });
+          }, 'secret');
+        }
+        /* First time: the owner signs in here themselves and confirms, so a link sent by someone else cannot attach their account. */
+        function waitToLink(res) {
+          panel('เชื่อมกับ ACE WORK ครั้งแรก: เข้าสู่ระบบด้วยบัญชี ACE Live Tracking ของคุณตามปกติ 1 ครั้ง');
+          whenSignedIn(function (user) {
             panel('เชื่อมบัญชี ACE Live Tracking "' + (user.name || user.username) + '" กับบัญชี ACE WORK "' + res.workName + '" ไหม? ผู้ใช้บัญชี ACE WORK นี้จะเข้าบัญชีนี้ได้โดยไม่ต้องใช้รหัสผ่าน ถ้าไม่ใช่บัญชีของคุณ ให้กดปิด', 'ใช่ เชื่อมบัญชี', function () {
               el('aceWorkSsoOk').disabled = true;
               call('linkWorkAccount', [res.linkToken, user.sessionToken], function (done) { panel(done.message); });
             });
-          }, 500);
+          });
         }
         if (!window.google || !google.script || !google.script.url) return;
         google.script.url.getLocation(function (loc) {
           var ticket = loc && loc.parameter && loc.parameter.sso;
           if (!ticket) return;
+          usedTicket = String(ticket);
           try { google.script.history.replace(null, {}, ''); } catch (ignore) {}
           /* On a computer the desktop-app gate stays in charge: the ticket is only used once the gate is gone. */
           var tries = 0, timer = 0, start = function () {
