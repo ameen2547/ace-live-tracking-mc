@@ -1110,6 +1110,7 @@ function featuresHourlyWorker_() {
       if (featProps_().getProperty(key) === today) featProps_().setProperty(key, today + '|failed');
     }
   });
+  try { withAppRequest_('feat-worker', ttpPrefetch_); } catch (e) { console.warn('TikTok cards: ' + e); }
 }
 
 /** LINE push to the recipients configured on the existing notification settings page. */
@@ -2091,7 +2092,7 @@ function getProfileDirectory(sessionToken) {
     return {
       success: true,
       role: user.role,
-      me: { key: user.username, name: user.name, role: user.role, profile: featPublicProfile_(mine, true), avatar: scope.vj && vjs.length === 1 ? vjs[0].fallback : '', tiktokId: scope.vj && vjs.length === 1 ? vjs[0].tiktokId : '' },
+      me: { key: user.username, name: user.name, role: user.role, profile: featPublicProfile_(mine, true), avatar: scope.vj && vjs.length === 1 ? vjs[0].fallback : '', tiktokId: scope.vj ? (vjs.length === 1 ? vjs[0].tiktokId : '') : ttpAccountCard_(user).tiktok, qr: ttpCardUrl_(user) },
       photosEnabled: FEAT_PROFILE_PHOTOS_,
       vjs: vjs,
       teams: teamList,
@@ -2495,7 +2496,29 @@ function featSessView_(list, currentId) {
     .sort(function (a, b) { return (b.current - a.current) || (b.lastActive - a.lastActive); });
 }
 
-/** Called by the browser after sign-in and every few minutes while the app is open. */
+/** Longest time one sign-in can be kept alive by using the app. */
+var FEAT_SESS_LONGEST_MS_ = 24 * 3600 * 1000;
+
+/**
+ * Give a session that is in use another 6 hours, up to 24 hours after sign-in. Returns the new expiry, or 0 when nothing changed.
+ * Call inside the script lock: a session that was signed out meanwhile is gone from the cache and must stay gone.
+ */
+function featSessRenew_(key) {
+  var cache = CacheService.getScriptCache(), raw = cache.get(key), now = Date.now();
+  if (!raw) return 0;
+  var u = JSON.parse(raw), exp = Number(u.sessionExpiresAt);
+  if (u.viewAs || !exp || exp <= now || exp - now > 5 * 3600 * 1000) return 0;
+  var signedIn = Number(u.signedInAt) || exp - 21600 * 1000;
+  var next = Math.min(now + 21600 * 1000, signedIn + FEAT_SESS_LONGEST_MS_);
+  if (next - exp < 60000 || featSessionRevoked_(u)) return 0;
+  u.signedInAt = signedIn;
+  u.featIssuedAt = Number(u.featIssuedAt) || signedIn; // a password change must still end this session
+  u.sessionExpiresAt = next;
+  cache.put(key, JSON.stringify(u), Math.min(21600, Math.floor((next - now) / 1000)));
+  return next;
+}
+
+/** Called by the browser after sign-in and every few minutes while the app is open. info.active = used in the last 30 minutes. */
 function accountHello(info, sessionToken) {
   return featRun_(sessionToken, function () {
     var me = requireRole_(sessionToken, 'SESSION');
@@ -2504,9 +2527,10 @@ function accountHello(info, sessionToken) {
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(3000)) return { success: true, skipped: true };
     try {
+      var until = info.active === true ? featSessRenew_(key) : 0;
       var list = featSessRead_(me.username), found = null;
       for (var i = 0; i < list.length; i++) if (list[i].id === id) found = list[i];
-      if (found && now - Number(found.l || 0) < 120000) return { success: true, id: id };
+      if (found && now - Number(found.l || 0) < 120000) return { success: true, id: id, expiresAt: until };
       if (!found) {
         found = { id: id, k: key, a: now };
         list.unshift(found);
@@ -2516,7 +2540,7 @@ function accountHello(info, sessionToken) {
       found.z = featSessClean_(info.zone, 40) || found.z || '';
       found.l = now;
       featSessWrite_(me.username, list);
-      return { success: true, id: id };
+      return { success: true, id: id, expiresAt: until };
     } finally {
       lock.releaseLock();
     }
@@ -2541,6 +2565,7 @@ function getAccountOverview(username, sessionToken) {
       self: self,
       sessions: featSessView_(list, currentId)
     };
+    try { out.card = ttpAccountCard_(account); } catch (e) {} // TikTokProfile.gs: what the edit dialog of this page needs
     if (featIsSuper_(me)) {
       out.users = users.map(function (u) { return { username: u.username, name: u.name || u.username, role: u.role }; });
     }
@@ -3449,9 +3474,17 @@ function getMcScheduleExtra(monthName, sessionToken) {
     try {
       if (typeof dayLockRead_ === 'function') locked = dayLockRead_(sheet.getName()) || {};
     } catch (e) {}
+    var grid = null, gridError = '';
+    try {
+      grid = wgForUser_(user, scope, sheet, parsed);
+    } catch (e) {
+      gridError = 'สร้างตารางงานแบบเต็มไม่ได้: ' + ((e && e.message) || e);
+    }
     return {
       success: true,
       sheetName: sheet.getName(),
+      grid: grid,
+      gridError: gridError,
       teams: teams,
       ot: ot,
       otError: otError,
@@ -4190,17 +4223,29 @@ function createSharePageShortLink(longUrl, sessionToken) {
     requireRole_(sessionToken, 'SESSION');
     var base = ''; try { base = ScriptApp.getService().getUrl() || ''; } catch (e) {}
     if (!base || typeof longUrl !== 'string' || longUrl.length > 2048) return {success:false,message:'สร้างลิงก์สั้นไม่สำเร็จ'};
-    var parsed, baseUrl; try { parsed=new URL(longUrl); baseUrl=new URL(base); } catch(e) { return {success:false,message:'รูปแบบลิงก์ไม่ถูกต้อง'}; }
-    if(parsed.protocol!=='https:'||parsed.origin!==baseUrl.origin||parsed.pathname!==baseUrl.pathname) return {success:false,message:'อนุญาตเฉพาะลิงก์ของแอปนี้'};
-    var pages=['form','summary','reports','downloads','kpi','revenue','mcSchedule','op','bonus','logs','teamManagement','scoreCalc'];
-    var page=String(parsed.searchParams.get('page')||''); if(pages.indexOf(page)<0) return {success:false,message:'ไม่พบหน้าปลายทางที่เลือก'};
-    var rec={page:page,from:String(parsed.searchParams.get('from')||'').slice(0,60),role:String(parsed.searchParams.get('role')||'').slice(0,40),account:String(parsed.searchParams.get('account')||'').slice(0,40),expires:Date.now()+365*86400000};
+    /* Apps Script has no URL class (new URL threw, so every copy failed): parse the link by hand. */
+    var strip = function (u) { return String(u).split('#')[0].split('?')[0].replace(/\/+$/, ''); };
+    longUrl = String(longUrl || '');
+    if (!base || longUrl.length > 2048 || !/^https:\/\//i.test(longUrl) || strip(longUrl) !== strip(base))
+      return { success:false, message:'อนุญาตเฉพาะลิงก์ของแอปนี้' };
+    var qs = {}; String(longUrl.split('#')[0].split('?')[1] || '').split('&').forEach(function (kv) {
+      if (!kv) return; var p = kv.split('='); var k = p.shift();
+      try { qs[decodeURIComponent(k)] = decodeURIComponent(p.join('=').replace(/\+/g, ' ')); } catch (err) {}
+    });
+    var page = String(qs.page || '');
+    if (!/^[A-Za-z]{2,30}$/.test(page)) return { success:false, message:'ไม่พบหน้าปลายทางที่เลือก' };
+    var rec = {page:page,from:String(qs.from||'').slice(0,60),role:String(qs.role||'').slice(0,40),account:String(qs.account||'').slice(0,40),expires:Date.now()+365*86400000};
     var props=PropertiesService.getScriptProperties(), all=props.getProperties(), prefix='ACE_SHARE_PAGE_', keys=[], now=Date.now();
     Object.keys(all).forEach(function(k){if(k.indexOf(prefix)!==0)return;try{var x=JSON.parse(all[k]);if(!x.expires||x.expires<=now)props.deleteProperty(k);else keys.push({key:k,expires:x.expires})}catch(e){props.deleteProperty(k)}});
     keys.sort(function(a,b){return a.expires-b.expires}); while(keys.length>=1000)props.deleteProperty(keys.shift().key);
     var token=Utilities.getUuid().replace(/-/g,'').slice(0,16); props.setProperty(prefix+token,JSON.stringify(rec));
     return {success:true,shortUrl:base.split('?')[0]+'?s='+token,expiresInDays:365};
   });
+}
+/** Public: resolve a ?s=<token> share link before login. Returns only page/from/role/account, same as a ?page= link shows. */
+function getSharePageLinkMeta(token) {
+  token = String(token || '');
+  return /^[a-f0-9]{16}$/.test(token) ? getSharePageLinkMeta_(token) : null;
 }
 function getSharePageLinkMeta_(token) {
   token=String(token||''); if(!/^[a-f0-9]{16}$/i.test(token))return null;
@@ -4214,17 +4259,21 @@ function createSharePageShortLink(longUrl, sessionToken) {
   return featRun_(sessionToken, function () {
     requireRole_(sessionToken, 'SESSION');
     var base = ScriptApp.getService().getUrl() || '';
-    var parsed, baseUrl;
-    try { parsed = new URL(String(longUrl || '')); baseUrl = new URL(base); }
-    catch (e) { return { success:false, message:'รูปแบบลิงก์ไม่ถูกต้อง' }; }
-    if (parsed.protocol !== 'https:' || parsed.origin !== baseUrl.origin || parsed.pathname !== baseUrl.pathname)
+    /* Apps Script has no URL class (new URL threw, so every copy failed): parse the link by hand. */
+    var strip = function (u) { return String(u).split('#')[0].split('?')[0].replace(/\/+$/, ''); };
+    longUrl = String(longUrl || '');
+    if (!base || longUrl.length > 2048 || !/^https:\/\//i.test(longUrl) || strip(longUrl) !== strip(base))
       return { success:false, message:'อนุญาตเฉพาะลิงก์ของแอปนี้' };
-    var page = String(parsed.searchParams.get('page') || ''), allowed = ['form','summary','reports','downloads','kpi','revenue','mcSchedule','op','bonus','logs','teamManagement','scoreCalc'];
-    if (allowed.indexOf(page) < 0) return { success:false, message:'ไม่พบหน้าปลายทางที่เลือก' };
+    var qs = {}; String(longUrl.split('#')[0].split('?')[1] || '').split('&').forEach(function (kv) {
+      if (!kv) return; var p = kv.split('='); var k = p.shift();
+      try { qs[decodeURIComponent(k)] = decodeURIComponent(p.join('=').replace(/\+/g, ' ')); } catch (err) {}
+    });
+    var page = String(qs.page || '');
+    if (!/^[A-Za-z]{2,30}$/.test(page)) return { success:false, message:'ไม่พบหน้าปลายทางที่เลือก' };
     var props = PropertiesService.getScriptProperties(), apiToken = String(props.getProperty('TINYURL_API_TOKEN') || '').trim();
     var needsTinyUrl = !apiToken;;
     var token = Utilities.getUuid().replace(/-/g, '').slice(0,16), key = 'ACE_SHARE_PAGE_' + token;
-    var record = { page:page, from:String(parsed.searchParams.get('from') || '').slice(0,60), role:String(parsed.searchParams.get('role') || '').slice(0,40), account:String(parsed.searchParams.get('account') || '').slice(0,40), expires:Date.now()+365*86400000 };
+    var record = { page:page, from:String(qs.from || '').slice(0,60), role:String(qs.role || '').slice(0,40), account:String(qs.account || '').slice(0,40), expires:Date.now()+365*86400000 };
     props.setProperty(key, JSON.stringify(record));
     var opaqueUrl = base.split('?')[0] + '?s=' + token, response, body = {}; if (needsTinyUrl) return { success:true, shortUrl:opaqueUrl, isTiny:false, expiresInDays:365 };
     try {
