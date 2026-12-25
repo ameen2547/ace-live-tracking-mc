@@ -1,0 +1,189 @@
+<script id="ace-daily-target-js">
+/* Daily targets (server: DailyTarget.js). Colors each day's figure: green = reached, red = below, gold = reached an activity amount.
+   Entry page: every VJ card. Dashboard: a VJ x day table and the VJ details popup. Display only: no figure is changed.
+   CSS is injected from JS because the Apps Script editor rejects new style tags. */
+(function boot() {
+  if (typeof featCall !== 'function' || typeof updateReportText !== 'function' || typeof renderVJDetailsTable !== 'function' || typeof openVJProfileByIndex !== 'function' || !document.getElementById('vjDetailsTableBody')) return void setTimeout(boot, 120);
+  if (window.aceDailyTarget) return;
+  var T = {
+    th: { target: 'เป้าวันนี้', hit: 'ถึงเป้า', miss: 'ขาด {n}', nHit: 'ถึง {n}', nMiss: 'ไม่ถึง {n}', set: 'ตั้งเป้า', title: 'ตั้งเป้ารายวันและกิจกรรม', help: 'ยอดที่ถึงเป้าแสดงสีเขียว ต่ำกว่าเป้าแสดงสีแดง ถึงยอดกิจกรรมแสดงสีทอง ใช้แสดงสีเท่านั้น ไม่เปลี่ยนยอดหรือโบนัส',
+      min: 'เป้ากลางต่อวัน', dia: 'เพชร', teams: 'เป้าเฉพาะทีม', teamsHelp: 'เว้นว่างไว้เพื่อใช้เป้ากลาง', acts: 'กิจกรรม', add: 'เพิ่มกิจกรรม', aName: 'ชื่อกิจกรรม', aNote: 'รายละเอียด', aMin: 'ยอดต่อวัน', del: 'ลบ', save: 'บันทึก', cancel: 'ยกเลิก', last: 'แก้ไขล่าสุด',
+      grid: 'ยอดรายวันเทียบเป้า', all: 'ทุกทีม', vj: 'VJ', rate: 'วันที่ถึงเป้า', perDay: 'คนที่ถึงเป้า', none: 'ไม่มีข้อมูล', fail: 'โหลดเป้ารายวันไม่ได้', below: 'ต่ำกว่าเป้า', act: 'ถึงกิจกรรม', day: 'วันที่' },
+    en: { target: 'Daily target', hit: 'Reached', miss: '{n} short', nHit: '{n} reached', nMiss: '{n} below', set: 'Set targets', title: 'Daily targets and activities', help: 'Green = target reached, red = below target, gold = activity amount reached. Colors only: figures and bonuses do not change.',
+      min: 'Target per day', dia: 'diamonds', teams: 'Target per team', teamsHelp: 'Leave empty to use the general target', acts: 'Activities', add: 'Add activity', aName: 'Activity name', aNote: 'Details', aMin: 'Amount per day', del: 'Remove', save: 'Save', cancel: 'Cancel', last: 'Last changed',
+      grid: 'Daily figures against target', all: 'All teams', vj: 'VJ', rate: 'Days reached', perDay: 'VJs reached', none: 'No data', fail: 'Could not load daily targets', below: 'Below target', act: 'Activity reached', day: 'Day' },
+    zh: { target: '每日目标', hit: '已达标', miss: '差 {n}', nHit: '达标 {n}', nMiss: '未达标 {n}', set: '设置目标', title: '每日目标与活动', help: '绿色为已达标，红色为未达标，金色为达到活动数额。仅用于显示颜色，不会更改数据或奖金。',
+      min: '每日通用目标', dia: '钻石', teams: '团队目标', teamsHelp: '留空则使用通用目标', acts: '活动', add: '添加活动', aName: '活动名称', aNote: '说明', aMin: '每日数额', del: '删除', save: '保存', cancel: '取消', last: '最后修改',
+      grid: '每日数据与目标对比', all: '全部团队', vj: 'VJ', rate: '达标天数', perDay: '达标人数', none: '暂无数据', fail: '无法加载每日目标', below: '低于目标', act: '达到活动', day: '日期' }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = null, owner = '', asked = 0, busy = false, team = '';
+  function lang() { var s = $('appLanguageSelect'); return s && T[s.value] ? s.value : 'th'; }
+  function t(k, n) { return T[lang()][k].replace('{n}', n); }
+  function num(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function key(s) { return String(s || '').normalize('NFKC').trim().toLowerCase(); }
+
+  /** Same reading of a cell as parseDiamondAmount_ on the server: 5000, 5,000 or 5k. Words and blanks have no amount. */
+  function amount(v) {
+    var m = String(v == null ? '' : v).trim().replace(/,/g, '').match(/^(\d+(?:\.\d+)?)\s*(k)?$/i);
+    return m ? Number(m[1]) * (m[2] ? 1000 : 1) : null;
+  }
+  function minOf(teamName) { var k = key(teamName); return Object.prototype.hasOwnProperty.call(cfg.teams, k) ? Number(cfg.teams[k]) : cfg.min; }
+  /** null when there is nothing to judge: no target, blank, OFF, HOLIDAY or LIVE. */
+  function judge(value, teamName) {
+    var n = amount(value), min = cfg ? minOf(teamName) : 0; if (n === null || !cfg) return null;
+    var act = null; cfg.acts.forEach(function (a) { var need = Number(a.min) || min; if (need > 0 && n >= need && (!act || need >= act.need)) act = { name: a.name, need: need }; });
+    if (!min) return act ? { s: 'act', act: act, short: 0 } : null;
+    return n < min ? { s: 'miss', short: min - n } : { s: act ? 'act' : 'hit', act: act, short: 0 };
+  }
+
+  /* ---------- entry page ---------- */
+  function entry() {
+    var bar = $('dtBar'), cards = document.querySelectorAll('#vjContainer .vj-entry-card'), ready = !!cfg && currentVJs.length > 0 && cards.length === currentVJs.length, hit = 0, miss = 0;
+    if (ready) Array.prototype.forEach.call(cards, function (c, i) {
+      var vj = currentVJs[i], j = judge(vj.value, vj.teamName || $('teamSelect').value), s = j ? j.s : '', chip = c.querySelector('.dt-chip');
+      if (s === 'miss') miss++; else if (s) hit++;
+      if (c.getAttribute('data-dt') !== s) c.setAttribute('data-dt', s);
+      if (!chip) { chip = document.createElement('span'); chip.className = 'dt-chip'; chip.setAttribute('data-no-i18n', ''); c.querySelector('.vj-entry-person > div').appendChild(chip); }
+      var text = !j ? '' : s === 'miss' ? '▼ ' + t('miss', num(j.short)) : s === 'act' ? '★ ' + j.act.name : '✓ ' + t('hit');
+      if (chip.textContent !== text) chip.textContent = text;
+    });
+    bar.hidden = !ready;
+    if (!ready) return;
+    var min = minOf($('teamSelect').value);
+    var html = '<span>' + t('target') + ' <b>' + num(min) + '</b> ' + t('dia') + '</span><span class="dt-h">✓ ' + t('nHit', hit) + '</span><span class="dt-m">▼ ' + t('nMiss', miss) + '</span>' + button();
+    if (bar.innerHTML !== html) bar.innerHTML = html;
+  }
+  function button() { return cfg.canEditAll || cfg.editTeams.length ? '<button type="button" data-dt-open="1">' + t('set') + '</button>' : ''; }
+
+  /* ---------- dashboard ---------- */
+  function rows() { return ((typeof currentSummaryData !== 'undefined' && currentSummaryData && currentSummaryData.allVJsDetailed) || []); }
+  function grid() {
+    var box = $('dtGrid'), list = rows(); if (!box) return;
+    box.hidden = !cfg || !list.length;
+    if (box.hidden) return;
+    var teams = []; list.forEach(function (v) { if (teams.indexOf(v.teamName) < 0) teams.push(v.teamName); });
+    if (team && teams.indexOf(team) < 0) team = '';
+    var show = list.filter(function (v) { return !team || v.teamName === team; }), days = [], perDay = {};
+    show.forEach(function (v) { (v.dailyBreakdown || []).forEach(function (d) { if (String(d.value || '').trim() && days.indexOf(d.day) < 0) days.push(d.day); }); });
+    days.sort(function (a, b) { return a - b; }); days.forEach(function (d) { perDay[d] = [0, 0]; });
+    var body = show.map(function (v) {
+      var by = {}, ok = 0, all = 0; (v.dailyBreakdown || []).forEach(function (d) { by[d.day] = d; });
+      var cells = days.map(function (d) {
+        var raw = by[d] ? String(by[d].value || '').trim() : '', j = judge(raw, v.teamName), n = amount(raw);
+        if (j) { all++; perDay[d][1]++; if (j.s !== 'miss') { ok++; perDay[d][0]++; } }
+        var tip = v.vjName + ' · ' + t('day') + ' ' + d + ' · ' + (raw || '-') + (j ? ' · ' + (j.s === 'miss' ? t('miss', num(j.short)) : j.s === 'act' ? j.act.name : t('hit')) : '');
+        return '<td class="' + (j ? 'dt-' + j.s : 'dt-n') + '" title="' + esc(tip) + '">' + (n === null ? esc(raw === 'HOLIDAY' ? 'HOL' : raw) : num(n)) + '</td>';
+      }).join('');
+      return '<tr><th scope="row">' + esc(v.vjName) + '<small>' + esc(v.teamName) + ' · ' + num(minOf(v.teamName)) + '</small></th><td class="dt-sum">' + ok + '/' + all + '</td>' + cells + '</tr>';
+    }).join('');
+    box.innerHTML = '<div class="dt-head"><h3>' + t('grid') + '</h3><select aria-label="' + t('all') + '"><option value="">' + t('all') + '</option>' +
+      teams.map(function (x) { return '<option' + (x === team ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' + button() + '</div>' +
+      '<p class="dt-key"><i class="dt-hit"></i>' + t('hit') + '<i class="dt-miss"></i>' + t('below') + (cfg.acts.length ? '<i class="dt-act"></i>' + t('act') : '') + '</p>' +
+      (days.length ? '<div class="dt-scroll" tabindex="0"><table><thead><tr><th scope="col">' + t('vj') + '</th><th scope="col">' + t('rate') + '</th>' + days.map(function (d) { return '<th scope="col">' + d + '</th>'; }).join('') + '</tr></thead><tbody>' + body +
+      '</tbody><tfoot><tr><th scope="row">' + t('perDay') + '</th><td></td>' + days.map(function (d) { return '<td>' + perDay[d][0] + '/' + perDay[d][1] + '</td>'; }).join('') + '</tr></tfoot></table></div>' : '<p>' + t('none') + '</p>');
+  }
+  /** The VJ popup lists the days that have a value, in the same order as dailyBreakdown. */
+  function popup(v) {
+    if (!cfg || !v) return;
+    var trs = document.querySelectorAll('#vjProfileModalBody tbody tr'), list = (v.dailyBreakdown || []).filter(function (d) { return String(d.value == null ? '' : d.value).trim(); });
+    if (trs.length !== list.length) return;
+    list.forEach(function (d, i) {
+      var j = judge(d.value, v.teamName); if (!j) return;
+      var s = document.createElement('span'); s.className = 'dt-pill dt-' + j.s; s.setAttribute('data-no-i18n', '');
+      s.textContent = j.s === 'miss' ? '▼ ' + t('miss', num(j.short)) : j.s === 'act' ? '★ ' + j.act.name : '✓ ' + t('hit');
+      trs[i].cells[1].appendChild(s);
+    });
+  }
+
+  /* ---------- settings ---------- */
+  function actRow(a) {
+    return '<div class="dt-act-row"><input data-a="name" maxlength="60" placeholder="' + t('aName') + '" aria-label="' + t('aName') + '" value="' + esc(a.name) + '"><input data-a="note" maxlength="200" placeholder="' + t('aNote') + '" aria-label="' + t('aNote') + '" value="' + esc(a.note) + '">' +
+      '<input data-a="min" inputmode="numeric" placeholder="' + t('aMin') + '" aria-label="' + t('aMin') + '" value="' + (a.min ? num(a.min) : '') + '"><button type="button" data-dt-del="1" aria-label="' + t('del') + '">×</button></div>';
+  }
+  function open() {
+    if (!cfg || $('dtDlg')) return;
+    var d = document.createElement('dialog'); d.id = 'dtDlg'; d.setAttribute('data-no-i18n', ''); d.setAttribute('aria-label', t('title'));
+    d.innerHTML = '<form method="dialog"><h3>' + t('title') + '</h3><p>' + t('help') + '</p>' +
+      (cfg.canEditAll ? '<label class="dt-min">' + t('min') + ' <input id="dtMin" inputmode="numeric" value="' + num(cfg.min) + '"> ' + t('dia') + '</label><h4>' + t('acts') + '</h4><div id="dtActs">' + cfg.acts.map(actRow).join('') + '</div><button type="button" data-dt-add="1">+ ' + t('add') + '</button>' : '') +
+      '<h4>' + t('teams') + '</h4><p>' + t('teamsHelp') + '</p><div class="dt-teams">' + cfg.editTeams.map(function (x) {
+        var k = key(x), own = Object.prototype.hasOwnProperty.call(cfg.teams, k);
+        return '<label><span>' + esc(x) + '</span><input data-team="' + esc(x) + '" inputmode="numeric" placeholder="' + num(cfg.min) + '" value="' + (own ? num(cfg.teams[k]) : '') + '"></label>';
+      }).join('') + '</div>' + (cfg.at ? '<small>' + t('last') + ' ' + esc(cfg.at) + ' · ' + esc(cfg.by) + '</small>' : '') +
+      '<p id="dtErr" role="alert"></p><footer><button type="button" data-dt-close="1">' + t('cancel') + '</button><button type="button" id="dtSave">' + t('save') + '</button></footer></form>';
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.dtClose) d.close();
+      if (b.dataset.dtDel) b.parentNode.remove();
+      if (b.dataset.dtAdd && $('dtActs').children.length < 10) { $('dtActs').insertAdjacentHTML('beforeend', actRow({ name: '', note: '', min: 0 })); $('dtActs').lastChild.firstChild.focus(); }
+      if (b.id === 'dtSave') save(b);
+    });
+    d.addEventListener('submit', function (e) { e.preventDefault(); save($('dtSave')); });
+    d.addEventListener('close', function () { d.remove(); });
+    document.body.appendChild(d); d.showModal();
+  }
+  function save(btn) {
+    var p = { teams: {} };
+    if (btn.disabled) return;
+    Array.prototype.forEach.call($('dtDlg').querySelectorAll('[data-team]'), function (i) { p.teams[i.dataset.team] = i.value.trim(); });
+    if (cfg.canEditAll) {
+      p.min = $('dtMin').value.trim() || '0';
+      p.acts = Array.prototype.map.call($('dtActs').children, function (r) { var g = function (k) { return r.querySelector('[data-a=' + k + ']').value.trim(); }; return { name: g('name'), note: g('note'), min: g('min') }; })
+        .filter(function (a) { return a.name || a.note || a.min; });
+    }
+    featCall('saveDailyTargets', [p], function (r) { if ($('dtDlg')) $('dtDlg').close(); showToast(r.message, 'success'); load(); }, function (m) { if ($('dtErr')) $('dtErr').textContent = m; else showToast(m, 'error'); }, btn);
+  }
+
+  /* ---------- loading ---------- */
+  function user() { return typeof loggedUserInfo !== 'undefined' && loggedUserInfo && loggedUserInfo.sessionToken ? loggedUserInfo : null; }
+  function load() {
+    var u = user(); if (!u || busy) return;
+    var tok = u.sessionToken; busy = true; asked = Date.now();
+    if (owner !== tok) { cfg = null; owner = tok; }
+    var end = function (r) {
+      busy = false; if (!user() || user().sessionToken !== tok) return void check();
+      if (r) cfg = { min: Number(r.min) || 0, teams: r.teams || {}, acts: r.acts || [], by: r.by, at: r.at, canEditAll: !!r.canEditAll, editTeams: r.editTeams || [] };
+      paint();
+    };
+    featCall('getDailyTargets', [], end, function (m) { if (window.console) console.warn(t('fail'), m); end(null); });
+  }
+  /** A new sign-in loads at once; an open page looks for changes every 10 minutes, and a failed load is tried again after a minute. */
+  function check() { var u = user(); if (u && (owner !== u.sessionToken || Date.now() - asked > (cfg ? 600000 : 60000))) load(); }
+  function paint() { try { entry(); grid(); } catch (e) { if (window.console) console.warn('daily target', e); } }
+
+  // The phone and desktop layouts style these cards with seven extra id weights; these rules need more to win.
+  var S = 'html body:not(#_d1):not(#_d2):not(#_d3):not(#_d4):not(#_d5):not(#_d6):not(#_d7):not(#_d8):not(#_d9) #vjContainer ', css = document.createElement('sty' + 'le'); css.id = 'ace-daily-target-css';
+  css.textContent =
+    S + '.vj-entry-card[data-dt=hit]{border-color:#22c55e!important;box-shadow:inset 4px 0 0 #22c55e!important}' + S + '.vj-entry-card[data-dt=miss]{border-color:#f43f5e!important;box-shadow:inset 4px 0 0 #f43f5e!important}' + S + '.vj-entry-card[data-dt=act]{border-color:#f59e0b!important;box-shadow:inset 4px 0 0 #f59e0b!important}' +
+    '.dt-chip:empty{display:none}.dt-chip,.dt-pill{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:99px;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap}.dt-pill{margin:0 0 0 6px}' +
+    S + '[data-dt=hit] .dt-chip,.dt-pill.dt-hit{background:#dcfce7;color:#14532d!important}' + S + '[data-dt=miss] .dt-chip,.dt-pill.dt-miss{background:#ffe4e6;color:#9f1239!important}' + S + '[data-dt=act] .dt-chip,.dt-pill.dt-act{background:#fef3c7;color:#78350f!important}' +
+    '#dtBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:8px 12px;border-radius:12px;background:#fff;border:1px solid #e2d8f1;color:#3b0764;font-size:13.5px}#dtBar[hidden],#dtGrid[hidden]{display:none}#dtBar span{white-space:nowrap}#dtBar .dt-h{color:#166534;font-weight:700}#dtBar .dt-m{color:#be123c;font-weight:700}' +
+    '[data-dt-open]{margin-left:auto;min-height:36px;padding:0 14px;border:1px solid #d3c0f3;border-radius:10px;background:#f5f0fd;color:#5b21b6;font-weight:700;font-size:13px;cursor:pointer}' +
+    '#dtGrid{padding:18px;border:1px solid #e2d8f1;border-radius:16px;background:#fff;color:#2e1065}#dtGrid .dt-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}#dtGrid h3{margin:0;font-size:16px;font-weight:700;color:#2e1065}#dtGrid select{height:36px;padding:0 10px;border:1px solid #d3c0f3;border-radius:10px;background:#fff;color:#2e1065;font-size:13px}' +
+    '#dtGrid .dt-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;font-size:13px;color:#4b3a6b}#dtGrid .dt-key i{width:14px;height:14px;border-radius:4px;margin-left:10px}#dtGrid .dt-key i:first-child{margin-left:0}' +
+    '#dtGrid .dt-scroll{max-height:460px;overflow:auto;border:1px solid #ece6f6;border-radius:12px}#dtGrid table{border-collapse:separate;border-spacing:0;font-size:12.5px;width:max-content;min-width:100%}#dtGrid th,#dtGrid td{padding:6px 8px;border-right:1px solid #fff;border-bottom:1px solid #fff;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}' +
+    '#dtGrid th{background:#f5f0fd;color:#3b0764;font-weight:700}#dtGrid tr>:first-child{position:sticky;left:0;z-index:1;text-align:left;background:#f5f0fd;max-width:150px;overflow:hidden;text-overflow:ellipsis}#dtGrid thead th{position:sticky;top:0;z-index:2}#dtGrid thead tr>:first-child{z-index:3}#dtGrid tfoot th,#dtGrid tfoot td{position:sticky;bottom:0;background:#ede4fb;color:#3b0764;font-weight:700}#dtGrid tfoot tr>:first-child{z-index:3;background:#ede4fb}' +
+    '#dtGrid small{display:block;font-size:11.5px;font-weight:500;color:#5b4691}#dtGrid .dt-hit{background:#bbf7d0;color:#14532d}#dtGrid .dt-miss{background:#fecdd3;color:#881337}#dtGrid .dt-act{background:#fde68a;color:#713f12}#dtGrid .dt-n{background:#f7f5fa;color:#6b5a86;text-align:center}#dtGrid .dt-sum{font-weight:700;color:#2e1065;background:#fbf9fe}' +
+    '#dtDlg{width:min(720px,calc(100vw - 20px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:18px;background:#fff;color:#2e1065;overflow:auto;box-shadow:0 24px 60px rgba(46,16,101,.4)}#dtDlg::backdrop{background:rgba(30,10,60,.5)}#dtDlg form{padding:20px}#dtDlg h3{margin:0;font-size:18px;font-weight:700}#dtDlg h4{margin:18px 0 6px;font-size:15px;font-weight:700}#dtDlg p{margin:4px 0 10px;font-size:13.5px;color:#5b4691}#dtDlg small{display:block;margin-top:12px;color:#5b4691;font-size:12.5px}' +
+    '#dtDlg input{height:42px;min-width:0;padding:0 12px;border:1px solid #cdbbe8;border-radius:10px;background:#fff;color:#2e1065;font-size:15px}#dtDlg .dt-min{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-weight:700}#dtDlg .dt-min input{width:150px}#dtDlg .dt-act-row{display:grid;grid-template-columns:1fr 1.5fr 120px 42px;gap:8px;margin-bottom:8px}' +
+    '#dtDlg .dt-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:8px 16px}#dtDlg .dt-teams label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}#dtDlg .dt-teams span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dtDlg .dt-teams input{width:120px;flex:none;text-align:right}' +
+    '#dtDlg button{min-height:42px;padding:0 16px;border:1px solid #d3c0f3;border-radius:10px;background:#f5f0fd;color:#5b21b6;font-weight:700;font-size:14px;cursor:pointer}#dtDlg [data-dt-del]{padding:0;font-size:20px}#dtDlg footer{position:sticky;bottom:-1px;display:flex;justify-content:flex-end;gap:10px;margin:14px -20px -20px;padding:12px 20px;background:#fff;border-top:1px solid #ece6f6}#dtDlg #dtSave{background:#6d28d9;border-color:#6d28d9;color:#fff}#dtDlg #dtSave:disabled{opacity:.6}#dtDlg #dtErr{color:#be123c;font-weight:700}#dtDlg #dtErr:empty{display:none}' +
+    '@media(max-width:600px){#dtDlg .dt-act-row{grid-template-columns:1fr 42px;padding-bottom:10px;border-bottom:1px solid #ece6f6}#dtDlg .dt-act-row [data-a=note]{grid-column:1/-1;grid-row:2}#dtDlg .dt-act-row [data-a=min]{grid-column:1/-1;grid-row:3}#dtGrid{padding:14px 12px}#dtGrid tr>:first-child{max-width:110px}}' +
+    '@media print{#dtBar,#dtGrid,.dt-chip{display:none!important}}';
+  document.head.appendChild(css);
+
+  var bar = document.createElement('div'); bar.id = 'dtBar'; bar.hidden = true; bar.setAttribute('data-no-i18n', ''); $('vjContainer').parentNode.insertBefore(bar, $('vjContainer'));
+  var g = document.createElement('section'); g.id = 'dtGrid'; g.hidden = true; g.setAttribute('data-no-i18n', '');
+  var card = $('vjDetailsTableBody').closest('.rounded-2xl'); card.parentNode.insertBefore(g, card.nextSibling);
+  g.addEventListener('change', function (e) { if (e.target.tagName === 'SELECT') { team = e.target.selectedIndex ? e.target.value : ''; grid(); } });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-dt-open]')) open(); });
+  $('appLanguageSelect').addEventListener('change', function () { setTimeout(paint, 60); });
+
+  var ur = updateReportText; updateReportText = window.updateReportText = function () { var out = ur.apply(this, arguments); try { check(); entry(); } catch (e) { if (window.console) console.warn('daily target', e); } return out; };
+  var rd = renderVJDetailsTable; renderVJDetailsTable = window.renderVJDetailsTable = function () { var out = rd.apply(this, arguments); try { check(); grid(); } catch (e) { if (window.console) console.warn('daily target', e); } return out; };
+  var op = openVJProfileByIndex; openVJProfileByIndex = window.openVJProfileByIndex = function (i) { var out = op.apply(this, arguments); try { popup(currentVJDetailsRows[Number(i)]); } catch (e) { if (window.console) console.warn('daily target', e); } return out; };
+  window.aceDailyTarget = { judge: judge, open: open, reload: load };
+  check(); paint();
+})();
+</script>
