@@ -46,7 +46,7 @@ function load(web = {}) {
   };
   vm.createContext(c);
   fs.readdirSync(system).filter((f) => f.endsWith('.js') && f !== 'GuidePdf.js').forEach((f) => vm.runInContext(fs.readFileSync(path.join(system, f), 'utf8'), c, { filename: f }));
-  c.requireRole_ = (t) => { if (!t) throw new Error('no session'); return { username: t, name: t === 'jya' ? 'JyA' : 'Bob', role: 'ADMIN' }; };
+  c.requireRole_ = (t) => { if (!t) throw new Error('no session'); return { username: t, name: t === 'jya' ? 'JyA' : 'Bob', role: t === 'boss' ? 'SUPER_ADMIN' : 'ADMIN' }; };
   c.withAppRequest_ = (_t, fn) => fn();
   return { c, sheets, asked, web };
 }
@@ -89,7 +89,7 @@ test('unknown account, bad ID, foreign picture hosts and non-pictures', () => {
 
 test('own card: saved for this account only, system name untouched, ID not shared', () => {
   const s = load(), users = s.sheets.Admin_Users.rows;
-  assert.equal(s.c.saveMyCard({ tiktokId: '@jy.aaaa', displayName: 'เจญ่า', contact: '081', username: 'bob' }, 'jya').success, true);
+  assert.equal(s.c.saveMyCard({ tiktokId: '@jy.aaaa', displayName: 'เจญ่า', contact: '081' }, 'jya').success, true);
   assert.deepEqual([users[1][2], users[1][4], users[2][4]], ['JyA', 'jy.aaaa', undefined]);
   assert.deepEqual({ ...s.c.ttpCard_({ username: 'jya' }) }, { displayName: 'เจญ่า', contact: '081' });
   assert.equal(s.c.ttpUserTikTok_({ username: 'jya' }), 'jy.aaaa');
@@ -109,4 +109,14 @@ test('two sources asked at the same time add up in one row; "stored" never goes 
   assert.equal(s.c.getTikTokProfile('jy.aaaa', 'unavatar', 'jya').name, '=JyA');
   assert.equal(s.sheets.TikTok_Profiles.rows.length, 2);
   assert.equal(s.c.getTikTokProfile('jy.aaaa', 'stored', 'jya').name, '=JyA');
+});
+
+test('SUPER_ADMIN edits the card of another account; others cannot, and the log names the admin', () => {
+  const s = load();
+  assert.match(s.c.saveMyCard({ username: 'jya', tiktokId: 'jy.aaaa' }, 'bob').message, /SUPER_ADMIN/);
+  assert.equal(s.c.saveMyCard({ username: 'JYA', tiktokId: 'jy.aaaa', displayName: 'J', contact: 'c' }, 'boss').success, true);
+  assert.equal(s.c.saveMyCard({ username: 'ghost', tiktokId: '' }, 'boss').success, false);
+  assert.equal(s.sheets.Admin_Users.rows[1][4], 'jy.aaaa');
+  const { tiktok, displayName, contact } = s.c.ttpAccountCard_({ username: 'jya', name: 'JyA' });
+  assert.deepEqual([tiktok, displayName, contact], ['jy.aaaa', 'J', 'c']);
 });

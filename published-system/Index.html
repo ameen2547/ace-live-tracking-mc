@@ -10329,12 +10329,24 @@ function featLoadAccount(username) {
   featAccountHello();
   featCall('getAccountOverview', [username], function (res) {
     featState.acc = res;
-    var a = res.account || {};
+    var a = res.account || {}, card = res.card, C = window.aceCard;
+    // TikTok picture and "edit" (ace-home-js); the letter stays underneath in case the picture cannot load.
+    var photo = function () {
+      var spot = document.querySelector('#featAccInfo .feat-avatar'), img = card && C && featState.acc === res ? C.picture(card.tiktok, photo) : '';
+      if (!spot || !img) return;
+      spot.style.position = 'relative'; spot.style.overflow = 'hidden'; spot.insertAdjacentHTML('beforeend', img);
+      spot.lastElementChild.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+    };
     document.getElementById('featAccInfo').innerHTML =
       featAvatar('USER', a.username, 'lg') +
-      '<div class="acc-meta"><div class="acc-name">' + featEsc(a.name) + '</div>' +
+      '<div class="acc-meta"><div class="acc-name' + (card && card.tiktok ? ' ace-av-skip' : '') + '">' + featEsc(a.name) + '</div>' +
       '<div class="acc-sub">@' + featEsc(a.username) + ' · <span class="feat-badge feat-b-on">' + featEsc(a.role || '-') + '</span>' + (a.disabled ? ' <span class="feat-badge feat-b-behind">ปิดใช้งาน</span>' : '') + '</div>' +
-      '<div class="acc-sub">' + (res.sessions || []).length + ' อุปกรณ์ที่ล็อกอินอยู่ · เซสชันหมดอายุเองใน 6 ชั่วโมง</div></div>';
+      '<div class="acc-sub">' + (res.sessions || []).length + ' อุปกรณ์ที่ล็อกอินอยู่ · เซสชันหมดอายุเองใน 6 ชั่วโมง</div>' +
+      (card && C ? '<div class="acc-sub ace-av-skip" data-no-i18n>' + [['TikTok ID', card.tiktok || C.t('noCode')], [C.t('cName'), card.displayName], [C.t('contact'), card.contact]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' <b>' + featEsc(x[1]) + '</b>'; }).join(' · ') + '</div>' : '') + '</div>' +
+      (card && C && !(window.aceViewAs && window.aceViewAs.on) ? '<button type="button" id="featAccEdit" class="feat-btn" data-no-i18n><i class="fa-solid fa-pen"></i> ' + C.t('editT') + '</button>' : '');
+    photo();
+    var editBtn = document.getElementById('featAccEdit');
+    if (editBtn) editBtn.onclick = function () { C.edit(card, res.self ? '' : a.username, function () { featLoadAccount(username); }); };
     var pick = document.getElementById('featAccUser');
     if (res.users && pick) {
       document.getElementById('featAccUserWrap').style.display = '';
@@ -18120,7 +18132,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     }).join('');
   }
   /* TikTok picture: the server keeps a copy (getTikTokProfile), the browser remembers it for 12 hours. */
-  var TT = {}, TT_KEY = 'ace_tt_card_v1', TT_MS = 12 * 3600e3;
+  var ttWait = [], TT = {}, TT_KEY = 'ace_tt_card_v1', TT_MS = 12 * 3600e3;
   var ID_OK = /^[A-Za-z0-9_.]{2,24}$/, IMG_OK = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
   function ttImg(r) { return r && IMG_OK.test(r.image || '') ? r.image : ''; }
   function ttPic(r) { return ttImg(r) || (r && /^https:\/\/unavatar\.io\/tiktok\/[A-Za-z0-9_.]+\?fallback=false$/.test(r.web || '') ? r.web : ''); }
@@ -18128,23 +18140,26 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     TT[id.toLowerCase()] = r;
     if (ttImg(r)) try { localStorage.setItem(TT_KEY, JSON.stringify({ id: id.toLowerCase(), t: Date.now(), r: r })); } catch (e) {}
   }
-  function ttPicture(id) {
+  function ttPicture(id, done) { // done runs when a picture that had to be fetched has arrived
     if (!ID_OK.test(id || '')) return '';
     var key = id.toLowerCase(), r = TT[key];
     if (!r) {
       try { var c = JSON.parse(localStorage.getItem(TT_KEY) || 'null'); if (c && c.id === key && Date.now() - c.t < TT_MS) r = TT[key] = c.r; } catch (e) {}
     }
     if (!r) {
+      var arrived = function () { ttWait.splice(0).forEach(function (f) { f(); }); render(); };
       TT[key] = { wait: true };
-      featCall('getTikTokProfile', [id, false], function (res) { ttKeep(id, res); render(); }, function () { TT[key] = { found: false }; render(); });
+      if (done) ttWait.push(done);
+      featCall('getTikTokProfile', [id, false], function (res) { ttKeep(id, res); arrived(); }, function () { TT[key] = { found: false }; arrived(); });
       return '';
     }
-    if (r.wait) return '';
+    if (r.wait) { if (done) ttWait.push(done); return ''; }
     // No stored copy: this browser asks once itself, which can work when the server is refused.
     return '<img src="' + (ttImg(r) || 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false') + '" alt="" onerror="this.remove()">';
   }
-  function editCard() {
-    var p = S.data.profile, tt = null, req = 0;
+  /** p = {name, tiktok, code, displayName, contact}; username only for another person's card (SUPER_ADMIN). */
+  function editCard(p, username, saved) {
+    var tt = null, req = 0;
     var row = function (id, label, value, ph, max, extra) {
       return '<div><label for="' + id + '">' + label + '</label><div class="ah-inrow"><input id="' + id + '" value="' + esc(value) + '" placeholder="' + esc(ph) + '" maxlength="' + max + '" autocomplete="off"' + (id === 'ahTt' ? ' autocapitalize="none" spellcheck="false"' : '') + '>' + (extra || '') + '</div>';
     };
@@ -18197,11 +18212,12 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       var id = ttId(), name = q('#ahName').value.trim();
       if (id && !ID_OK.test(id)) { err.textContent = t('badId'); return; }
       err.textContent = ''; saveBtn.disabled = true; saveBtn.textContent = t('saving');
-      featCall('saveMyCard', [{ tiktokId: id, displayName: name === p.name ? '' : name, contact: q('#ahContact').value.trim() }], function () {
-        d.close(); showToast(t('saved'), 'success'); load(true);
+      featCall('saveMyCard', [{ username: username || '', tiktokId: id, displayName: name === p.name ? '' : name, contact: q('#ahContact').value.trim() }], function () {
+        d.close(); showToast(t('saved'), 'success'); S.at = 0; saved();
       }, function (m) { saveBtn.disabled = false; saveBtn.textContent = t('save'); err.textContent = m; });
     });
   }
+  window.aceCard = { picture: ttPicture, edit: editCard, t: t };
   function render() {
     var host = $('pageHome'); if (!host) return;
     var u = loggedUserInfo || {}, D = S.data, p = (D && D.profile) || { name: u.name || u.username || '' }, right;
@@ -18255,7 +18271,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     if (b.dataset.go) return switchNavPage(b.dataset.go);
     if (b.dataset.wc) { S.day = +b.dataset.wc; render(); var again = document.querySelector('#pageHome [data-wc="' + S.day + '"]'); if (again) again.focus({ preventScroll: true }); return; }
     if (b.dataset.month) { S.month = b.dataset.month; return load(true); }
-    if (b.dataset.act === 'edit') return editCard();
+    if (b.dataset.act === 'edit') return editCard(S.data.profile, '', function () { load(true); });
     if (b.dataset.act === 'retry') load(true);
   }
 

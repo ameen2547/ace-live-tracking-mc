@@ -139,15 +139,27 @@ function ttpUserTikTok_(user) {
   return /^[A-Za-z0-9_.]{2,24}$/.test(id) ? id : '';
 }
 
+/** Card of one account for the account page: {name, tiktok, code, displayName, contact}. */
+function ttpAccountCard_(account) {
+  var roster = wgRoster_(), person = roster[wgKey_(account.name)] || roster[wgKey_(account.username)] || {}, card = ttpCard_(account);
+  return { name: account.name || account.username, tiktok: ttpUserTikTok_(account) || (/^[A-Za-z0-9_.]{2,24}$/.test(person.tiktok || '') ? person.tiktok : ''), code: person.code || '',
+    displayName: card.displayName, contact: card.contact };
+}
+
 /**
- * Saves the signed-in person's own card: form = {tiktokId, displayName, contact}.
+ * Saves a card: form = {tiktokId, displayName, contact, username?}. People save their own; SUPER_ADMIN may name another account.
  * The system name and the employee code stay as they are: the schedule, leave and OT are matched by them.
  */
 function saveMyCard(form, sessionToken) {
   return featRun_(sessionToken, function () {
-    var user = requireRole_(sessionToken, 'SESSION');
-    if (user.role === 'VJ') throw new Error('role นี้ไม่มีบัตรพนักงาน');
+    var by = requireRole_(sessionToken, 'SESSION'), user = by;
+    if (by.role === 'VJ') throw new Error('role นี้ไม่มีบัตรพนักงาน');
     form = form || {};
+    if (form.username && featKey_(form.username) !== featKey_(by.username)) {
+      if (!featIsSuper_(by)) throw new Error('แก้บัตรของคนอื่นได้เฉพาะ SUPER_ADMIN');
+      user = featFindUser_(featReadUsers_(featUsersSheet_()), form.username);
+      if (!user) throw new Error('ไม่พบบัญชีนี้');
+    }
     var id = featCleanTikTokId_(form.tiktokId), before = ttpUserTikTok_(user);
     var name = String(form.displayName || '').trim(), contact = String(form.contact || '').trim();
     if (name.length > 60) throw new Error('ชื่อบนบัตรยาวได้ไม่เกิน 60 ตัว');
@@ -163,7 +175,7 @@ function saveMyCard(form, sessionToken) {
         });
         sheet.getRange(me.row, col).setValue(/^\d+$/.test(id) ? "'" + id : sheetText_(id));
       });
-      featAudit_('CARD_TIKTOK', user, 'Admin_Users', 'TikTok ID: ' + (before || '-') + ' → ' + (id || '-'));
+      featAudit_('CARD_TIKTOK', by, 'Admin_Users', user.username + ' TikTok ID: ' + (before || '-') + ' → ' + (id || '-'));
     }
     var old = featProfiles_()['USER|' + featKey_(user.username)] || {}, card = ttpCard_(user);
     if (name !== card.displayName || contact !== card.contact) {

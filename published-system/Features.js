@@ -2541,6 +2541,7 @@ function getAccountOverview(username, sessionToken) {
       self: self,
       sessions: featSessView_(list, currentId)
     };
+    try { out.card = ttpAccountCard_(account); } catch (e) {} // TikTokProfile.gs: what the edit dialog of this page needs
     if (featIsSuper_(me)) {
       out.users = users.map(function (u) { return { username: u.username, name: u.name || u.username, role: u.role }; });
     }
