@@ -1,0 +1,120 @@
+<script id="ace-mobile-motion-js">
+/* Button animations for phones/tablets below 1024px (paste after ace-mobile-v3-js, before the last </body>, Index.html only).
+   Animations only: nothing is delayed or blocked, no original button is changed, and the phone setting "reduce motion"
+   turns everything off. Desktop is untouched. */
+(function () {
+  var small = window.matchMedia('(max-width:1023px)'), calm = window.matchMedia('(prefers-reduced-motion:reduce)');
+  if (!Element.prototype.animate) return;
+  var SPRING = 'cubic-bezier(.34,1.56,.64,1)', OUT = 'cubic-bezier(.2,.8,.2,1)';
+  var $ = function (id) { return document.getElementById(id); };
+  function live() { return small.matches && !calm.matches; }
+  function play(el, frames, ms, o) {
+    if (!el || !live()) return;
+    var opt = { duration: ms, easing: SPRING }; for (var k in o || {}) opt[k] = o[k];
+    try { return el.animate(frames, opt); } catch (e) { /* older browser: no animation */ }
+  }
+
+  /* 1) press: every button sinks under the finger and springs back */
+  var s = document.createElement('sty' + 'le'); s.id = 'aceMobileMotionCss';
+  var P = 'html body:not(#_m1):not(#_m2):not(#_m3):not(#_m4):not(#_m5):not(#_m6):not(#_m7):not(#_m8) ';
+  s.textContent = '.am-rip{position:fixed;overflow:hidden;pointer-events:none;z-index:12050}.am-rip i{position:absolute;border-radius:50%;background:currentColor}' +
+    '@media (max-width:1023px){' + P + '#mobileMenuItems .mobile-menu-item{animation:none!important}}' + // the page-card fade would run a second time here
+    '@media (max-width:1023px) and (prefers-reduced-motion:no-preference){' +
+    P + 'button:not(:disabled),' + P + '.mobile-menu-item{transition:transform .32s ' + SPRING + ',background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease!important}' +
+    P + 'button:active:not(:disabled),' + P + '.mobile-menu-item:active{transform:scale(.93)!important;transition-duration:.08s!important;opacity:1!important}}';
+  document.head.appendChild(s);
+  document.addEventListener('touchstart', function () {}, { passive: true }); // iPhone shows :active only with a touch listener
+
+  /* 2) ripple from the point that was tapped, drawn above the button so the button itself is not changed */
+  var KEEP = '#amBar,#amSave,#amFilter';
+  function ripple(e, b) {
+    var r = b.getBoundingClientRect(); if (!r.width || r.width > 900) return;
+    var c = getComputedStyle(b), box = document.createElement('div'), dot = document.createElement('i');
+    var x = e.clientX - r.left, y = e.clientY - r.top, d = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+    box.className = 'am-rip'; box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;border-radius:' + c.borderRadius + ';color:' + c.color;
+    dot.style.cssText = 'left:' + (x - d / 2) + 'px;top:' + (y - d / 2) + 'px;width:' + d + 'px;height:' + d + 'px';
+    box.appendChild(dot); document.body.appendChild(box);
+    var end = function () { box.remove(); }, a = play(dot, [{ transform: 'scale(.1)', opacity: .28 }, { transform: 'scale(1)', opacity: 0 }], 520, { easing: OUT });
+    if (!a) return end();
+    a.onfinish = end; setTimeout(end, 900);
+    var stays = !!b.closest(KEEP); // these are drawn again after a tap; anything else that closed takes its ripple with it
+    requestAnimationFrame(function () { if (!stays && !b.getClientRects().length) end(); });
+  }
+
+  /* 3) bottom bar: the line slides to the new page and its icon hops */
+  function activeOf() { var b = document.querySelector('#amBar button.on'); return b ? { p: b.dataset.p, x: b.getBoundingClientRect().left + b.offsetWidth / 2 } : null; }
+  var last = null;
+  function barChanged() {
+    var now = activeOf(); if (!now) return;
+    if (last && last.p !== now.p) {
+      var b = document.querySelector('#amBar button.on'), i = b.querySelector('i');
+      play(b, [{ transform: 'translateX(' + (last.x - now.x) + 'px)' }, { transform: 'none' }], 380, { pseudoElement: '::after', easing: OUT });
+      play(i, [{ transform: 'none' }, { transform: 'translateY(-7px) scale(1.18)', offset: .4 }, { transform: 'none' }], 460, { easing: 'ease-out' });
+    }
+    last = now;
+  }
+
+  /* 4) score entry: the chosen state pops, the progress line grows, and Save glows once when everyone is filled */
+  var pct = null;
+  function saveChanged() {
+    var bar = document.querySelector('#amSave [data-s=next] > i'), save = document.querySelector('#amSave [data-s=save]'); if (!bar) return;
+    var now = parseInt(bar.style.getPropertyValue('--p'), 10) || 0;
+    if (pct !== null && now !== pct) {
+      play(bar, [{ backgroundSize: pct + '% 100%' }, { backgroundSize: now + '% 100%' }], 420, { easing: OUT });
+      if (now === 100) play(save, [{ transform: 'none', boxShadow: '0 0 0 0 rgba(147,51,234,.6)' }, { transform: 'scale(1.07)', offset: .35 }, { transform: 'none', boxShadow: '0 0 0 16px rgba(147,51,234,0)' }], 800, { easing: 'ease-out' });
+    }
+    pct = now;
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!e.isTrusted || !live() || !e.target.closest) return;
+    var b = e.target.closest('button,.feat-btn,.mobile-menu-item'); if (!b || b.disabled) return;
+    if (e.clientX || e.clientY) ripple(e, b);
+    if (b.closest('.vj-status-actions')) {
+      play(b, [{ transform: 'scale(.86)' }, { transform: 'scale(1)' }], 380);
+      var inp = b.closest('.vj-entry-card') && b.closest('.vj-entry-card').querySelector('.vj-diamond-input');
+      play(inp, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: .4 }, { transform: 'scale(1)' }], 340, { easing: 'ease-out' });
+    }
+    if (b.id === 'notifBellBtn') play(b.querySelector('i'), [0, 18, -15, 11, -7, 3, 0].map(function (d) { return { transform: 'rotate(' + d + 'deg)' }; }), 650, { easing: 'ease-in-out' });
+  }, true);
+
+  /* 5) menu and account sheets: their buttons come in one after another */
+  function stagger(list, y, step) {
+    Array.prototype.slice.call(list, 0, 28).forEach(function (x, i) {
+      play(x, [{ opacity: 0, transform: 'translateY(' + y + 'px) scale(.9)' }, { opacity: 1, transform: 'none' }], 340, { delay: 40 + i * step, fill: 'backwards' });
+    });
+  }
+  function whenOpens(el, isOpen, run) {
+    var was = isOpen();
+    new MutationObserver(function () { var now = isOpen(); if (now && !was) run(); was = now; }).observe(el, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  /* The menu groups are rebuilt every second for the first 20 s. A rebuild in the middle of a press made the browser drop
+     the tap, so finish that tap here. A scroll sends pointercancel, not pointerup, and never gets this far. */
+  function keepTaps(items) {
+    var tile = null, seen = false;
+    items.addEventListener('pointerdown', function (e) { tile = e.target.closest('.mobile-menu-item'); seen = false; });
+    items.addEventListener('click', function () { seen = true; }, true);
+    document.addEventListener('pointercancel', function () { tile = null; });
+    document.addEventListener('pointerup', function (e) {
+      var t = tile, at = document.elementFromPoint(e.clientX, e.clientY); tile = null;
+      if (!t || !at || at.closest('.mobile-menu-item') !== t) return;
+      setTimeout(function () { if (!seen && t.isConnected && t.getClientRects().length) t.click(); }, 60);
+    });
+  }
+
+  (function start() {
+    var bar = $('amBar'), menu = $('mobileMenuDrawer'), acc = $('amAcc'), save = $('amSave');
+    if (!bar || !menu || !acc || !save) return void setTimeout(start, 200);
+    last = activeOf(); keepTaps($('mobileMenuItems'));
+    new MutationObserver(barChanged).observe(bar, { childList: true });
+    new MutationObserver(saveChanged).observe(save, { childList: true });
+    $('teamSelect').addEventListener('change', function () { pct = null; });
+    whenOpens(menu, function () { return !menu.classList.contains('hidden'); }, function () {
+      requestAnimationFrame(function () { stagger(document.querySelectorAll('#mobileMenuItems .mobile-menu-item'), 16, 16); });
+    });
+    whenOpens(acc, function () { return acc.classList.contains('open'); }, function () { stagger(acc.querySelectorAll('.am-row'), 14, 38); });
+  })();
+})();
+</script>
