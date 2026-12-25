@@ -1,0 +1,9 @@
+User-set keyboard shortcuts (repo branch claude/project-thread-8iz15e, folder shortcuts/).
+Install on the LIVE text, after nav-fix, merged-pages, mobile-v3 and any other queued block:
+ 1. node shortcuts-patch.js <live Index.html> <output>  (5 one-line guards + block before the last </body>; writes nothing if a target does not match once)
+ 2. append Shortcuts.gs to the END of Features.gs (getMyShortcuts, saveMyShortcuts; Script Property FEAT_KEYS_<username>)
+ 3. bump build strings + ACE_WEB_DEPLOY, add a changelog line.
+Without step 2 it still works, but settings stay in that browser only.
+Tested on main d986896 + nav-fix + merged-pages + mobile-v3, and on that + sidebar flair + desktop-v2 (mocked server; not run on Apps Script itself).
+No new style tag; no literal keydown listener.
+Rollback: remove script#ace-shortcuts-js. The old fixed keys then work again by themselves.
