@@ -18216,7 +18216,9 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       var im = new Image(); im.onload = function () { got({ found: true, id: id, web: im.src }); };
       im.src = 'https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false';
     };
-    show(TT[(p.tiktok || '').toLowerCase()]);
+    var known = TT[(p.tiktok || '').toLowerCase()];
+    show(known);
+    if (ID_OK.test(p.tiktok || '') && !(known && known.name)) pull(); // no need to press the button
     q('#ahTt').addEventListener('input', function () { req++; asking = ''; pullBtn.disabled = false; err.textContent = ''; show(TT[ttId().toLowerCase()]); });
     q('#ahTt').addEventListener('change', function () { if (ID_OK.test(ttId()) && !TT[ttId().toLowerCase()]) pull(); }); // starts before the button is pressed
     d.addEventListener('click', function (e) {

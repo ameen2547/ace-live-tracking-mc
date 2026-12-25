@@ -136,3 +136,15 @@ test('profile page refused: the embed page or oembed gives the name, and a namel
   const o = load({ 'https://www.tiktok.com/oembed': JSON.stringify({ author_name: 'JyA', author_url: 'https://www.tiktok.com/@jy.aaaa' }) });
   assert.equal(o.c.getTikTokProfile('jy.aaaa', 'embed', 'jya').name, 'JyA');
 });
+
+test('hourly run fetches active cards ahead of time, once, and skips disabled accounts', () => {
+  const s = load({ ...OK });
+  s.sheets.Admin_Users.rows.splice(0, 3, ['Username', 'Password', 'Name', 'Role', 'TikTok ID'], ['jya', 'p', 'JyA', 'MC', '@jy.aaaa'], ['bob', 'p', 'Bob', 'DISABLED:MC', 'bob.live'], ['eve', 'p', 'Eve', 'MC', 'JY.aaaa'], ['dan', 'p', 'Dan', 'MC', 'dan.gone']);
+  assert.equal(s.c.ttpPrefetch_(), 2);
+  assert.ok(!s.asked.some((u) => u.includes('bob.live')));
+  assert.equal(s.sheets.TikTok_Profiles.rows.length, 2);
+  const n = s.asked.length;
+  assert.equal(s.c.ttpPrefetch_(), 0);
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', false, 'jya').name, '=JyA');
+  assert.equal(s.asked.length, n);
+});

@@ -127,6 +127,50 @@ function ttpSave_(p) {
   });
 }
 
+/** Asks the sources in turn and stores what they give. null = no answer, {missing: true} = no such account. */
+function ttpAskAll_(id) {
+  var fresh = ttpFetch_(id, 'tiktok');
+  if (!fresh) {
+    fresh = ttpFetch_(id, 'embed');
+    if (fresh) fresh = ttpSave_(fresh);
+  }
+  if (!(fresh && (fresh.missing || (fresh.image && fresh.source !== 'embed')))) fresh = ttpFetch_(id, 'unavatar') || fresh;
+  return fresh && !fresh.missing ? ttpSave_(fresh) : fresh;
+}
+
+/** TikTok IDs of all active accounts, as their cards show them (Admin_Users first, then "vj mc all" by name). */
+function ttpCardIds_() {
+  var sheet = featUsersSheet_(), users = featReadUsers_(sheet), col = signupTikTokCol_(sheet, false), roster = wgRoster_(), seen = {};
+  var own = col && users.length ? sheet.getRange(2, col, sheet.getLastRow() - 1, 1).getDisplayValues() : [];
+  var ok = function (v) { v = String(v || '').trim().replace(/^@/, ''); return /^[A-Za-z0-9_.]{2,24}$/.test(v) ? v : ''; };
+  return users.filter(function (u) { return u.username && !u.disabled && u.role !== 'VJ'; }).map(function (u) {
+    var person = roster[wgKey_(u.name)] || roster[wgKey_(u.username)] || {};
+    return ok((own[u.row - 2] || [])[0]) || ok(person.tiktok);
+  }).filter(function (id) { var k = id.toLowerCase(); return id && !seen[k] && (seen[k] = true); });
+}
+
+/**
+ * Runs with the hourly trigger: fetches the cards before anyone opens them. Takes IDs without a stored picture and name
+ * first, then copies older than 5 days. At most 20 IDs and 90 seconds a run; an ID is tried again after 6 hours at the earliest.
+ */
+function ttpPrefetch_() {
+  var start = Date.now(), cache = CacheService.getScriptCache(), sheet = openAppSpreadsheet_().getSheetByName(TTP_SHEET_), kept = {}, done = 0;
+  if (sheet && sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues().forEach(function (r) {
+    kept[String(r[0]).trim().toLowerCase()] = r[1] && r[6] ? Number(new Date(r[4])) || 0 : 0;
+  });
+  var at = function (id) { return kept[id.toLowerCase()] || 0; };
+  ttpCardIds_().filter(function (id) { return start - at(id) > 5 * 24 * 3600000; }).sort(function (a, b) { return at(a) - at(b); }).some(function (id) {
+    if (done >= 20 || Date.now() - start > 90000) return true;
+    var key = 'ttp_pre_' + id.toLowerCase();
+    if (cache.get(key)) return false;
+    cache.put(key, '1', 21600);
+    done++;
+    try { ttpAskAll_(id); } catch (e) { console.warn('TikTok ' + id + ': ' + e); }
+    return false;
+  });
+  return done;
+}
+
 /**
  * Picture, name and followers of a TikTok ID.
  * from: 'stored' = only the copy in the sheet; 'tiktok' / 'embed' / 'unavatar' = ask that source now;
@@ -148,13 +192,8 @@ function getTikTokProfile(tiktokId, from, sessionToken) {
       var rateKey = 'ttp_rate_' + String(user.username).toLowerCase(), used = Number(cache.get(rateKey) || 0);
       if (used >= 60) { if (old) return answer(old, true); throw new Error('ดึงข้อมูลจาก TikTok บ่อยเกินไป กรุณารอ 1 ชั่วโมง'); }
       cache.put(rateKey, String(used + 1), 3600);
-      var fresh = ttpFetch_(id, asked ? from : 'tiktok');
-      if (!asked && !fresh) {
-        fresh = ttpFetch_(id, 'embed');
-        if (fresh) fresh = ttpSave_(fresh);
-      }
-      if (!asked && !(fresh && (fresh.missing || (fresh.image && fresh.source !== 'embed')))) fresh = ttpFetch_(id, 'unavatar') || fresh;
-      if (fresh && !fresh.missing) return answer(ttpSave_(fresh));
+      var fresh = asked ? ttpFetch_(id, from) : ttpAskAll_(id);
+      if (fresh && !fresh.missing) return answer(asked ? ttpSave_(fresh) : fresh);
       miss = fresh ? 'missing' : 'blocked';
       if (!asked) cache.put(missKey, miss, 1800);
     }

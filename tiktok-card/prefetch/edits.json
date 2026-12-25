@@ -1,0 +1,24 @@
+{
+ "TikTokProfile.js": [
+  [
+   "      var fresh = ttpFetch_(id, asked ? from : 'tiktok');\n      if (!asked && !fresh) {\n        fresh = ttpFetch_(id, 'embed');\n        if (fresh) fresh = ttpSave_(fresh);\n      }\n      if (!asked && !(fresh && (fresh.missing || (fresh.image && fresh.source !== 'embed')))) fresh = ttpFetch_(id, 'unavatar') || fresh;\n      if (fresh && !fresh.missing) return answer(ttpSave_(fresh));\n",
+   "      var fresh = asked ? ttpFetch_(id, from) : ttpAskAll_(id);\n      if (fresh && !fresh.missing) return answer(asked ? ttpSave_(fresh) : fresh);\n"
+  ],
+  [
+   "/**\n * Picture, name and followers of a TikTok ID.",
+   "/** Asks the sources in turn and stores what they give. null = no answer, {missing: true} = no such account. */\nfunction ttpAskAll_(id) {\n  var fresh = ttpFetch_(id, 'tiktok');\n  if (!fresh) {\n    fresh = ttpFetch_(id, 'embed');\n    if (fresh) fresh = ttpSave_(fresh);\n  }\n  if (!(fresh && (fresh.missing || (fresh.image && fresh.source !== 'embed')))) fresh = ttpFetch_(id, 'unavatar') || fresh;\n  return fresh && !fresh.missing ? ttpSave_(fresh) : fresh;\n}\n\n/** TikTok IDs of all active accounts, as their cards show them (Admin_Users first, then \"vj mc all\" by name). */\nfunction ttpCardIds_() {\n  var sheet = featUsersSheet_(), users = featReadUsers_(sheet), col = signupTikTokCol_(sheet, false), roster = wgRoster_(), seen = {};\n  var own = col && users.length ? sheet.getRange(2, col, sheet.getLastRow() - 1, 1).getDisplayValues() : [];\n  var ok = function (v) { v = String(v || '').trim().replace(/^@/, ''); return /^[A-Za-z0-9_.]{2,24}$/.test(v) ? v : ''; };\n  return users.filter(function (u) { return u.username && !u.disabled && u.role !== 'VJ'; }).map(function (u) {\n    var person = roster[wgKey_(u.name)] || roster[wgKey_(u.username)] || {};\n    return ok((own[u.row - 2] || [])[0]) || ok(person.tiktok);\n  }).filter(function (id) { var k = id.toLowerCase(); return id && !seen[k] && (seen[k] = true); });\n}\n\n/**\n * Runs with the hourly trigger: fetches the cards before anyone opens them. Takes IDs without a stored picture and name\n * first, then copies older than 5 days. At most 20 IDs and 90 seconds a run; an ID is tried again after 6 hours at the earliest.\n */\nfunction ttpPrefetch_() {\n  var start = Date.now(), cache = CacheService.getScriptCache(), sheet = openAppSpreadsheet_().getSheetByName(TTP_SHEET_), kept = {}, done = 0;\n  if (sheet && sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues().forEach(function (r) {\n    kept[String(r[0]).trim().toLowerCase()] = r[1] && r[6] ? Number(new Date(r[4])) || 0 : 0;\n  });\n  var at = function (id) { return kept[id.toLowerCase()] || 0; };\n  ttpCardIds_().filter(function (id) { return start - at(id) > 5 * 24 * 3600000; }).sort(function (a, b) { return at(a) - at(b); }).some(function (id) {\n    if (done >= 20 || Date.now() - start > 90000) return true;\n    var key = 'ttp_pre_' + id.toLowerCase();\n    if (cache.get(key)) return false;\n    cache.put(key, '1', 21600);\n    done++;\n    try { ttpAskAll_(id); } catch (e) { console.warn('TikTok ' + id + ': ' + e); }\n    return false;\n  });\n  return done;\n}\n\n/**\n * Picture, name and followers of a TikTok ID."
+  ]
+ ],
+ "Features.js": [
+  [
+   "setProperty(key, today + '|failed');\n    }\n  });\n}\n",
+   "setProperty(key, today + '|failed');\n    }\n  });\n  try { withAppRequest_('feat-worker', ttpPrefetch_); } catch (e) { console.warn('TikTok cards: ' + e); }\n}\n"
+  ]
+ ],
+ "Index.html": [
+  [
+   "    show(TT[(p.tiktok || '').toLowerCase()]);\n",
+   "    var known = TT[(p.tiktok || '').toLowerCase()];\n    show(known);\n    if (ID_OK.test(p.tiktok || '') && !(known && known.name)) pull(); // no need to press the button\n"
+  ]
+ ]
+}

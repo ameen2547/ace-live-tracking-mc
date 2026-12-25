@@ -1110,6 +1110,7 @@ function featuresHourlyWorker_() {
       if (featProps_().getProperty(key) === today) featProps_().setProperty(key, today + '|failed');
     }
   });
+  try { withAppRequest_('feat-worker', ttpPrefetch_); } catch (e) { console.warn('TikTok cards: ' + e); }
 }
 
 /** LINE push to the recipients configured on the existing notification settings page. */
