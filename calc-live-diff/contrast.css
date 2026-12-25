@@ -1,0 +1,28 @@
+#pageScoreCalc .cz-sumwrap,#pageScoreCalc .cz-sum{background:#1e1b4b!important}
+#pageScoreCalc .cz-sum th{background:#2e1065!important;color:#c4b5fd!important}
+#pageScoreCalc .cz-sum td{background:#1e1b4b!important;color:#ede9fe!important;border-color:#312e81!important}
+#pageScoreCalc .cz-sum td:first-child,#pageScoreCalc .cz-sum td:first-child *{color:#fff!important;font-weight:700}
+#pageScoreCalc .cz-sum td.t{color:#6ee7b7!important}
+#pageScoreCalc .cz-card{background:#1e1b4b!important;border-color:#4c1d95!important}
+#pageScoreCalc .cz-who b,#pageScoreCalc .cz-who b *{color:#fff!important}
+#pageScoreCalc .cz-f span{color:#c4b5fd!important}
+#pageScoreCalc .cz-add{background:#2e1065!important;color:#ede9fe!important;border:1.5px dashed #a855f7!important;opacity:1!important}
+#pageScoreCalc .cz-add.brk{background:#500724!important;color:#fbcfe8!important;border-color:#ec4899!important}
+#pageScoreCalc .cz-add i{color:inherit!important}
+#pageScoreCalc .cz-chip{background:#1e1b4b!important;color:#ede9fe!important;border-color:#7c3aed!important}
+#pageScoreCalc .cz-chip.on{background:linear-gradient(135deg,#7c3aed,#a855f7)!important;color:#fff!important}
+#pageScoreCalc .cz-chip.sum.on{background:linear-gradient(135deg,#047857,#10b981)!important}
+#pageScoreCalc .cz-chip.brk.on{background:linear-gradient(135deg,#be185d,#ec4899)!important}
+#pageScoreCalc .cz-team{background:#2e1065!important;color:#fff!important}
+#pageScoreCalc .cz-hint,#pageScoreCalc .cz-set summary{color:#6d28d9!important;font-weight:600}
+#pageScoreCalc .cz-in{background:#0f0a2e!important;color:#fff!important;border-color:#6d28d9!important}
+#pageScoreCalc .cz-pick{background:#ede9fe!important;color:#4c1d95!important;border-color:#a78bfa!important}
+#pageScoreCalc .cz-pick.on{background:#6d28d9!important;color:#fff!important;border-color:#6d28d9!important}
+#pageScoreCalc .cz-live{background:#1e1b4b!important}
+#pageScoreCalc .cz-lv,#pageScoreCalc .cz-lv span{color:#c4b5fd!important}
+#pageScoreCalc .cz-lv b{color:#fff!important}
+#pageScoreCalc .cz-diff{background:#0f0a2e!important}
+#pageScoreCalc .cz-diff.ok b,#pageScoreCalc .cz-diff.ok small{color:#6ee7b7!important}
+#pageScoreCalc .cz-diff.short b,#pageScoreCalc .cz-diff.short small{color:#fbbf24!important}
+#pageScoreCalc .cz-diff.over b,#pageScoreCalc .cz-diff.over small{color:#fb7185!important}
+#pageScoreCalc .cz-tot em{color:#6ee7b7!important}
