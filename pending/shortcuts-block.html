@@ -1,0 +1,338 @@
+<script id="ace-shortcuts-js">
+/* Keyboard shortcuts each person sets for themselves (paste before the last </body>, after shortcuts-patch.js has added the
+   window.aceKeys guards to the quick-tools and quick-keys blocks). The keyboard dialog lists every action and every menu
+   page this user may open; click a key, press a new one. Saved per account on the server (Shortcuts.gs) with a copy in this
+   browser. Keys are read by position (e.code), so they also work while the keyboard is set to Thai.
+   CSS is injected from JS because the Apps Script editor rejects new style tags. */
+(function () {
+  if (typeof switchNavPage !== 'function' || typeof featCall !== 'function' || typeof window.aceQuickSearch !== 'function' || !window.__aqkKeys) return void setTimeout(arguments.callee, 120);
+  if (window.aceKeys) return;
+  var T = {
+    th: { title: 'ปุ่มลัดคีย์บอร์ด', sub: 'กดที่ปุ่มเพื่อเปลี่ยน แล้วกดคีย์ใหม่บนคีย์บอร์ด', find: 'ค้นหาคำสั่งหรือเมนู', general: 'คำสั่งทั่วไป', fixed: 'ช่องกรอกยอด (เปลี่ยนไม่ได้)', search: 'ค้นหา VJ ทีม หรือเมนู', search2: 'ค้นหา (ปุ่มสำรอง)', save: 'บันทึกยอด (หน้ากรอกยอด)', help: 'เปิดหน้าปุ่มลัดนี้', none: 'ไม่มี', press: 'กดคีย์ใหม่…', recHint: 'กดคีย์ที่ต้องการ · Esc ยกเลิก · Backspace ไม่ใช้ปุ่มลัด', clear: 'ไม่ใช้ปุ่มลัดนี้', reset: 'คืนค่าเดิม', resetAll: 'คืนค่าเริ่มต้นทั้งหมด', undo: 'เลิกทำ', done: 'เสร็จสิ้น', close: 'ปิด', nothing: 'ไม่พบคำสั่งนี้', used: '{k} ใช้กับ “{o}” อยู่', take: 'ย้ายมาใช้ที่นี่', cancel: 'ยกเลิก', plain: 'ใช้ตัวอักษรหรือตัวเลขเดี่ยวไม่ได้ ให้กดร่วมกับ {m} หรือ {a}', reserved: '{k} เป็นคีย์ของเบราว์เซอร์หรือเครื่อง ลองคีย์อื่น', bad: 'ใช้คีย์นี้ไม่ได้ ลองคีย์อื่น', taken: 'ค่าเดิม {k} ใช้กับ “{o}” อยู่', saving: 'กำลังบันทึก…', saved: 'บันทึกแล้ว ใช้ได้ทุกเครื่องที่เข้าด้วยบัญชีนี้', local: 'บันทึกในเครื่องนี้แล้ว จะส่งขึ้นบัญชีให้อีกครั้งเมื่อเชื่อมต่อได้', didReset: 'คืนค่าเริ่มต้นแล้ว', next: 'ไปช่องถัดไป', prev: 'กลับช่องก่อนหน้า', updown: 'เลื่อนลง / ขึ้น', esc: 'ออกจากช่อง หรือปิดหน้าต่าง' },
+    en: { title: 'Keyboard shortcuts', sub: 'Click a key, then press the new one on your keyboard', find: 'Find an action or menu', general: 'General', fixed: 'Score boxes (cannot be changed)', search: 'Search VJ, team or menu', search2: 'Search (second key)', save: 'Save scores (entry page)', help: 'Open this shortcut list', none: 'None', press: 'Press a key…', recHint: 'Press the key you want · Esc to cancel · Backspace for no shortcut', clear: 'Turn this shortcut off', reset: 'Restore default', resetAll: 'Restore all defaults', undo: 'Undo', done: 'Done', close: 'Close', nothing: 'No action found', used: '{k} is used by “{o}”', take: 'Use it here instead', cancel: 'Cancel', plain: 'A single letter or number cannot be used. Hold {m} or {a} with it', reserved: '{k} belongs to the browser or computer. Try another key', bad: 'This key cannot be used. Try another key', taken: 'The default {k} is used by “{o}”', saving: 'Saving…', saved: 'Saved for this account on every device', local: 'Saved on this device. It will sync to your account once connected', didReset: 'Defaults restored', next: 'Next box', prev: 'Previous box', updown: 'Move down / up', esc: 'Leave the box or close a window' },
+    zh: { title: '键盘快捷键', sub: '点击按键，然后在键盘上按下新的按键', find: '搜索操作或菜单', general: '常用操作', fixed: '录入框（不可更改）', search: '搜索 VJ、团队或菜单', search2: '搜索（备用键）', save: '保存数据（录入页）', help: '打开快捷键列表', none: '无', press: '请按新按键…', recHint: '按下想用的按键 · Esc 取消 · Backspace 不使用快捷键', clear: '关闭此快捷键', reset: '恢复默认', resetAll: '全部恢复默认', undo: '撤销', done: '完成', close: '关闭', nothing: '没有找到', used: '{k} 已用于“{o}”', take: '改在这里使用', cancel: '取消', plain: '不能只用单个字母或数字，请配合 {m} 或 {a}', reserved: '{k} 是浏览器或系统按键，请换一个', bad: '此按键不可用，请换一个', taken: '默认的 {k} 已用于“{o}”', saving: '正在保存…', saved: '已保存，此账号在所有设备上都可使用', local: '已保存在本机，连接后会同步到账号', didReset: '已恢复默认', next: '下一格', prev: '上一格', updown: '向下 / 向上', esc: '离开输入框或关闭窗口' }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  function t(k, v) { var x = (T[window.getAppLanguage ? window.getAppLanguage() : 'th'] || T.th)[k]; return v ? x.replace(/\{(\w)\}/g, function (m, n) { return v[n]; }) : x; }
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function me() { return (typeof loggedUserInfo !== 'undefined' && loggedUserInfo) || {}; }
+  function visible(el) { return !!(el && el.offsetParent !== null); }
+
+  /* ---------- keys: 'Mod+Shift+K', Mod = Ctrl on Windows and Command on Mac ---------- */
+  var SYM = { Slash: '/', NumpadDivide: '/', Backslash: '\\', Comma: ',', Period: '.', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert' };
+  function keyName(e) {
+    var c = e.code || '', m = /^Key([A-Z])$|^Digit(\d)$|^(F\d{1,2})$/.exec(c);
+    return m ? m[1] || m[2] || m[3] : SYM[c] || '';
+  }
+  function comboOf(e) {
+    var k = keyName(e); if (!k) return '';
+    return (e.ctrlKey || e.metaKey ? 'Mod+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + k;
+  }
+  function parts(c) {
+    if (c === 'Shift+/') return ['?'];
+    return c.split('+').map(function (p) { return p === 'Mod' ? (mac ? '⌘' : 'Ctrl') : p === 'Alt' ? (mac ? '⌥' : 'Alt') : p; });
+  }
+  function text(c) { return parts(c).join('+'); }
+  function needsNoTyping(c) { return !/Mod|Alt/.test(c) && !/F\d{1,2}$/.test(c); }
+  function problem(c) {
+    var k = c.split('+').pop();
+    if (/^(Shift\+)?[A-Z0-9]$/.test(c)) return t('plain', { m: mac ? '⌘' : 'Ctrl', a: mac ? '⌥' : 'Alt' });
+    if (/^Mod\+(?:[ACVXYZNTWRQPFLDHOUJ0-9]|[-=])$/.test(c) || /^Mod\+Shift\+[NTWRIJCVZQP]$/.test(c) || /^(Mod\+)?(Shift\+)?F(5|11|12)$/.test(c) || c === 'Alt+F4' || /^(Shift\+)?(Home|End|PageUp|PageDown|Insert)$/.test(c) || /^Mod\+(Shift\+)?(Home|End|PageUp|PageDown)$/.test(c)) return t('reserved', { k: text(c) });
+    return k ? '' : t('bad');
+  }
+
+  /* ---------- actions ---------- */
+  function overlayOpen() { var o = $('aqkOverlay'); return !!o && !o.classList.contains('hidden'); }
+  function search() { if (overlayOpen()) $('aqkOverlay').classList.add('hidden'); else window.aceQuickSearch(); }
+  var CORE = [
+    { id: 'search', def: 'Mod+K', run: search },
+    { id: 'search2', def: '/', run: search },
+    { id: 'save', def: 'Mod+S', when: function () { return visible($('pageForm')) && /^(SUPER_ADMIN|ADMIN)$/i.test(me().role || ''); }, run: function () { var b = $('saveBtn'); if (b && !b.disabled) saveData(); } },
+    { id: 'help', def: 'Shift+/', run: function () { open(); } }
+  ];
+  function labelOf(b, page) {
+    var s = b.querySelector('span:not(.aqk-k):not(.ace-todo-badge)');
+    var m = window.aceMergedLabel && window.aceMergedLabel(page);
+    return m ? (window.aceT ? window.aceT(m) : m) : (s ? s.textContent : b.textContent).replace(/\s+/g, ' ').trim();
+  }
+  /** Every menu page this user may open, in sidebar order. Folded groups and merged tabs count too. */
+  function pages() {
+    var box = $('sidebarMenuScroll'), out = [], seen = {}, group = '';
+    if (!box) return out;
+    box.querySelectorAll('.nav-group-title,button[onclick*="switchNavPage("]').forEach(function (b) {
+      if (b.classList.contains('nav-group-title')) { group = (b.querySelector('span') || b).textContent.trim(); return; }
+      var m = /switchNavPage\('(\w+)'\)/.exec(b.getAttribute('onclick') || '');
+      if (!m || seen[m[1]] || b.classList.contains('hidden')) return;
+      seen[m[1]] = 1;
+      out.push({ id: 'p:' + m[1], page: m[1], btn: b, group: group, label: labelOf(b, m[1]) });
+    });
+    return out;
+  }
+
+  /* ---------- settings: st.k = { actionId: combo or '' for off }; anything missing uses the default ---------- */
+  var st = { user: '', token: '', k: {}, dirty: false }, seq = 0, timer = 0, note = '';
+  function has(k) { return Object.prototype.hasOwnProperty.call(st.k, k); }
+  function lsKey() { return 'ace_keys|' + st.user; }
+  function store() { return window.aceLocalStorage || window.localStorage; }
+  function keep() { try { store().setItem(lsKey(), JSON.stringify({ k: st.k, dirty: st.dirty })); } catch (e) {} }
+  function clean(k) {
+    var o = {};
+    Object.keys(k && typeof k === 'object' ? k : {}).forEach(function (i) { if (/^(p:)?\w{2,30}$/.test(i) && typeof k[i] === 'string') o[i] = k[i]; });
+    return o;
+  }
+  function login() {
+    var u = me();
+    if (!u.sessionToken) { if (st.token) { st = { user: '', token: '', k: {}, dirty: false }; clearTimeout(timer); close(); } return; }
+    if (u.sessionToken === st.token) return;
+    clearTimeout(timer);
+    st = { user: String(u.username || ''), token: u.sessionToken, k: {}, dirty: false };
+    try { var l = JSON.parse(store().getItem(lsKey()) || 'null'); if (l) { st.k = clean(l.k); st.dirty = !!l.dirty; } } catch (e) {}
+    if (st.dirty) return push();
+    var mine = st;
+    featCall('getMyShortcuts', [], function (r) {
+      if (st !== mine || st.dirty) return;
+      st.k = clean(r.keys); keep(); hints(); if (isOpen()) render();
+    }, function () {});
+  }
+  function push() {
+    var n = ++seq, mine = st;
+    var end = function (ok) { if (st !== mine || n !== seq) return; if (ok) { st.dirty = false; keep(); } status(t(ok ? 'saved' : 'local')); };
+    featCall('saveMyShortcuts', [st.k], function () { end(true); }, function () { end(false); });
+  }
+  function changed() {
+    st.dirty = true; seq++; keep(); hints(); status(t('saving'));
+    clearTimeout(timer); timer = setTimeout(push, 900);
+  }
+  /** What each action answers to right now: own key, else the default, else (first nine visible menus) Alt+1..9. */
+  function effective() {
+    var list = pages(), key = {}, used = {};
+    var set = function (id, c) { key[id] = c && !used[c] ? c : ''; if (key[id]) used[c] = id; };
+    var all = CORE.map(function (a) { return a.id; }).concat(list.map(function (p) { return p.id; }));
+    all.forEach(function (id) { if (has(id)) set(id, st.k[id]); });
+    CORE.forEach(function (a) { if (!has(a.id)) set(a.id, a.def); });
+    var n = 0;
+    list.forEach(function (p) {
+      var i = visible(p.btn) && n < 9 ? ++n : 0;
+      if (!has(p.id)) set(p.id, i ? 'Alt+' + i : '');
+    });
+    return { key: key, used: used, pages: list };
+  }
+  function nameOf(id, eff) {
+    if (id.slice(0, 2) !== 'p:') return t(id);
+    var p = eff.pages.filter(function (x) { return x.id === id; })[0]; return p ? p.label : id;
+  }
+
+  /* ---------- key presses ---------- */
+  var rec = '', ask = null, msg = null, undo = null, lastFocus = null, query = '';
+  function typing(x) { return visible(x) && (x.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)); }
+  function onKey(e) {
+    if (rec) return record(e);
+    if (isOpen()) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (ask) { ask = null; render(); } else close(); }
+      else if (e.key === 'Tab') trap(e);
+      return;
+    }
+    if (e.isComposing || !me().sessionToken) return;
+    if (e.key === 'Escape' && overlayOpen()) { $('aqkOverlay').classList.add('hidden'); return; }
+    var c = comboOf(e); if (!c) return;
+    var typed = typing(e.target);
+    if (typed && (needsNoTyping(c) || (e.getModifierState && e.getModifierState('AltGraph')))) return;
+    var eff = effective(), id = eff.used[c];
+    if (!id) { if (c === 'Mod+S' || c === 'Mod+K') e.preventDefault(); return; }
+    var a = CORE.filter(function (x) { return x.id === id; })[0];
+    e.preventDefault();
+    if (e.repeat || (a && a.when && !a.when())) return;
+    if (a) return void a.run();
+    if (overlayOpen()) $('aqkOverlay').classList.add('hidden');
+    eff.pages.filter(function (p) { return p.id === id; })[0].btn.click();
+  }
+  function record(e) {
+    var bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    if (e.key === 'Tab') { rec = ''; msg = null; render(); return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) return;
+    var id = rec;
+    if (e.key === 'Escape') { rec = ''; msg = null; return render(); }
+    if (bare && (e.key === 'Backspace' || e.key === 'Delete')) { rec = ''; return assign(id, ''); }
+    if (/^(Control|Shift|Alt|Meta|AltGraph|CapsLock|Dead)$/.test(e.key) && !keyName(e)) return;
+    var c = comboOf(e), bad = c ? problem(c) : t('bad');
+    if (bad) { msg = { id: id, text: bad }; return render(); }
+    var eff = effective(), owner = eff.used[c];
+    rec = '';
+    if (owner && owner !== id) { ask = { id: id, c: c, owner: owner }; msg = null; return render(); }
+    if (owner === id) { msg = null; return render(); }
+    assign(id, c);
+  }
+  function defOf(id) { var a = CORE.filter(function (x) { return x.id === id; })[0]; return a ? a.def : null; }
+  function assign(id, c, owner) {
+    msg = ask = undo = null;
+    if (owner && has(owner)) st.k[owner] = '';
+    if (c && c === defOf(id)) delete st.k[id]; else st.k[id] = c;
+    changed(); render();
+  }
+  function reset(id) {
+    msg = ask = undo = null; delete st.k[id];
+    var eff = effective(), d = defOf(id);
+    if (d && !eff.key[id]) msg = { id: id, text: t('taken', { k: text(d), o: nameOf(eff.used[d], eff) }) };
+    changed(); render();
+  }
+
+  /* ---------- dialog ---------- */
+  function isOpen() { var d = $('askDlg'); return !!d && !d.hidden; }
+  function caps(c) { return parts(c).map(function (p) { return '<kbd>' + esc(p) + '</kbd>'; }).join(''); }
+  function row(id, label, c) {
+    var on = rec === id, own = has(id), m = msg && msg.id === id ? msg.text : '';
+    var h = '<li data-id="' + esc(id) + '"' + (on ? ' class="rec"' : '') + '><div class="ask-r"><span class="ask-l">' + esc(label) + '</span>' +
+      '<button type="button" class="ask-ic" data-a="reset" title="' + t('reset') + '" aria-label="' + t('reset') + ': ' + esc(label) + '"' + (own ? '' : ' disabled') + '><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>' +
+      '<button type="button" class="ask-ic" data-a="clear" title="' + t('clear') + '" aria-label="' + t('clear') + ': ' + esc(label) + '"' + (c ? '' : ' disabled') + '><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>' +
+      '<button type="button" class="ask-k' + (own ? ' own' : '') + '" data-a="rec" aria-label="' + esc(label + ': ' + (c ? text(c) : t('none'))) + '">' + (on ? '<em>' + t('press') + '</em>' : c ? caps(c) : '<small>' + t('none') + '</small>') + '</button></div>';
+    if (on) h += '<p class="ask-n">' + (m ? '<b>' + esc(m) + '</b>' : t('recHint')) + '</p>';
+    else if (ask && ask.id === id) h += '<p class="ask-n ask-q"><b>' + esc(t('used', { k: text(ask.c), o: ask.ownerName })) + '</b><button type="button" data-a="take">' + t('take') + '</button><button type="button" data-a="no">' + t('cancel') + '</button></p>';
+    else if (m) h += '<p class="ask-n"><b>' + esc(m) + '</b></p>';
+    return h + '</li>';
+  }
+  function render() {
+    var d = $('askDlg'); if (!d || d.hidden) return;
+    var eff = effective(), q = query.toLowerCase().trim(), html = '', last = null, body = $('askBody'), top = body.scrollTop;
+    var act = document.activeElement, li = act && act.closest && act.closest('#askBody li'), fid = li && li.dataset.id;
+    if (ask) ask.ownerName = nameOf(ask.owner, eff);
+    var hit = function (label, id) { return !q || label.toLowerCase().indexOf(q) >= 0 || (eff.key[id] && text(eff.key[id]).toLowerCase().indexOf(q) >= 0); };
+    var core = CORE.filter(function (a) { return hit(t(a.id), a.id); });
+    if (core.length) html += '<h4>' + t('general') + '</h4><ul>' + core.map(function (a) { return row(a.id, t(a.id), eff.key[a.id]); }).join('') + '</ul>';
+    eff.pages.filter(function (p) { return hit(p.label, p.id); }).forEach(function (p) {
+      if (p.group !== last) { html += (last === null ? '' : '</ul>') + '<h4>' + esc(p.group) + '</h4><ul>'; last = p.group; }
+      html += row(p.id, p.label, eff.key[p.id]);
+    });
+    if (last !== null) html += '</ul>';
+    if (!html) html = '<p class="ask-none">' + t('nothing') + '</p>';
+    if (!q) html += '<h4>' + t('fixed') + '</h4><ul class="ask-fix">' + [['next', ['Enter']], ['prev', ['Shift', 'Enter']], ['updown', ['↓', '↑']], ['esc', ['Esc']]].map(function (x) {
+      return '<li><div class="ask-r"><span class="ask-l">' + t(x[0]) + '</span><span class="ask-k">' + x[1].map(function (k) { return '<kbd>' + k + '</kbd>'; }).join('') + '</span></div></li>'; }).join('') + '</ul>';
+    body.innerHTML = html; body.scrollTop = top;
+    $('askAll').innerHTML = undo ? t('undo') : t('resetAll');
+    $('askAll').disabled = !undo && !Object.keys(st.k).length;
+    if (fid) {
+      var r = Array.prototype.filter.call(body.querySelectorAll('li'), function (x) { return x.dataset.id === fid; })[0];
+      var f = r && (r.querySelector('[data-a=take]') || r.querySelector('[data-a=rec]')); if (f) f.focus({ preventScroll: true });
+      if (r) r.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  function status(s) { note = s; var e = $('askNote'); if (e) e.textContent = s; }
+  function trap(e) {
+    var f = Array.prototype.filter.call($('askDlg').querySelectorAll('button,input'), function (x) { return !x.disabled; }), a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  }
+  function onClick(e) {
+    if (e.target === $('askDlg')) return close();
+    var b = e.target.closest('button'), li = e.target.closest('li[data-id]'), id = li && li.dataset.id;
+    if (!b) { if (rec) { rec = ''; msg = null; render(); } return; }
+    var a = b.dataset.a;
+    if (a === 'close') return close();
+    if (a === 'all') {
+      rec = ''; msg = ask = null;
+      if (undo) { st.k = undo; undo = null; changed(); } else { var was = st.k; st.k = {}; changed(); undo = was; status(t('didReset')); }
+      return render();
+    }
+    if (a === 'take') return assign(ask.id, ask.c, ask.owner);
+    if (a === 'no') { ask = null; return render(); }
+    if (a === 'clear') { rec = ''; return assign(id, ''); }
+    if (a === 'reset') { rec = ''; return reset(id); }
+    if (a === 'rec') { rec = rec === id ? '' : id; msg = ask = null; render(); }
+  }
+  function open() {
+    if (!me().sessionToken) return;
+    css(); login();
+    var d = $('askDlg');
+    if (!d) {
+      d = document.createElement('div'); d.id = 'askDlg'; d.hidden = true; d.setAttribute('data-no-i18n', '');
+      d.addEventListener('click', onClick); document.body.appendChild(d);
+    }
+    if (!d.hidden) return;
+    if (overlayOpen()) $('aqkOverlay').classList.add('hidden');
+    lastFocus = document.activeElement; rec = query = ''; msg = ask = undo = null; note = '';
+    d.innerHTML = '<div class="ask-box" role="dialog" aria-modal="true" aria-labelledby="askTitle"><header><div><h3 id="askTitle">' + t('title') + '</h3><p>' + t('sub') + '</p></div>' +
+      '<button type="button" class="ask-ic" data-a="close" aria-label="' + t('close') + '"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>' +
+      '<label class="ask-find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="askFind" type="text" autocomplete="off" placeholder="' + t('find') + '" aria-label="' + t('find') + '"></label>' +
+      '<div id="askBody"></div><footer><button type="button" id="askAll" data-a="all"></button><span id="askNote" role="status"></span><button type="button" class="ask-ok" data-a="close">' + t('done') + '</button></footer></div>';
+    d.hidden = false;
+    $('askFind').addEventListener('input', function () { query = this.value; rec = ''; msg = ask = null; render(); });
+    render(); $('askBody').scrollTop = 0; $('askFind').focus();
+  }
+  function close() {
+    var d = $('askDlg'); if (!d || d.hidden) return;
+    d.hidden = true; rec = ''; msg = ask = undo = null;
+    if (lastFocus && lastFocus.isConnected && visible(lastFocus)) lastFocus.focus({ preventScroll: true });
+  }
+  function css() {
+    if ($('askCss')) return;
+    var s = document.createElement('sty' + 'le'); s.id = 'askCss';
+    var r = function (sel, body) { return sel.split(',').map(function (x) { return '#askDlg:not(#_k1):not(#_k2):not(#_k3) ' + x; }).join(',') + '{' + body.replace(/;/g, '!important;') + '}'; };
+    s.textContent = '#askDlg{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(20,8,40,.55)}#askDlg[hidden]{display:none!important}' +
+      r('.ask-box', 'display:flex;flex-direction:column;width:100%;max-width:600px;max-height:min(760px,calc(100dvh - 24px));overflow:hidden;border-radius:18px;background:#fff;color:#3b0764;box-shadow:0 24px 60px rgba(46,20,80,.4);font-size:14px;') +
+      r('header', 'display:flex;flex:none;align-items:flex-start;gap:12px;padding:18px 14px 12px 22px;border:0;background:#fff;box-shadow:none;') + r('header > div', 'flex:1;') +
+      r('h3', 'margin:0;font-size:18px;line-height:1.4;font-weight:700;color:#4c1d95;') + r('header p', 'margin:2px 0 0;font-size:13px;color:#6d4b9c;') +
+      r('.ask-find', 'display:flex;flex:none;align-items:center;gap:10px;margin:0 22px 10px;padding:0 12px;height:42px;border:1px solid #dccbf2;border-radius:11px;background:#faf7fe;color:#7c3aed;') +
+      r('.ask-find:focus-within', 'border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.16);') +
+      r('.ask-find input', 'flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;box-shadow:none;background:transparent;font-size:14px;color:#3b0764;') +
+      r('#askBody', 'flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 22px 14px;border-top:1px solid #efe6fa;') +
+      r('h4', 'margin:16px 0 4px;font-size:12.5px;font-weight:700;color:#7c3aed;') + r('ul', 'margin:0;padding:0;list-style:none;') +
+      r('li', 'margin:0;border-bottom:1px solid #f3ecfb;') + r('li:last-child', 'border-bottom:0;') +
+      r('.ask-r', 'display:flex;align-items:center;gap:2px;min-height:46px;') + r('.ask-l', 'flex:1;min-width:0;padding-right:8px;line-height:1.35;color:#2e1065;') +
+      r('.ask-k', 'display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:128px;height:36px;margin-left:6px;padding:0 8px;border:1px solid #dccbf2;border-radius:10px;background:#fff;color:#4c1d95;font-size:13px;') +
+      r('button.ask-k', 'cursor:pointer;') + r('button.ask-k:hover', 'border-color:#a78bfa;background:#faf7fe;') + r('.ask-k.own', 'border-color:#a78bfa;background:#f3ebfe;') +
+      r('.ask-fix .ask-k', 'border-color:transparent;background:none;') +
+      r('kbd', 'display:inline-block;min-width:24px;padding:2px 7px;border:1px solid #d6c4ef;border-bottom-width:2px;border-radius:6px;background:#fff;color:#4c1d95;font-family:inherit;font-size:12.5px;font-weight:600;line-height:18px;text-align:center;') +
+      r('.ask-k small', 'font-size:13px;color:#7b689b;') + r('.ask-k em', 'font-style:normal;font-weight:600;') +
+      r('li.rec button.ask-k,li.rec button.ask-k:hover', 'border-color:#7c3aed;background:#7c3aed;color:#fff;box-shadow:0 0 0 3px rgba(124,58,237,.2);') +
+      r('.ask-ic', 'display:grid;place-items:center;flex:none;width:34px;height:36px;padding:0;border:0;border-radius:9px;background:none;color:#8468ad;font-size:14px;cursor:pointer;') +
+      r('.ask-ic:hover', 'background:#f3ebfe;color:#4c1d95;') + r('.ask-ic:disabled', 'visibility:hidden;') +
+      r('.ask-n', 'display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 8px;margin:0;padding:0 0 10px;font-size:12.5px;color:#6d4b9c;text-align:right;') + r('.ask-n b', 'font-weight:600;color:#a61b46;') +
+      r('.ask-q button', 'height:32px;padding:0 12px;border:1px solid #dccbf2;border-radius:9px;background:#fff;color:#4c1d95;font-size:12.5px;font-weight:600;cursor:pointer;') + r('.ask-q button[data-a=take]', 'border-color:#7c3aed;background:#7c3aed;color:#fff;') +
+      r('.ask-none', 'padding:36px 0;text-align:center;color:#7b689b;') +
+      r('footer', 'display:flex;flex:none;align-items:center;gap:12px;padding:12px 22px;border-top:1px solid #efe6fa;background:#faf7fe;') + r('#askNote', 'flex:1;font-size:12.5px;line-height:1.35;color:#6d4b9c;') +
+      r('footer button', 'flex:none;height:40px;padding:0 14px;border:1px solid #dccbf2;border-radius:11px;background:#fff;color:#4c1d95;font-size:13.5px;font-weight:600;cursor:pointer;') + r('footer button:disabled', 'opacity:.45;cursor:default;') +
+      r('footer .ask-ok', 'padding:0 20px;border-color:#7c3aed;background:#7c3aed;color:#fff;') +
+      r('button:focus-visible', 'outline:2px solid #9333ea;outline-offset:2px;') +
+      '@media(max-width:560px){' + r('header', 'padding:14px 8px 10px 16px;') + r('.ask-find', 'margin:0 16px 8px;') + r('#askBody', 'padding:0 16px 12px;') + r('footer', 'flex-wrap:wrap;padding:10px 16px;') + r('#askNote', 'order:-1;flex:1 0 100%;') + r('#askNote:empty', 'display:none;') + r('footer .ask-ok', 'margin-left:auto;') + r('.ask-k', 'min-width:104px;') + '}@media print{#askDlg{display:none!important}}';
+    document.head.appendChild(s);
+  }
+
+  /* ---------- key hints already on the page: search chip, Save button, menu badges, tips ---------- */
+  function lead(el, c) { // el = key caps followed by one text node; swap the caps, keep the (translated) text
+    var sig = c || '-'; if (!el || el._ask === sig) return; el._ask = sig;
+    while (el.childNodes.length > 1) el.removeChild(el.firstChild);
+    el.style.display = c ? '' : 'none';
+    if (c) el.insertAdjacentHTML('afterbegin', parts(c).map(function (p) { return '<span class="aqk-kbd">' + esc(p) + '</span>'; }).join('+'));
+  }
+  function hints() {
+    if (!me().sessionToken) return;
+    var eff = effective(), k = eff.key, find = k.search || k.search2, chip = $('aqkSearchChip'), s = $('saveBtn'), foot = $('aqkFoot'), tip = $('aqkTip');
+    if (chip && chip._ask !== find) {
+      chip._ask = find; chip.querySelectorAll('.aqk-k').forEach(function (e) { e.remove(); });
+      if (find) chip.insertAdjacentHTML('beforeend', parts(find).map(function (p) { return '<span class="aqk-k">' + esc(p) + '</span>'; }).join(''));
+    }
+    if (s && !s.disabled) {
+      var b = s.querySelector('.aqk-savek'), want = k.save ? text(k.save) : '';
+      if (!want) { if (b) b.remove(); }
+      else { if (!b) { b = document.createElement('span'); b.className = 'aqk-k aqk-savek'; s.appendChild(b); } if (b.textContent !== want) b.textContent = want; }
+    }
+    if (foot && foot.children.length > 3) { lead(foot.children[2], k.search); lead(foot.children[3], k.help); }
+    if (tip && tip.children.length > 3) { lead(tip.children[2], k.save); lead(tip.children[3], k.search); }
+    eff.pages.forEach(function (p) {
+      var e = p.btn.querySelector('.aqk-navk'), c = k[p.id] ? text(k[p.id]) : '';
+      if (!c) { if (e) e.remove(); }
+      else { if (!e) { e = document.createElement('span'); e.className = 'aqk-k aqk-navk'; p.btn.appendChild(e); } if (e.textContent !== c) e.textContent = c; }
+      var title = p.label + (c ? ' (' + c + ')' : ''); if (p.btn.title !== title) p.btn.title = title;
+    });
+    var fab = $('aqkKeysFab'); if (fab) { var ft = t('title') + (k.help ? ' (' + text(k.help) + ')' : ''); if (fab.title !== ft) fab.title = ft; }
+  }
+
+  window.aceKeys = { open: open, effective: function () { return effective().key; } };
+  window.aceShortcutHelp = open;
+  window.addEventListener('key' + 'down', onKey, true);
+  window.addEventListener('ace:languagechange', function () { setTimeout(function () { hints(); if (isOpen()) { close(); open(); } }, 60); });
+  var tick = function () { try { login(); hints(); } catch (e) { if (window.console) console.warn('shortcuts', e); } };
+  tick(); setInterval(tick, 1500);
+})();
+</script>
