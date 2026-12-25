@@ -13765,7 +13765,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
     <script>
       /* ===== App update prompt: pops up when a newer deploy is live ===== */
       (function () {
-        var ACE_APP_BUILD = '2026-12-25-ssocode94'; window.ACE_APP_BUILD = ACE_APP_BUILD;
+        var ACE_APP_BUILD = '2026-12-25-devmode95'; window.ACE_APP_BUILD = ACE_APP_BUILD;
         var T = { title: 'มีอัปเดตใหม่', head: 'มีเวอร์ชันใหม่', now: 'ตอนนี้', when: 'อัปเดตเมื่อ', whatsNew: 'มีอะไรใหม่:', none: 'ปรับปรุงระบบ', msg: 'กดอัปเดตเลยเพื่อโหลดหน้าใหม่ (บันทึกงานที่ค้างไว้ก่อน)', btn: 'อัปเดตเลย', later: 'ไว้ทีหลัง', page: 'ดูหน้าเวอร์ชัน' };
         var shown = false, snoozeUntil = 0, last = 0;
         function check() {
@@ -14470,7 +14470,7 @@ var n = 0, t = setInterval(function () { sidebar(); mobile(); if (++n > 20) clea
 <script id="ace-version-badge-js">
 (function(){
   // ต้องแก้เลขนี้ทุกครั้งที่ Deploy เวอร์ชันใหม่ (ตรงกับเลขใน Manage deployments)
-  var ACE_WEB_DEPLOY = 88;
+  var ACE_WEB_DEPLOY = 89;
   function desktopVer(){ var m = /ACELiveDesktop\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function mobileAppVer(){ var m = /ACELiveAndroid\/([\d.]+)/.exec(navigator.userAgent||''); return m ? m[1] : ''; }
   function standalone(){ try { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /github\.io/.test(document.referrer||''); } catch(e){ return false; } }
@@ -16702,7 +16702,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   function pagePng(wPt,hPt,alpha){return tilePng(alpha).then(function(){var t=tileCanvas(alpha);try{t.toDataURL()}catch(e){logoImg=null;t=tileCanvas(alpha)}
     var s=1.5,c=document.createElement('canvas');c.width=Math.round(wPt*s*4/3);c.height=Math.round(hPt*s*4/3);
     var x=c.getContext('2d'),tw=340*SC*s,th=240*SC*s;for(var yy=0;yy<c.height;yy+=th)for(var xx=0;xx<c.width;xx+=tw)x.drawImage(t,xx,yy,tw,th);return canvasBytes(c);});}
-  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/<\/g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
   // ---- PDF: tile on every page ----
   function wmPdf(buf){return Promise.all([lib('PDFLib'),tilePng(0.13)]).then(function(r){var P=r[0],png=r[1];
