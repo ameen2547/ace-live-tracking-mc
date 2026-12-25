@@ -17956,11 +17956,11 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
    rejects new style tags. */
 (function () {
   var T = {
-    th: { home: 'หน้าแรก', start: 'เวลาเข้างานกะ', late: 'เวลาถือว่าสาย', code: 'รหัสพนักงาน', mine: 'ตารางงานของฉัน', duty: 'MC เข้างานรายวัน', W: 'ทำงาน', O: 'หยุด', L: 'ลา', H: 'วันหยุด', dw: 'วัน', hr: 'ชม.', team: 'ทีม', people: 'คน',
+    th: { home: 'หน้าแรก', card: 'บัตรพนักงาน', start: 'เวลาเข้างานกะ', late: 'เวลาถือว่าสาย', code: 'รหัสพนักงาน', mine: 'ตารางงานของฉัน', duty: 'MC เข้างานรายวัน', W: 'ทำงาน', O: 'หยุด', L: 'ลา', H: 'วันหยุด', dw: 'วัน', hr: 'ชม.', team: 'ทีม', people: 'คน',
       legend: '✓ ทำงาน · – หยุด · ล ลา · H วันหยุด · แตะวันที่เพื่อดูรายละเอียด', legendDuty: 'ตัวเลขคือจำนวน MC ที่เข้างาน · แตะวันที่เพื่อดูว่าใครอยู่ทีมไหน', until: 'มีข้อมูลถึงวันที่ {d}', none: 'ยังไม่มีข้อมูลของวันนี้', pend: 'OT รออนุมัติ', holWork: 'ทำงานวันหยุด', edited: 'แก้ไขโดยแอดมินใน ACE WORK', norow: 'ยังไม่มีชื่อคุณในแถว MC ของเดือนนี้', hols: 'วันหยุดเดือนนี้', today: 'วันนี้', onDuty: 'MC เข้างาน', prev: 'เดือนก่อน', next: 'เดือนถัดไป', load: 'กำลังโหลด...', retry: 'ลองใหม่', close: 'ปิด', noCode: 'ยังไม่มี', m: 'ล' },
-    en: { home: 'Home', start: 'Shift starts', late: 'Late after', code: 'Employee ID', mine: 'My schedule', duty: 'MCs on duty by day', W: 'Worked', O: 'Off', L: 'Leave', H: 'Holiday', dw: 'days', hr: 'hrs', team: 'Team', people: 'people',
+    en: { home: 'Home', card: 'Employee card', start: 'Shift starts', late: 'Late after', code: 'Employee ID', mine: 'My schedule', duty: 'MCs on duty by day', W: 'Worked', O: 'Off', L: 'Leave', H: 'Holiday', dw: 'days', hr: 'hrs', team: 'Team', people: 'people',
       legend: '✓ worked · – off · L leave · H holiday · tap a day for details', legendDuty: 'Numbers are MCs on duty · tap a day to see who runs each team', until: 'Data up to day {d}', none: 'No data for this day yet', pend: 'OT waiting for approval', holWork: 'Worked on a holiday', edited: 'Corrected by an admin in ACE WORK', norow: 'Your name is not in this month’s MC rows yet', hols: 'Holidays this month', today: 'Today', onDuty: 'MCs on duty', prev: 'Previous month', next: 'Next month', load: 'Loading...', retry: 'Try again', close: 'Close', noCode: 'Not set', m: 'L' },
-    zh: { home: '首页', start: '上班时间', late: '迟到时间', code: '员工编号', mine: '我的排班', duty: '每日当班 MC', W: '上班', O: '休息', L: '请假', H: '假日', dw: '天', hr: '小时', team: '团队', people: '人',
+    zh: { home: '首页', card: '员工卡', start: '上班时间', late: '迟到时间', code: '员工编号', mine: '我的排班', duty: '每日当班 MC', W: '上班', O: '休息', L: '请假', H: '假日', dw: '天', hr: '小时', team: '团队', people: '人',
       legend: '✓ 上班 · – 休息 · 假 请假 · H 假日 · 点按日期查看详情', legendDuty: '数字为当班 MC 人数 · 点按日期查看各团队 MC', until: '数据截至 {d} 日', none: '当天暂无数据', pend: '待审批加班', holWork: '假日上班', edited: '管理员已在 ACE WORK 更正', norow: '本月 MC 行中还没有您的名字', hols: '本月假日', today: '今天', onDuty: '当班 MC', prev: '上个月', next: '下个月', load: '加载中...', retry: '重试', close: '关闭', noCode: '未设置', m: '假' }
   };
   // Shown as quick buttons, in this order, when this user may open the page (at most four).
@@ -18046,6 +18046,17 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
   window.aceWorkDialog = dialog;
 
   /* ---------- page ---------- */
+  /** Employee code as a scannable Code 128 (set B) barcode; '' when there is no code or it has other characters. */
+  var C128 = '212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232';
+  function barcode(code) {
+    code = String(code || '').trim();
+    if (!/^[\x20-\x7e]{1,24}$/.test(code)) return '';
+    var list = [104], sum = 104, x = 10, path = '';
+    for (var i = 0; i < code.length; i++) { var v = code.charCodeAt(i) - 32; list.push(v); sum += v * (i + 1); }
+    list.push(sum % 103);
+    list.map(function (n) { return C128.substr(n * 6, 6); }).concat('2331112').join('').split('').forEach(function (w, n) { if (n % 2 === 0) path += 'M' + x + ' 0h' + w + 'v30h-' + w + 'z'; x += +w; });
+    return '<svg viewBox="0 0 ' + (x + 10) + ' 30" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true"><path d="' + path + '"/></svg>';
+  }
   function quick() {
     var list = QUICK.map(function (p) { var c = FEAT_PAGES[p]; return [p, $(c ? c.btn : { form: 'navBtnForm', shiftSwap: 'navBtnShiftSwap', op: 'navBtnOP', summary: 'navBtnSummary' }[p])]; })
       .filter(function (x) { return x[1] && !x[1].classList.contains('hidden'); }).slice(0, 4);
@@ -18058,11 +18069,13 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     var host = $('pageHome'); if (!host) return;
     var u = loggedUserInfo || {}, D = S.data, p = (D && D.profile) || { name: u.name || u.username || '' }, right;
     var role = ($('userRoleDisplay') || {}).textContent || u.role || '';
-    var line = function (k, v) { return v ? '<div class="ah-line"><span>' + k + '</span><b>' + esc(v) + '</b></div>' : ''; };
     var pic = /^[A-Za-z0-9_.]{2,24}$/.test(p.tiktok || '') ? '<img src="https://unavatar.io/tiktok/' + encodeURIComponent(p.tiktok) + '?fallback=false" alt="" onerror="this.remove()">' : '';
-    var card = '<section class="ah-me"><div class="ah-who"><span class="ah-av"><img src="' + FEAT_LOGO_DATA + '" alt="">' + pic + '</span><div><h2 class="ace-av-skip">' + esc(p.name) + '</h2><p>' + esc([role.trim(), p.team].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ')) + '</p></div></div>' +
-      (p.shift ? '<div class="ah-time"><div><span>' + t('start') + '</span><b>' + esc(p.shift.start || '-') + '</b></div><div><span>' + t('late') + '</span><b>' + esc(p.shift.late || '-') + '</b></div></div>' : '') +
-      (p.code || p.tiktok ? '<div class="ah-lines">' + line(t('code'), p.code) + line('TikTok ID', p.tiktok) + '</div>' : '') + '</section>';
+    var field = function (k, v, c) { return v ? '<div' + (c ? ' class="' + c + '"' : '') + '><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>' : ''; };
+    var bars = barcode(p.code), initial = Array.from(String(p.name || '?').trim())[0] || '?';
+    var card = '<div class="ah-id" role="group" aria-label="' + t('card') + '"><div class="ah-idh"><i class="ah-slot" aria-hidden="true"></i><img src="' + FEAT_LOGO_DATA + '" alt=""><b>ACE Content Entertainment</b><span>' + t('card') + '</span></div>' +
+      '<div class="ah-idb"><span class="ah-ph" aria-hidden="true">' + esc(initial) + pic + '</span><div class="ah-idi"><h2 class="ace-av-skip">' + esc(p.name) + '</h2><p>' + esc([role.trim(), p.team].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' · ')) + '</p><dl>' + field(t('code'), p.code) + field('TikTok ID', p.tiktok) + '</dl></div></div>' +
+      (p.shift ? '<dl class="ah-idt">' + field(t('start'), p.shift.start || '-') + field(t('late'), p.shift.late || '-') + '</dl>' : '') +
+      (bars ? '<div class="ah-bar">' + bars + '</div>' : '') + '</div>';
     if (S.error && !D) right = '<div class="ah-msg"><p>' + esc(S.error) + '</p><button type="button" class="feat-btn primary" data-act="retry">' + t('retry') + '</button></div>';
     else if (!D) right = '<div class="ah-msg" aria-busy="true"><i class="fa-solid fa-spinner animate-spin"></i> ' + t('load') + '</div>';
     else {
@@ -18111,14 +18124,16 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
     s.textContent =
       P + '.ah-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);gap:18px;align-items:start}' +
       P + '.ah-left{display:grid;gap:14px;min-width:0}' +
-      P + '.ah-me{padding:22px;border-radius:18px;color:#fff;background:linear-gradient(150deg,#4c1d95,#2e1065);box-shadow:0 14px 30px -18px rgba(46,16,101,.8)}' +
-      P + '.ah-who{display:flex;align-items:center;gap:16px;min-width:0}' + P + '.ah-who>div{min-width:0}' +
-      P + '.ah-av{position:relative;flex:none;width:60px;height:60px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px #c084fc;background:#fff}' + P + '.ah-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
-      P + '.ah-me h2{margin:0;font-size:22px;font-weight:700;line-height:1.3;color:#fff;overflow-wrap:anywhere}' + P + '.ah-me p{margin:0;font-size:14px;color:#ddd0f7}' +
-      P + '.ah-time{display:grid;grid-template-columns:1fr 1fr;margin-top:20px}' + P + '.ah-time div+div{padding-left:18px;border-left:1px solid rgba(255,255,255,.2)}' +
-      P + '.ah-time span{display:block;font-size:13.5px;color:#ddd0f7}' + P + '.ah-time b{font-size:36px;font-weight:700;line-height:1.25;color:#fff;font-variant-numeric:tabular-nums}' +
-      P + '.ah-lines{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.2);display:grid;gap:6px}' +
-      P + '.ah-line{display:flex;justify-content:space-between;gap:14px;font-size:14px;color:#ddd0f7}' + P + '.ah-line b{color:#fff;font-weight:600;overflow-wrap:anywhere;text-align:right}' +
+      P + '.ah-id{overflow:hidden;border:1px solid #d9caf0;border-radius:18px;background:#fff;box-shadow:0 16px 30px -20px rgba(46,16,101,.6)}' +
+      P + '.ah-idh{position:relative;display:flex;align-items:center;gap:10px;padding:28px 20px 13px;color:#fff;background:linear-gradient(120deg,#5b21b6,#2e1065)}' +
+      P + '.ah-slot{position:absolute;top:9px;left:50%;width:58px;height:9px;margin-left:-29px;border-radius:9px;background:#f1ebfa;box-shadow:inset 0 1px 2px rgba(46,16,101,.5)}' +
+      P + '.ah-idh img{flex:none;width:30px;height:30px;border-radius:7px}' + P + '.ah-idh b{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.3;color:#fff}' + P + '.ah-idh span{flex:none;font-size:13px;color:#e4d8fa}' +
+      P + '.ah-idb{display:flex;gap:18px;padding:18px 20px 16px}' +
+      P + '.ah-ph{position:relative;flex:none;display:grid;place-items:center;width:112px;height:140px;border-radius:12px;overflow:hidden;background:#ece2fb;color:#6d28d9;font-size:52px;font-weight:700}' + P + '.ah-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
+      P + '.ah-idi{flex:1;min-width:0}' + P + '.ah-idi h2{margin:0;font-size:24px;font-weight:700;line-height:1.25;color:#2e1065;overflow-wrap:anywhere}' + P + '.ah-idi p{margin:2px 0 12px;font-size:14px;color:#6d28d9}' +
+      P + '.ah-id dl{margin:0}' + P + '.ah-id dt{font-size:12.5px;font-weight:400;line-height:1.4;color:#6b5a86}' + P + '.ah-id dd{margin:0;font-weight:600;color:#2e1065;overflow-wrap:anywhere}' + P + '.ah-idi dl{display:grid;gap:6px}' + P + '.ah-idi dd{font-size:15px;line-height:1.35}' +
+      P + '.ah-idt{display:grid;grid-template-columns:1fr 1fr;padding:12px 20px;background:#f6f1fd}' + P + '.ah-idt dd{font-size:26px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}' +
+      P + '.ah-bar{padding:14px 20px 16px}' + P + '.ah-bar svg{display:block;width:100%;height:38px;fill:#1c0b3d}' +
       P + '.ah-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}' +
       P + '.ah-quick button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-height:82px;padding:14px 6px 10px;border:1px solid #e2d8f1;border-radius:14px;background:#fff;color:#2e1065;font-size:13px;font-weight:600;line-height:1.35;text-align:center;cursor:pointer}' +
       P + '.ah-quick button:hover{border-color:#a78bda;background:#faf7ff}' + P + '.ah-quick i{font-size:20px;color:#7c3aed}' + P + '.ah-quick span{overflow-wrap:anywhere}' +
@@ -18142,7 +18157,7 @@ function aslUser(){try{return typeof loggedUserInfo!=='undefined'?loggedUserInfo
       '.ah-dh{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid #ece6f6}.ah-dh h3{margin:0;font-size:17px;font-weight:700;color:#2e1065}.ah-dh button{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:#f1eafd;color:#5b21b6;cursor:pointer}' +
       '.ah-db{padding:6px 18px 18px}.ah-db>ul{list-style:none;margin:8px 0;padding:0}.ah-db>ul li{display:flex;gap:14px;padding:9px 0;border-bottom:1px solid #f1ecf9;font-size:14.5px}.ah-db>ul b{flex:none;min-width:110px;color:#be123c}.ah-db>p{margin:10px 0 0;font-size:13.5px;color:#6b5a86}' +
       '@media(max-width:1180px){' + P + '.ah-grid{grid-template-columns:minmax(0,1fr)}' + P + '.ah-left{display:contents}' + P + '.ah-hols{order:9}}' +
-      '@media(max-width:640px){' + P + '.ah-me{padding:18px}' + P + '.ah-time b{font-size:31px}' + P + '.ah-quick{gap:7px}' + P + '.ah-quick button{font-size:12px;padding:12px 3px 9px}' + P + '.ah-card{padding:16px 12px}' + P + '.ah-head{flex-direction:column;align-items:stretch}' + P + '.ah-nav{justify-content:space-between}' +
+      '@media(max-width:640px){' + P + '.ah-idh{padding:26px 16px 12px}' + P + '.ah-idb{gap:14px;padding:16px}' + P + '.ah-ph{width:98px;height:124px}' + P + '.ah-idt{padding:10px 16px}' + P + '.ah-bar{padding:12px 16px 14px}' + P + '.ah-quick{gap:7px}' + P + '.ah-quick button{font-size:12px;padding:12px 3px 9px}' + P + '.ah-card{padding:16px 12px}' + P + '.ah-head{flex-direction:column;align-items:stretch}' + P + '.ah-nav{justify-content:space-between}' +
       '.ah-stats{gap:2px 16px}.wc{gap:4px}.wc .wc-d{min-height:62px;padding:4px 1px;border-radius:9px}.wc .wc-d>small{font-size:10.5px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}}';
     document.head.appendChild(s);
   }
