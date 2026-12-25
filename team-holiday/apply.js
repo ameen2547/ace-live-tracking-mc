@@ -1,4 +1,4 @@
-// node apply.js <published-system folder>: link team days off from the attendance workbook, on top of live v163 (ttfull) or newer. Writes nothing when any anchor is missing.
+// node apply.js <published-system folder>: link team days off from the attendance workbook, on top of live v163 (ttfull) or v164 (login). Writes nothing when any anchor is missing.
 const fs = require('fs'), path = require('path');
 const dir = process.argv[2], BUILD = '2026-12-26-teamoff', out = {};
 const here = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8'), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
@@ -31,7 +31,7 @@ change('Index.html', [
   ['if(!team)return toggleVJState("empty");toggleVJState("loading"),', 'if(window.aceTeamHoliday&&window.aceTeamHoliday(null),!team)return toggleVJState("empty");toggleVJState("loading"),'],
   ["ACE_APP_BUILD = '" + old + "'", "ACE_APP_BUILD = '" + BUILD + "'"],
   ['ACE_WEB_DEPLOY = ' + deploy, 'ACE_WEB_DEPLOY = ' + (deploy + 1)],
-  ['  check(); paint();\n})();\n</script>\n</body>', '  check(); paint();\n})();\n</script>\n' + here('block.html') + '</body>']
+  ['</script>\n</body>\n</html>\n', '</script>\n' + here('block.html') + '</body>\n</html>\n']
 ]);
 change('AppUpdate.js', [
   ["APP_BUILD_ = '" + old + "'", "APP_BUILD_ = '" + BUILD + "'"],
