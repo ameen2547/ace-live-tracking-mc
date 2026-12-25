@@ -1,0 +1,95 @@
+<script id="ace-offline-js">
+/* Offline copy, visible part (data: #aceFastCache): small label under the header while a page shows the copy on this device,
+   no export of numbers that are not confirmed yet, and a card on the version page to see and delete the copies. */
+(function () {
+  if (typeof switchNavPage !== 'function' || !window.aceFastCache || !aceFastCache.status) { var again = arguments.callee; return void setTimeout(again, 100); }
+  if (window.__aceOff) return; window.__aceOff = 1;
+  var T = {
+    th: { checking: 'ข้อมูลเมื่อ {t} · กำลังตรวจข้อมูลล่าสุด', offline: 'เชื่อมต่อไม่ได้ · แสดงข้อมูลเมื่อ {t}', again: 'ลองใหม่', newer: 'มีข้อมูลใหม่ · แตะเพื่อแสดง',
+      wait: 'กำลังตรวจข้อมูลล่าสุด รอสักครู่แล้วกดอีกครั้ง', noExport: 'ข้อมูลหน้านี้ยังไม่ใช่ข้อมูลล่าสุด เชื่อมต่ออินเทอร์เน็ตหรือกดแสดงข้อมูลใหม่ก่อน',
+      title: 'ข้อมูลที่เก็บในเครื่องนี้', some: '{n} รายการ · {m} MB · ล่าสุด {t}', none: 'ยังไม่มีข้อมูลเก็บไว้', sub: 'ช่วยให้เปิดหน้าเดิมได้ทันที และดูได้ตอนเน็ตหลุด ระบบลบให้เองเมื่อออกจากระบบ',
+      clear: 'ลบข้อมูลในเครื่อง', cleared: 'ลบข้อมูลในเครื่องแล้ว ยอดที่รอส่งยังอยู่' },
+    en: { checking: 'Data from {t} · checking for the latest', offline: 'No connection · showing data from {t}', again: 'Try again', newer: 'New data available · tap to show',
+      wait: 'Checking for the latest data. Try again in a moment.', noExport: 'This page is not showing the latest data. Reconnect or show the new data first.',
+      title: 'Data kept on this device', some: '{n} items · {m} MB · latest {t}', none: 'Nothing kept yet', sub: 'Lets pages you have opened show at once, also when the connection drops. Deleted when you sign out.',
+      clear: 'Delete data on this device', cleared: 'Deleted. Scores waiting to be sent are still here.' },
+    zh: { checking: '{t} 的数据 · 正在检查最新数据', offline: '无法连接 · 显示 {t} 的数据', again: '重试', newer: '有新数据 · 点按显示',
+      wait: '正在检查最新数据，请稍后再试', noExport: '当前页面不是最新数据，请先恢复网络或显示新数据',
+      title: '保存在此设备的数据', some: '{n} 项 · {m} MB · 最新 {t}', none: '暂无保存的数据', sub: '打开过的页面可立即显示，断网时也能查看。退出登录后自动删除。',
+      clear: '删除此设备的数据', cleared: '已删除，待发送的数据仍保留' }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  function lang() { var s = $('appLanguageSelect'); return s && T[s.value] ? s.value : 'th'; }
+  function t(k, o) { return T[lang()][k].replace(/\{(\w)\}/g, function (_, x) { return o[x]; }); }
+  function when(ms) {
+    var d = new Date(ms), loc = { th: 'th-TH', en: 'en-GB', zh: 'zh-CN' }[lang()], time = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) + ' ' + time;
+  }
+  var css = document.createElement('sty' + 'le'); css.id = 'aceOfflineCss';
+  css.textContent = '#aceOffTag{position:fixed;left:50%;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 14px;border:1px solid #ddd0f5;border-radius:999px;background:#fff;color:#4c1d95;font:600 13px/1.4 "IBM Plex Sans Thai",sans-serif;box-shadow:0 6px 18px -8px rgba(76,29,149,.45);pointer-events:none;white-space:nowrap}' +
+    '#aceOffTag.offline{position:static;transform:none;width:fit-content;max-width:100%;margin:0 auto 12px;white-space:normal;box-shadow:none;pointer-events:auto}#aceOffTag button{min-height:36px;padding:4px 12px;border:1px solid #d97706;border-radius:999px;background:#fff;color:#78350f;font:inherit}#aceOffTag button[hidden],#aceOffTag[hidden]{display:none}#aceOffTag i{width:8px;height:8px;border-radius:50%;background:#7c3aed;flex:none}#aceOffTag.offline{background:#fffbeb;border-color:#fcd34d;color:#78350f}#aceOffTag.offline i{background:#d97706}' +
+    '#aceOffTag.newer{pointer-events:auto;cursor:pointer;background:#6d28d9;border-color:#6d28d9;color:#fff;min-height:40px}#aceOffTag.newer i{background:#fff}#aceOffTag.checking i{animation:aceOffBlink 1s ease-in-out infinite alternate}@keyframes aceOffBlink{to{opacity:.25}}@media(prefers-reduced-motion:reduce){#aceOffTag i{animation:none!important}}' +
+    '#aceOffCard{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:16px;border:1px solid #e0cdf3;border-radius:16px;background:#fff;color:#3b0764;font:400 14px/1.6 "IBM Plex Sans Thai",sans-serif}#aceOffCard b{display:block;font-size:15px}#aceOffCard div{flex:1 1 240px;min-width:0}#aceOffCard small{display:block;font-size:13px;color:#6b4a8f}' +
+    '#aceOffCard button{min-height:44px;padding:8px 16px;border:1px solid #d8b4fe;border-radius:12px;background:#faf5ff;color:#6b21a8;font-weight:600}';
+  document.head.appendChild(css);
+
+  function visiblePage() { var f = window.aceOfflinePages; for (var i = 0; i < f.length; i++) { var p = $(f[i]); if (p && p.getClientRects().length) return f[i]; } return ''; }
+  window.aceOfflinePages = ['pageHome', 'pageForm', 'pageSummary', 'pageOP', 'pageRevenue', 'pageDailyAudit', 'pageMcSchedule', 'pageExecDash', 'pageLeaderboard', 'pageMyPerf', 'pageMonthCompare', 'pageForecast', 'pageReports', 'pageKPI', 'pageOpsToday'];
+  // Typing or changing a field on a page that shows the copy: do not draw over it.
+  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.isTrusted && e.target.closest && e.target.closest('[id^="page"]')) window.aceOfflineTouched = Date.now(); }, true); });
+
+  var last = '';
+  function paint() {
+    var page = visiblePage(), s = page && aceFastCache.status(page), tag = $('aceOffTag');
+    if (!s) { if (tag) tag.hidden = true; last = ''; return; }
+    if (!tag) {
+      tag = document.createElement('div'); tag.id = 'aceOffTag'; tag.setAttribute('role', 'status'); tag.setAttribute('data-no-i18n', '');
+      tag.innerHTML = '<i></i><span></span><button type="button" hidden></button>';
+      tag.addEventListener('click', function (e) { if (e.target.closest('button')) reload(); else aceFastCache.drawNewer(visiblePage()); });
+    }
+    // No connection can last: the label takes its own line on the page instead of covering it.
+    var home = s.s === 'offline' ? $(page) : document.body, btn = tag.lastChild;
+    if (tag.parentNode !== home) home.insertBefore(tag, s.s === 'offline' ? home.firstChild : null);
+    btn.hidden = s.s !== 'offline' || page === 'pageForm'; if (btn.textContent !== t('again')) btn.textContent = t('again');
+    var h = $('appHeader'), text = t(s.s, { t: when(s.t) });
+    tag.style.top = Math.max(8, (h ? h.getBoundingClientRect().bottom : 0) + 8) + 'px';
+    if (last !== s.s + text) { last = s.s + text; tag.className = s.s; tag.children[1].textContent = text; }
+    tag.hidden = false;
+  }
+  /** Loads the open page again; never the score form, where that would clear what is being typed. */
+  function reload() { var p = visiblePage(); if (p && p !== 'pageForm') switchNavPage(featState.curPage); }
+  window.addEventListener('online', function () { setTimeout(function () { var s = aceFastCache.status(visiblePage()); if (s && s.s === 'offline') reload(); }, 1500); });
+  aceFastCache.onChange(function () { setTimeout(paint, 0); });
+
+  function card() {
+    var page = $('pageAppVersion'); if (!page || !page.getClientRects().length) return;
+    var el = $('aceOffCard'), s = aceFastCache.stats();
+    if (!el) {
+      el = document.createElement('section'); el.id = 'aceOffCard'; el.setAttribute('data-no-i18n', ''); el.innerHTML = '<div><b></b><span></span><small></small></div><button type="button"></button>';
+      el.lastChild.addEventListener('click', function () { aceFastCache.wipe(); card(); showToast(t('cleared'), 'success'); });
+    }
+    var badge = $('aceVerBadge'), ref = badge && badge.parentNode === page ? badge.nextSibling : page.firstChild;
+    if (el.parentNode !== page) page.insertBefore(el, ref);
+    var vals = [t('title'), s.entries ? t('some', { n: s.entries, m: (s.chars * 2 / 1048576).toFixed(1), t: when(s.newest) }) : t('none'), t('sub')];
+    [el.querySelector('b'), el.querySelector('span'), el.querySelector('small')].forEach(function (e, i) { if (e.textContent !== vals[i]) e.textContent = vals[i]; });
+    if (el.lastChild.textContent !== t('clear')) el.lastChild.textContent = t('clear');
+    el.lastChild.disabled = !s.entries;
+  }
+  setInterval(function () { paint(); card(); }, 1000);
+
+  // Files must not carry numbers that the server has not confirmed.
+  (function hook(n) {
+    if (typeof window.aceReportPdf !== 'function' || !window.aceMsExportPdf && n < 60) return void setTimeout(function () { hook(n + 1); }, 100);
+    var PAGE_OF = { aceReportPdf: '', aceReportExcel: '', aceReportWord: '', aceReportPrint: '', createGoogleDocInDrive: 'pageSummary', downloadDirectWordDoc: 'pageSummary', exportToExcelMultiSheet: 'pageSummary',
+      previewAndDownloadPDF: 'pageSummary', featGoalEditor: 'pageSummary', downloadOPReport: 'pageOP', exportDailySubmissionAudit: 'pageDailyAudit', exportKPIToExcel: 'pageKPI', exportRevenueReport: 'pageReports' };
+    Object.keys(PAGE_OF).forEach(function (k) {
+      var orig = window[k]; if (typeof orig !== 'function') return;
+      window[k] = function (id) {
+        var s = aceFastCache.status(PAGE_OF[k] || id);
+        if (s) return void showToast(t(s.s === 'checking' ? 'wait' : 'noExport'), 'warning');
+        return orig.apply(this, arguments);
+      };
+    });
+  })(0);
+})();
+</script>

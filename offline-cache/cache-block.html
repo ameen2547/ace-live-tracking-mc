@@ -1,0 +1,223 @@
+<script id="aceFastCache">
+/* ACE fast pages + offline copy (build offline159). Answers of the listed read calls are kept on this device (IndexedDB), per account.
+   VIEW calls: a copy older than READ_TTL is shown at once while the real answer loads, then the page is drawn again if it changed.
+   ENTRY calls (pages where people edit): the copy is only used when the connection is down, never in place of a live answer.
+   Any write marks every copy as old, so a saved number never appears to go back. Logout deletes the copies.
+   In the read-only view of another user nothing is kept on the device. */
+(function () {
+  var READ_TTL = 90 * 1000, STATIC_TTL = 10 * 60 * 1000, KEEP = 7 * 24 * 60 * 60 * 1000, MAX_ITEMS = 120, MAX_CHARS = 4e6;
+  var DIRTY_KEY = 'ace_offline_dirty_v1', OLD_KEY = 'ace_fast_cache_v1';
+  // call -> page that shows it (for the small status label and for blocking exports of unconfirmed numbers)
+  var VIEW = { getSummaryData: 'pageSummary', getGoalProgress: 'pageSummary', getSubmissionStatusData: 'pageSummary', getMonthlyOPData: 'pageOP',
+    getOPMonthlyPerformance: 'pageOP', getRevenueDashboard: 'pageRevenue', getDailySubmissionAudit: 'pageDailyAudit', getMcSchedule: 'pageMcSchedule',
+    getMcScheduleExtra: 'pageMcSchedule', getMyHome: 'pageHome', getExecDashboard: 'pageExecDash', getLeaderboard: 'pageLeaderboard',
+    getMyPerformance: 'pageMyPerf', getMonthComparison: 'pageMonthCompare', getMonthForecast: 'pageForecast' };
+  var ENTRY = { getDailyEntryVJs: 'pageForm', getDailyEntrySetup: 'pageForm', getDailyEntryOPSuggestions: 'pageForm', getEntryHints: 'pageForm',
+    getRevenueReportsData: 'pageReports', getKPIData: 'pageKPI', getOPTeamSettings: 'pageOP', getOpsTodayWork: 'pageOpsToday' };
+  // These were never reused while online and still are not.
+  var LIVE_ONLY = { getDailyEntryVJs: 1, getDailyEntrySetup: 1, getDailyEntryOPSuggestions: 1, getEntryHints: 1 };
+  var STATIC = { getPublicSystemInfo: 1, getProfileImages: 1, getTeamProfileImages: 1, getAvatarIndex: 1 };
+  var SAFE = /^(get|list|read|validateSession$|accountHello$|aceHealth)/;
+  // Calls that change nothing the listed reads return.
+  var NEUTRAL = { loginUser: 1, verifyLoginOtp: 1, logoutSession: 1, recordExportActivity: 1, recordAceBExportDownload: 1, viewAsCall: 1,
+    startViewAs: 1, stopViewAs: 1, setDevMode: 1, saveMyShortcuts: 1, createSharePageShortLink: 1 };
+  var mem = {}, inflight = {}, latest = {}, state = {}, seq = 0, hits = 0, misses = 0, stale = 0, freshNext = false, dirty = 0, owner = null, db = null, listeners = [];
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function dirtyAt() { return Math.max(dirty, Number(lsGet(DIRTY_KEY)) || 0); }
+  function markDirty() { dirty = Date.now(); lsSet(DIRTY_KEY, String(dirty)); }
+  function user() { try { return loggedUserInfo; } catch (e) { return null; } }
+  function viewing() { return !!(window.aceViewAs && window.aceViewAs.on); }
+  function tell() { listeners.forEach(function (f) { try { f(); } catch (e) {} }); }
+  function isNet(e) { return navigator.onLine === false || /NetworkError|HTTP 0|connection|Failed to fetch|timed? ?out/i.test(String(e && e.message || e || '')); }
+  // The time an answer was made is not a change of the answer.
+  function body(v) { return v.replace(/"(generatedAt|readAt|fetchedAt|serverTime)":"[^"]*"/g, ''); }
+
+  /* ---- copies on the device ---- */
+  function tx(mode, fn) { if (!db) return; try { var t = db.transaction('answers', mode); fn(t.objectStore('answers')); } catch (e) {} }
+  function put(key, rec) { if (rec.p && rec.v.length <= MAX_CHARS) tx('readwrite', function (s) { s.put(rec, key); }); }
+  function drop(key) { delete mem[key]; tx('readwrite', function (s) { s.delete(key); }); }
+  function wipe() { mem = {}; state = {}; latest = {}; owner = null; tx('readwrite', function (s) { s.clear(); }); tell(); }
+  function openDb() {
+    lsSet(OLD_KEY, null);
+    try {
+      var r = indexedDB.open('ace_offline_v1', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('answers'); };
+      r.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); };
+      r.onsuccess = function () {
+        db = r.result; db.onversionchange = function () { db.close(); db = null; };
+        tx('readwrite', function (s) {
+          var found = [], c = s.openCursor();
+          c.onsuccess = function () {
+            var cur = c.result;
+            if (cur) { found.push([cur.key, cur.value]); return cur.continue(); }
+            found.sort(function (a, b) { return b[1].t - a[1].t; });
+            found.forEach(function (f, i) {
+              if (i >= MAX_ITEMS || f[1].t + KEEP < Date.now() || owner && f[1].o !== '*' && f[1].o !== owner) return void s.delete(f[0]);
+              if (!mem[f[0]] || mem[f[0]].t < f[1].t) mem[f[0]] = f[1];
+            });
+            tell();
+          };
+        });
+      };
+    } catch (e) {}
+  }
+
+  /** Who the answers belong to. '' = do not keep on the device (not signed in, or looking at another user's screens). */
+  function ownerOf(args) {
+    var u = user(); if (!u || !u.sessionToken || viewing() || args[args.length - 1] !== u.sessionToken) return '';
+    var id = [u.username || u.name || '', u.role || '', u.customRoleKey || '', (u.customRolePages || []).slice().sort().join(',')].join('|').toLowerCase();
+    if (owner !== id) {
+      owner = id;
+      Object.keys(mem).forEach(function (k) { if (mem[k].o !== '*' && mem[k].o !== id) drop(k); });
+    }
+    return id;
+  }
+  function keyOf(o, n, args) {
+    if (o) args = args.slice(0, -1);
+    else if (STATIC[n]) args = args.map(function (a) { return typeof a === 'string' && a.length >= 40 ? '' : a; }); // no session token on the device
+    return (o || '*') + '\n' + n + '\n' + JSON.stringify(args);
+  }
+
+  /** Entry form opened without a connection: show the numbers already waiting to be sent, not the older ones. */
+  function withOutbox(n, args, res) {
+    if (n !== 'getDailyEntryVJs' || !res || !res.vjs) return res;
+    try {
+      var store = window.aceLocalStorage || localStorage;
+      (JSON.parse(store.getItem('ace_outbox|' + (user() || {}).username) || '[]') || []).forEach(function (x) {
+        if (x.p.teamName !== args[0] || String(x.p.date) !== String(args[1]) || x.p.targetSheetName !== args[2]) return;
+        var by = {}; x.p.vjs.forEach(function (v) { by[v.row] = v; });
+        res.vjs = res.vjs.map(function (v) { var w = by[v.row]; return w && w.vjName === v.vjName ? Object.assign({}, v, w) : v; });
+        res.exportMeta = Object.assign({}, res.exportMeta, { breakCount: x.p.breakCount, totalHours: x.p.totalHours, liveStudio: x.p.liveStudio, account: x.p.accountName, op: x.p.opName });
+      });
+    } catch (e) {}
+    return res;
+  }
+
+  function setState(n, s) { if (s) state[n] = s; else delete state[n]; tell(); }
+  function touched(page, since) {
+    if (window.aceOfflineTouched && window.aceOfflineTouched > since) return true;
+    var a = document.activeElement, p = document.getElementById(page);
+    return !!(a && p && p.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName));
+  }
+
+  function wrap(base, ok, fail, uo) {
+    return new Proxy(base, {
+      get: function (t, name) {
+        var m = t[name];
+        if (name === 'withSuccessHandler') return function (h) { return wrap(m.call(t, h), h, fail, uo); };
+        if (name === 'withFailureHandler') return function (h) { return wrap(m.call(t, h), ok, h, uo); };
+        if (name === 'withUserObject') return function (u) { return wrap(m.call(t, u), ok, fail, u); };
+        if (typeof m !== 'function') return m;
+        return function () { return call(t, m, String(name), Array.prototype.slice.call(arguments), ok, fail, uo); };
+      }
+    });
+  }
+
+  function call(t, m, n, args, ok, fail, uo) {
+    var page = VIEW[n] || ENTRY[n], isStatic = !!STATIC[n];
+    var failed = function (err) { if (fail) fail(err, uo); else if (window.console) console.error(err); };
+    if (!page && !isStatic) {
+      if (n === 'logoutSession' && !viewing()) wipe();
+      if (n === 'validateSession') return t.withSuccessHandler(function (res) { if (res && res.success === false) wipe(); ok && ok(res, uo); })[n].apply(null, args);
+      if (SAFE.test(n) || NEUTRAL[n]) return m.apply(t, args);
+      // Marked before and after: a read that ran during the write may hold the old numbers.
+      markDirty();
+      return t.withSuccessHandler(function (res) { markDirty(); ok && ok(res, uo); }).withFailureHandler(function (err) { markDirty(); failed(err); })[n].apply(null, args);
+    }
+    var mustBeFresh = freshNext; freshNext = false;
+    var o = isStatic ? '' : ownerOf(args), key; try { key = keyOf(o, n, args); } catch (e) { return m.apply(t, args); }
+    var my = latest[n] = ++seq, c = mem[key], now = Date.now(), keep = !!o || isStatic;
+    if (c && c.t + KEEP < now) { drop(key); c = null; }
+    var clean = c && c.t > dirtyAt(), give = function (rec, f) { setTimeout(function () { f(JSON.parse(rec.v)); }, 0); };
+    if (clean && !LIVE_ONLY[n] && c.t + (isStatic ? STATIC_TTL : READ_TTL) > now) {
+      hits++; if (state[n] && page) setState(n, null);
+      return give(c, function (v) { ok && ok(v, uo); });
+    }
+    var shown = null, canShow = o && !mustBeFresh;
+    if (c && canShow && (navigator.onLine === false || clean && VIEW[n])) {
+      stale++; shown = c;
+      setState(n, { page: page, t: c.t, s: navigator.onLine === false ? 'offline' : 'checking' });
+      give(c, function (v) { ok && ok(navigator.onLine === false ? withOutbox(n, args, v) : v, uo); });
+      if (navigator.onLine === false) return;
+    } else misses++;
+    var waiter = {
+      ok: function (res, rec) {
+        if (!shown) { if (latest[n] === my) setState(n, null); ok && ok(res, uo); return; }
+        if (latest[n] !== my) return; // the page has asked for something else since
+        if (rec && body(rec.v) === body(shown.v)) return setState(n, null);
+        var draw = function () { setState(n, null); ok && ok(res, uo); };
+        // Drawing again would throw away what the person is typing: let them choose the moment.
+        if (rec && touched(page, now)) return setState(n, { page: page, t: shown.t, s: 'newer', draw: draw });
+        draw();
+      },
+      fail: function (err) {
+        if (shown) {
+          if (latest[n] !== my) return;
+          if (isNet(err)) return setState(n, { page: page, t: shown.t, s: 'offline' });
+          setState(n, null); return failed(err);
+        }
+        var copy = mem[key];
+        if (copy && canShow && isNet(err)) {
+          if (latest[n] === my) setState(n, { page: page, t: copy.t, s: 'offline' });
+          ok && ok(withOutbox(n, args, JSON.parse(copy.v)), uo); return;
+        }
+        failed(err);
+      }
+    };
+    // Share a request only when it started after the last write.
+    var fly = inflight[key];
+    if (fly && fly.t > dirtyAt()) { fly.w.push(waiter); return; }
+    fly = inflight[key] = { t: now, w: [waiter] };
+    var end = function () { if (inflight[key] === fly) delete inflight[key]; };
+    t.withSuccessHandler(function (res) {
+      end();
+      var rec = null, good = res && res.success !== false;
+      // Signed out or switched user while this was loading: hand it over, keep nothing.
+      if (keep && !isStatic && ownerOf(args) !== o) keep = false;
+      if (good) { try { rec = { t: fly.t, v: JSON.stringify(res), o: o || '*', n: n, p: keep }; if (!mem[key] || mem[key].t <= rec.t) { if (keep || !o) { mem[key] = rec; put(key, rec); } } } catch (e) {} }
+      else if (o) drop(key); // refused (permission, removed month...): the old copy must not come back
+      fly.w.forEach(function (w, i) { w.ok(i && res !== undefined ? JSON.parse(JSON.stringify(res)) : res, rec); });
+    }).withFailureHandler(function (err) {
+      end();
+      if (o && !isNet(err)) drop(key);
+      fly.w.forEach(function (w) { w.fail(err); });
+    })[n].apply(null, args);
+  }
+
+  window.aceFastCache = {
+    clear: function () { markDirty(); Object.keys(mem).forEach(function (k) { if (mem[k].o === '*') drop(k); }); state = {}; tell(); },
+    wipe: wipe,
+    /** The next listed call must come from the server (files and exports). */
+    fresh: function () { freshNext = true; },
+    /** Copy kept on this device for a call, without the session token in args. */
+    peek: function (n, args) { var r = owner && mem[owner + '\n' + n + '\n' + JSON.stringify(args)]; return r ? JSON.parse(r.v) : null; },
+    /** Status of the page: null, or { s: 'checking' | 'offline' | 'newer', t, draw } */
+    status: function (page) {
+      var out = null, rank = { checking: 1, offline: 2, newer: 3 };
+      Object.keys(state).forEach(function (n) { var x = state[n]; if (x.page === page && (!out || rank[x.s] > rank[out.s])) out = x; });
+      return out;
+    },
+    drawNewer: function (page) { Object.keys(state).forEach(function (n) { var x = state[n]; if (x && x.page === page && x.draw) x.draw(); }); },
+    onChange: function (f) { listeners.push(f); },
+    stats: function () {
+      var keys = Object.keys(mem).filter(function (k) { return mem[k].o !== '*'; });
+      return { entries: keys.length, chars: keys.reduce(function (a, k) { return a + mem[k].v.length; }, 0), newest: keys.reduce(function (a, k) { return Math.max(a, mem[k].t); }, 0), hits: hits, misses: misses, stale: stale, saved: !!db };
+    }
+  };
+  openDb();
+
+  var origRun = null;
+  function install() {
+    if (!window.google || !google.script || !google.script.run) return false;
+    if (origRun) return true;
+    origRun = google.script.run;
+    var cached = wrap(origRun, null, null, undefined);
+    try { Object.defineProperty(google.script, 'run', { configurable: true, enumerable: true, value: cached, writable: true }); }
+    catch (e) { google.script.run = cached; }
+    return true;
+  }
+  if (!install()) { var tries = 0, iv = setInterval(function () { if (install() || ++tries > 200) clearInterval(iv); }, 10); }
+})();
+</script>
