@@ -1,0 +1,37 @@
+<script id="ace-team-holiday-js">
+(function () {
+  var T = {
+    th: { week: 'วันที่เลือกเป็นวันหยุดประจำทีม', date: 'วันที่เลือกเป็นวันหยุดของทีม', help: 'ถ้าทีมไม่ได้ไลฟ์ ไม่ต้องกรอก ระบบจะลง HOLIDAY ให้เองหลัง 08:00 น. ของวันถัดไป', all: 'ใส่ HOLIDAY ทั้งทีม' },
+    en: { week: 'Weekly day off for this team', date: 'Holiday for this team', help: 'If the team did not go live, leave this empty. HOLIDAY is filled in automatically after 08:00 the next day.', all: 'Set HOLIDAY for the whole team' },
+    zh: { week: '所选日期是该团队的固定休息日', date: '所选日期是该团队的假日', help: '如果团队没有直播，无需填写。系统会在次日 08:00 后自动填入 HOLIDAY。', all: '全队设为 HOLIDAY' }
+  };
+  window.aceTeamHoliday = function (off, vjs) {
+    var old = document.getElementById('aceTeamHolidayBar'), list = document.getElementById('vjContainer');
+    if (old) old.remove();
+    if (!off || !list || !(vjs || []).length) return;
+    var l = String(document.documentElement.lang || 'th').toLowerCase(), t = l.indexOf('zh') === 0 ? T.zh : l.indexOf('en') === 0 ? T.en : T.th;
+    var empty = vjs.every(function (v) { return !String(v.value == null ? '' : v.value).trim(); });
+    var bar = document.createElement('div'), text = document.createElement('div'), title = document.createElement('div');
+    bar.id = 'aceTeamHolidayBar';
+    bar.setAttribute('role', 'status');
+    bar.setAttribute('data-no-i18n', '1');
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding:10px 14px;border-radius:12px;border:1px solid #93c5fd;background:#eff6ff;color:#1e3a8a;font-size:13px;line-height:1.5';
+    text.style.cssText = 'flex:1 1 220px;min-width:0';
+    title.style.fontWeight = '700';
+    title.textContent = t[off.kind === 'week' ? 'week' : 'date'] + (off.name ? ' · ' + off.name : '');
+    text.appendChild(title);
+    if (empty) {
+      var help = document.createElement('div'), all = document.createElement('button');
+      help.textContent = t.help;
+      text.appendChild(help);
+      all.type = 'button';
+      all.textContent = t.all;
+      all.style.cssText = 'min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#1d4ed8;color:#fff;font-weight:600;font-size:13px';
+      all.addEventListener('click', function () { setAllValue('HOLIDAY'); });
+      bar.appendChild(text);
+      bar.appendChild(all);
+    } else bar.appendChild(text);
+    list.parentNode.insertBefore(bar, list);
+  };
+})();
+</script>
