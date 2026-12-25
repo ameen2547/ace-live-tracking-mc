@@ -3449,9 +3449,17 @@ function getMcScheduleExtra(monthName, sessionToken) {
     try {
       if (typeof dayLockRead_ === 'function') locked = dayLockRead_(sheet.getName()) || {};
     } catch (e) {}
+    var grid = null, gridError = '';
+    try {
+      grid = wgForUser_(user, scope, sheet, parsed);
+    } catch (e) {
+      gridError = 'สร้างตารางงานแบบเต็มไม่ได้: ' + ((e && e.message) || e);
+    }
     return {
       success: true,
       sheetName: sheet.getName(),
+      grid: grid,
+      gridError: gridError,
       teams: teams,
       ot: ot,
       otError: otError,
