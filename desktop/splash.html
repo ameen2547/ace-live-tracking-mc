@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><title>ACE LIVE Tracking</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self'">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;-webkit-app-region:drag;user-select:none;cursor:default}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;
+ font-family:"IBM Plex Sans Thai","Leelawadee UI","Segoe UI",Tahoma,system-ui,sans-serif;
+ background:radial-gradient(ellipse at 25% 0%,#5b21b6 0%,#3b1a7a 40%,#1a0f3a 100%)}
+img{width:84px;height:84px;border-radius:20px;object-fit:cover;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:p 1.8s ease-in-out infinite}
+p{margin:0;font-size:13px;font-weight:600;opacity:.92}
+.t{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.t div{width:35%;height:100%;background:linear-gradient(90deg,#a78bfa,#f0abfc);animation:s 1.3s ease-in-out infinite}
+@keyframes p{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+@keyframes s{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+</style></head>
+<body><img src="splash-logo.jpg" alt="ACE"><p>กำลังโหลด ACE LIVE Tracking…</p><div class="t"><div></div></div></body></html>
