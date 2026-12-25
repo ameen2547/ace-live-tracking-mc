@@ -1,0 +1,164 @@
+/**
+ * TikTokProfile: the picture and name of a TikTok ID for the employee card, and "edit my card".
+ *
+ * The picture is fetched here once and kept in the sheet TikTok_Profiles. Before this every browser asked
+ * unavatar.io itself, which allows only 25 pictures a day per internet connection, so a whole office ran out quickly.
+ * Order: TikTok's own profile page, then unavatar.io (Script Property UNAVATAR_API_KEY raises its limit).
+ * Only public data is kept: name, bio, followers and picture.
+ */
+var TTP_SHEET_ = 'TikTok_Profiles';
+var TTP_HEAD_ = ['TikTok ID', 'Name', 'Bio', 'Followers', 'Fetched At', 'Source', 'Image 1', 'Image 2', 'Image 3', 'Image 4'];
+var TTP_CELL_ = 45000; // a sheet cell holds 50,000 characters
+var TTP_FRESH_MS_ = 7 * 24 * 60 * 60 * 1000;
+var TTP_AGENT_ = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+/** Image answer as a data URL that fits the sheet, or ''. */
+function ttpImage_(response) {
+  if (response.getResponseCode() !== 200) return '';
+  var bytes = response.getBlob().getBytes(), a = bytes[0] & 255, b = bytes[1] & 255;
+  var type = a === 0xff && b === 0xd8 ? 'jpeg' : a === 0x89 && b === 0x50 ? 'png' : a === 0x52 && b === 0x49 && (bytes[8] & 255) === 0x57 ? 'webp' : '';
+  if (!type) return '';
+  var url = 'data:image/' + type + ';base64,' + Utilities.base64Encode(bytes);
+  return url.length <= TTP_CELL_ * 4 ? url : '';
+}
+
+/** Reads the profile out of TikTok's page. null = page without profile data (blocked); {missing: true} = no such account. */
+function ttpParsePage_(html) {
+  var m = String(html).match(/<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/), detail;
+  if (!m) return null;
+  try { detail = JSON.parse(m[1]).__DEFAULT_SCOPE__['webapp.user-detail']; } catch (e) { return null; }
+  if (!detail) return null;
+  var user = detail.userInfo && detail.userInfo.user;
+  if (!user || !user.uniqueId) return detail.statusCode === 10202 || detail.statusCode === 10221 ? { missing: true } : null;
+  var stats = detail.userInfo.stats || {};
+  return { id: String(user.uniqueId), name: String(user.nickname || ''), bio: String(user.signature || ''), followers: Number(stats.followerCount) || 0,
+    // Largest first; the 100 px one always fits when the others are too big for the sheet.
+    pictures: [user.avatarMedium, user.avatarThumb].filter(function (u) { return /^https:\/\/[a-z0-9.-]+\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg)\.com\//i.test(String(u || '')); }) };
+}
+
+/** Asks the internet for one TikTok ID (already checked by featCleanTikTokId_). */
+function ttpFetch_(id) {
+  var out = { id: id, name: '', bio: '', followers: 0, image: '', source: '' };
+  try {
+    var page = UrlFetchApp.fetch('https://www.tiktok.com/@' + encodeURIComponent(id), { muteHttpExceptions: true, headers: { 'User-Agent': TTP_AGENT_, 'Accept-Language': 'en-US,en;q=0.9' } });
+    var found = page.getResponseCode() === 200 ? ttpParsePage_(page.getContentText()) : null;
+    if (found && found.missing) return { missing: true };
+    if (found && found.id.toLowerCase() === id.toLowerCase()) {
+      out.name = found.name; out.bio = found.bio; out.followers = found.followers; out.source = 'tiktok';
+      for (var i = 0; i < found.pictures.length && !out.image; i++) out.image = ttpImage_(UrlFetchApp.fetch(found.pictures[i], { muteHttpExceptions: true }));
+    }
+  } catch (e) { console.warn('TikTok page: ' + e); }
+  if (!out.image) {
+    try {
+      var key = featProps_().getProperty('UNAVATAR_API_KEY');
+      out.image = ttpImage_(UrlFetchApp.fetch('https://unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false', { muteHttpExceptions: true, headers: key ? { 'x-api-key': key } : {} }));
+      if (out.image && !out.source) out.source = 'unavatar';
+    } catch (e) { console.warn('unavatar: ' + e); }
+  }
+  return out.image || out.name ? out : null;
+}
+
+function ttpRow_(sheet, id) {
+  if (!sheet || sheet.getLastRow() < 2) return 0;
+  var ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0]).trim().toLowerCase() === id.toLowerCase()) return i + 2;
+  return 0;
+}
+
+function ttpStored_(id) {
+  var sheet = openAppSpreadsheet_().getSheetByName(TTP_SHEET_), row = ttpRow_(sheet, id);
+  if (!row) return null;
+  var r = sheet.getRange(row, 1, 1, TTP_HEAD_.length).getValues()[0];
+  return { id: id, name: String(r[1]), bio: String(r[2]), followers: Number(r[3]) || 0, at: Number(new Date(r[4])) || 0, image: r.slice(6).join('') };
+}
+
+function ttpSave_(p) {
+  featWithLock_(function () {
+    var ss = openAppSpreadsheet_(), sheet = ss.getSheetByName(TTP_SHEET_);
+    if (!sheet) { sheet = ss.insertSheet(TTP_SHEET_); sheet.getRange(1, 1, 1, TTP_HEAD_.length).setValues([TTP_HEAD_]); }
+    var cells = [/^\d+$/.test(p.id) ? "'" + p.id : sheetText_(p.id), sheetText_(p.name.substring(0, 100)), sheetText_(p.bio.substring(0, 300)), p.followers, new Date(), p.source];
+    for (var i = 0; i < 4; i++) cells.push(p.image.substr(i * TTP_CELL_, TTP_CELL_));
+    sheet.getRange(ttpRow_(sheet, p.id) || sheet.getLastRow() + 1, 1, 1, cells.length).setValues([cells]);
+  });
+}
+
+/**
+ * Picture, name and followers of a TikTok ID. Uses the stored copy for 7 days; force asks TikTok again.
+ * When TikTok does not answer, the older copy is returned with stale = true.
+ */
+function getTikTokProfile(tiktokId, force, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION'), id = featCleanTikTokId_(tiktokId);
+    if (!id) throw new Error('กรุณาใส่ TikTok ID');
+    var cache = CacheService.getScriptCache(), missKey = 'ttp_miss_' + id.toLowerCase(), old = ttpStored_(id);
+    var answer = function (p, stale) { return { success: true, id: id, found: true, stale: !!stale, name: p.name, bio: p.bio, followers: p.followers, image: p.image }; };
+    if (old && old.image && force !== true && Date.now() - old.at < TTP_FRESH_MS_) return answer(old);
+    var miss = force === true ? null : cache.get(missKey), fresh = null;
+    if (!miss) {
+      var rateKey = 'ttp_rate_' + String(user.username).toLowerCase(), used = Number(cache.get(rateKey) || 0);
+      if (used >= 20) { if (old) return answer(old, true); throw new Error('ดึงข้อมูลจาก TikTok บ่อยเกินไป กรุณารอ 1 ชั่วโมง'); }
+      cache.put(rateKey, String(used + 1), 3600);
+      fresh = ttpFetch_(id);
+      if (fresh && !fresh.missing) {
+        if (old) { // keep what this answer lacks
+          if (!fresh.image) fresh.image = old.image;
+          if (fresh.source === 'unavatar') { fresh.name = old.name; fresh.bio = old.bio; fresh.followers = old.followers; }
+        }
+        ttpSave_(fresh);
+        return answer(fresh);
+      }
+      miss = fresh && fresh.missing ? 'missing' : 'blocked';
+      cache.put(missKey, miss, 1800);
+    }
+    if (old) return answer(old, true);
+    return { success: true, id: id, found: false, missing: miss === 'missing' };
+  });
+}
+
+/** What the signed-in person may change on the card: {displayName, contact}. */
+function ttpCard_(user) {
+  var p = featProfiles_()['USER|' + featKey_(user.username)] || {}, name = String(p.displayName || '').trim();
+  return { displayName: featKey_(name) === featKey_(user.username) ? '' : name, contact: p.contact || '' };
+}
+
+/** The TikTok ID column of Admin_Users for this account ('' = none). By username, since two people can share a name. */
+function ttpUserTikTok_(user) {
+  var sheet = featUsersSheet_(), col = signupTikTokCol_(sheet, false), me = col && featFindUser_(featReadUsers_(sheet), user.username);
+  var id = me ? String(sheet.getRange(me.row, col).getDisplayValue() || '').trim().replace(/^@/, '') : '';
+  return /^[A-Za-z0-9_.]{2,24}$/.test(id) ? id : '';
+}
+
+/**
+ * Saves the signed-in person's own card: form = {tiktokId, displayName, contact}.
+ * The system name and the employee code stay as they are: the schedule, leave and OT are matched by them.
+ */
+function saveMyCard(form, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION');
+    if (user.role === 'VJ') throw new Error('role นี้ไม่มีบัตรพนักงาน');
+    form = form || {};
+    var id = featCleanTikTokId_(form.tiktokId), before = ttpUserTikTok_(user);
+    var name = String(form.displayName || '').trim(), contact = String(form.contact || '').trim();
+    if (name.length > 60) throw new Error('ชื่อบนบัตรยาวได้ไม่เกิน 60 ตัว');
+    if (contact.length > 200) throw new Error('ช่องทางติดต่อยาวได้ไม่เกิน 200 ตัว');
+    if (id !== before) {
+      featWithLock_(function () {
+        var sheet = featUsersSheet_(), users = featReadUsers_(sheet), me = featFindUser_(users, user.username);
+        if (!me) throw new Error('ไม่พบบัญชีนี้');
+        var col = signupTikTokCol_(sheet, true);
+        if (id) users.forEach(function (u) {
+          if (u.row !== me.row && !u.disabled && String(sheet.getRange(u.row, col).getDisplayValue()).trim().replace(/^@/, '').toLowerCase() === id.toLowerCase())
+            throw new Error('TikTok ID @' + id + ' มีบัญชีอื่นใช้อยู่แล้ว');
+        });
+        sheet.getRange(me.row, col).setValue(/^\d+$/.test(id) ? "'" + id : sheetText_(id));
+      });
+      featAudit_('CARD_TIKTOK', user, 'Admin_Users', 'TikTok ID: ' + (before || '-') + ' → ' + (id || '-'));
+    }
+    var old = featProfiles_()['USER|' + featKey_(user.username)] || {}, card = ttpCard_(user);
+    if (name !== card.displayName || contact !== card.contact) {
+      var saved = saveProfile({ type: 'USER', key: user.username, displayName: name || user.username, contact: contact, nickname: old.nickname || '', note: old.note || '' }, sessionToken);
+      if (!saved.success) throw new Error(saved.message);
+    }
+    return { success: true, message: 'บันทึกข้อมูลบนบัตรแล้ว' };
+  });
+}

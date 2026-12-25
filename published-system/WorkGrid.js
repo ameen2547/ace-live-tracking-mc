@@ -213,7 +213,9 @@ function getMyHome(monthName, sessionToken) {
     });
     var person = roster[wgKey_(user.name)] || roster[wgKey_(user.username)] || null;
     var tiktok = '';
-    try { tiktok = signupUserTikTokMap_()[String(user.name || '').trim()] || ''; } catch (e) {}
+    try { tiktok = ttpUserTikTok_(user) || signupUserTikTokMap_()[String(user.name || '').trim()] || ''; } catch (e) {}
+    var card = {};
+    try { card = ttpCard_(user); } catch (e) {}
     var duty = null, pages = user.customRolePages;
     if (!row && (!pages || pages.indexOf('mcSchedule') >= 0)) {
       try {
@@ -233,7 +235,8 @@ function getMyHome(monthName, sessionToken) {
     var today = featParts_(new Date());
     return {
       success: true,
-      profile: { name: user.name || user.username || '', team: person ? person.team : '', code: person ? person.code : '', tiktok: tiktok || (person ? person.tiktok : '') },
+      profile: { name: user.name || user.username || '', team: person ? person.team : '', code: person ? person.code : '', tiktok: tiktok || (person ? person.tiktok : ''),
+        displayName: card.displayName || '', contact: card.contact || '' },
       sheetName: grid.sheetName, year: grid.year, month: grid.month, daysInMonth: grid.daysInMonth, until: grid.until,
       today: today.y === grid.year && today.m === grid.month ? today.d : 0,
       months: getMonthlySheets_(ss).map(function (s) { var m = featSheetMonth_(s.getName()); return m && { name: s.getName(), at: m.y * 12 + m.m }; })

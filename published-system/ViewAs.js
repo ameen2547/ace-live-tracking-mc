@@ -15,7 +15,7 @@ function viewAsReads_() {
   return {
     // session, home, notifications
     validateSession: validateSession, getPublicSystemInfo: getPublicSystemInfo, getAppStartupData: getAppStartupData,
-    getMyHome: getMyHome,
+    getMyHome: getMyHome, getTikTokProfile: getTikTokProfile, // may refresh the stored public TikTok copy, nothing of the user
     getWelcomeAnimationSettings: getWelcomeAnimationSettings, getAppNotifications: getAppNotifications,
     getTodaySubmissionAlert: getTodaySubmissionAlert, getSubmissionAlertTime: getSubmissionAlertTime,
     getTabTodoCounts: getTabTodoCounts, getQuickSearchIndex: getQuickSearchIndex, getAppLinkBase: getAppLinkBase,

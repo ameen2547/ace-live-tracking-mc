@@ -1,0 +1,100 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { bangkok } = require('./gas-fakes.cjs');
+
+const system = path.resolve(__dirname, '../../published-system');
+
+/** A sheet that can be written to; a leading ' marks text, as in Google Sheets. */
+function liveSheet(rows) {
+  const width = () => Math.max(...rows.map((r) => r.length), 1);
+  return {
+    rows, getLastRow: () => rows.length, getLastColumn: width, setFrozenRows() {},
+    getRange(r, c, h = 1, w = 1) {
+      const read = () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => (rows[r - 1 + i] || [])[c - 1 + j] ?? ''));
+      const write = (v, i, j) => { while (rows.length < r + i) rows.push([]); rows[r - 1 + i][c - 1 + j] = typeof v === 'string' ? v.replace(/^'/, '') : v; };
+      const range = { getValues: read, getDisplayValues: () => read().map((x) => x.map(String)), getValue: () => read()[0][0], getDisplayValue: () => String(read()[0][0]),
+        setValue: (v) => (write(v, 0, 0), range), setValues: (vs) => (vs.forEach((x, i) => x.forEach((v, j) => write(v, i, j))), range),
+        setFontWeight: () => range, setBackground: () => range, setFontColor: () => range };
+      return range;
+    },
+  };
+}
+const JPEG = [0xff, 0xd8, 1, 2, 3];
+const page = (user, extra) => `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.user-detail': { statusCode: 0, userInfo: user && { user, stats: { followerCount: 1234 } }, ...extra } } })}</script>`;
+const jya = { uniqueId: 'jy.aaaa', nickname: '=JyA', signature: 'hi', avatarMedium: 'https://p16.tiktokcdn.com/m.jpeg', avatarThumb: 'https://p16.tiktokcdn.com/t.jpeg' };
+
+function load(web = {}) {
+  const sheets = { Admin_Users: liveSheet([['Username', 'Password', 'Name', 'Role'], ['jya', 'p', 'JyA', 'MC'], ['bob', 'p', 'Bob', 'MC']]) };
+  const props = new Map(), cache = new Map(), asked = [];
+  const ss = { getSheetByName: (n) => sheets[n] || null, insertSheet: (n) => (sheets[n] = liveSheet([])), getSheets: () => Object.values(sheets) };
+  const c = {
+    console: { log() {}, warn() {}, error() {} },
+    SpreadsheetApp: { openById: () => ss }, Session: { getScriptTimeZone: () => 'Asia/Bangkok' },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, String(v)), deleteProperty: (k) => props.delete(k), getProperties: () => Object.fromEntries(props) }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k), getAll: () => ({}), putAll() {}, removeAll() {} }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
+    Utilities: { formatDate: (d, _z, p) => bangkok(d, p), getUuid: () => 'u', DigestAlgorithm: {}, computeDigest: () => [1], base64EncodeWebSafe: () => 'x', base64Encode: (b) => Buffer.from(b).toString('base64') },
+    UrlFetchApp: { fetch(url) {
+      asked.push(url);
+      const hit = Object.keys(web).find((k) => url.startsWith(k)), v = hit ? web[hit] : 503;
+      return { getResponseCode: () => (typeof v === 'number' ? v : 200), getContentText: () => String(v), getBlob: () => ({ getBytes: () => v }) };
+    } },
+  };
+  vm.createContext(c);
+  fs.readdirSync(system).filter((f) => f.endsWith('.js') && f !== 'GuidePdf.js').forEach((f) => vm.runInContext(fs.readFileSync(path.join(system, f), 'utf8'), c, { filename: f }));
+  c.requireRole_ = (t) => { if (!t) throw new Error('no session'); return { username: t, name: t === 'jya' ? 'JyA' : 'Bob', role: 'ADMIN' }; };
+  c.withAppRequest_ = (_t, fn) => fn();
+  return { c, sheets, asked, web };
+}
+const OK = { 'https://www.tiktok.com/@jy.aaaa': page(jya), 'https://p16.tiktokcdn.com/': JPEG };
+
+test('picture and name come from TikTok once, then from the sheet', () => {
+  const s = load(OK), first = s.c.getTikTokProfile('@jy.aaaa', false, 'jya');
+  assert.equal(first.name, '=JyA');
+  assert.equal(first.followers, 1234);
+  assert.equal(first.image, 'data:image/jpeg;base64,/9gBAgM=');
+  const n = s.asked.length;
+  assert.equal(s.c.getTikTokProfile('JY.AAAA', false, 'bob').image, first.image);
+  assert.equal(s.asked.length, n);
+  assert.equal(s.sheets.TikTok_Profiles.rows.length, 2);
+});
+
+test('TikTok refuses the server: unavatar, then the older copy, and a miss is not asked again', () => {
+  const via = load({ 'https://www.tiktok.com/': 'please wait', 'https://unavatar.io/': JPEG });
+  assert.match(via.c.getTikTokProfile('jy.aaaa', false, 'jya').image, /^data:image\/jpeg/);
+  const none = load();
+  assert.deepEqual({ ...none.c.getTikTokProfile('jy.aaaa', false, 'jya') }, { success: true, id: 'jy.aaaa', found: false, missing: false });
+  const n = none.asked.length;
+  none.c.getTikTokProfile('jy.aaaa', false, 'jya');
+  assert.equal(none.asked.length, n);
+  const s = load({ ...OK });
+  s.c.getTikTokProfile('jy.aaaa', false, 'jya');
+  Object.keys(s.web).forEach((k) => delete s.web[k]);
+  const again = s.c.getTikTokProfile('jy.aaaa', true, 'jya');
+  assert.equal(again.stale, true);
+  assert.ok(again.image);
+});
+
+test('unknown account, bad ID, foreign picture hosts and non-pictures', () => {
+  assert.equal(load({ 'https://www.tiktok.com/': page(null, { statusCode: 10221 }) }).c.getTikTokProfile('nobody', false, 'jya').missing, true);
+  assert.equal(load().c.getTikTokProfile('a/../b', false, 'jya').success, false);
+  const s = load({ 'https://www.tiktok.com/': page({ ...jya, avatarMedium: 'https://evil.example/x', avatarThumb: 'https://evil.example/tiktokcdn.com/' }), 'https://unavatar.io/': [60, 104, 116, 109] });
+  assert.equal(s.c.getTikTokProfile('jy.aaaa', false, 'jya').image, '');
+  assert.ok(!s.asked.some((u) => u.includes('evil')));
+});
+
+test('own card: saved for this account only, system name untouched, ID not shared', () => {
+  const s = load(), users = s.sheets.Admin_Users.rows;
+  assert.equal(s.c.saveMyCard({ tiktokId: '@jy.aaaa', displayName: 'เจญ่า', contact: '081', username: 'bob' }, 'jya').success, true);
+  assert.deepEqual([users[1][2], users[1][4], users[2][4]], ['JyA', 'jy.aaaa', undefined]);
+  assert.deepEqual({ ...s.c.ttpCard_({ username: 'jya' }) }, { displayName: 'เจญ่า', contact: '081' });
+  assert.equal(s.c.ttpUserTikTok_({ username: 'jya' }), 'jy.aaaa');
+  assert.match(s.c.saveMyCard({ tiktokId: 'JY.aaaa' }, 'bob').message, /มีบัญชีอื่นใช้อยู่แล้ว/);
+  assert.equal(s.c.saveMyCard({ tiktokId: 'x y' }, 'bob').success, false);
+  assert.equal(s.c.saveMyCard({ tiktokId: '', displayName: '', contact: '' }, 'jya').success, true);
+  assert.deepEqual({ ...s.c.ttpCard_({ username: 'jya' }) }, { displayName: '', contact: '' });
+  assert.equal(s.c.saveMyCard({}, '').success, false);
+});

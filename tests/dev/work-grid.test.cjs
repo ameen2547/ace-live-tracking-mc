@@ -118,7 +118,7 @@ test('start page: own row and card, or who is on duty when there is no own row',
   const ann = load({ user: { role: 'ADMIN', name: 'Ann', username: 'x' }, scope: { all: false, teams: ['A'] } }).home();
   assert.equal(ann.row.name, 'Ann');
   assert.equal(ann.duty, null);
-  assert.deepEqual(ann.profile, { name: 'Ann', team: 'MC', code: 'E-1', tiktok: 'ann_mc' });
+  assert.deepEqual(ann.profile, { name: 'Ann', team: 'MC', code: 'E-1', tiktok: 'ann_mc', displayName: '', contact: '' });
   assert.equal(ann.today, 5);
   const boss = load().home();
   assert.equal(boss.row, null);
