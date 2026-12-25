@@ -123,9 +123,8 @@
     var FIELDS = '#pageForm .record-filter-grid > div,#pageForm .data-entry-grid > div';
     var s = document.createElement('sty' + 'le'); s.id = 'aceDesktopV2Css';
     s.textContent = '#adBrand,#adTitle,#adExport,#adAvatar,#adMenu,#adProg{display:none}@media screen and (min-width:1024px){' +
-      /* sidebar */
-      N.trim() + '{--ace-sidebar-width:15.5rem}' + compact('', '--ace-sidebar-width:4.75rem;').replace(/ \{/g, '{') +
-      r('#navTabs', 'top:0;bottom:0;height:auto;max-height:none;background:linear-gradient(180deg,#452a6b 0%,#2c1b4a 100%);border-right:0;box-shadow:none;') +
+      /* sidebar: only its top part changes (logo, full height); the menu list and the user row stay as they were */
+      r('#navTabs', 'top:0;bottom:0;height:auto;max-height:none;') +
       r('.sidebar-toolbar', 'height:68px;padding:0 14px 0 16px;border-bottom:1px solid rgba(255,255,255,.08);background:none;') +
       r('.sidebar-toolbar-label', 'display:none;') +
       r('#adBrand', 'display:flex;align-items:center;gap:11px;min-width:0;flex:1;') +
@@ -134,23 +133,7 @@
       r('#adBrand small', 'display:block;font-size:12px;line-height:1.35;color:#c9b6ea;') +
       r('#sidebarCollapseBtn', 'flex:none;width:28px;height:28px;border:0;border-radius:9px;background:rgba(255,255,255,.07);color:#d9c9f2;font-size:11px;') +
       r('#sidebarCollapseBtn:hover', 'background:rgba(255,255,255,.16);color:#fff;') +
-      r('#sidebarMenuScroll', 'padding:10px 10px 16px;gap:2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;') +
-      r('#sidebarMenuScroll .nav-group-title', 'margin:12px 0 2px;padding:6px 8px;border:0;border-radius:9px;font-size:12px;font-weight:600;color:#bda8e2;') +
-      r('#sidebarMenuScroll .nav-group-title:first-child', 'margin-top:0;') +
-      r('#sidebarMenuScroll .nav-group-title .amg-ic', 'width:8px;height:8px;margin:0 5px 0 7px;border-radius:50%;font-size:0;box-shadow:none;') +
-      r('#sidebarMenuScroll .nav-group-title .amg-ic i', 'display:none;') +
-      r('#sidebarMenuScroll .nav-group-title .amg-n', 'background:none;padding:0;color:#a48fcb;') +
-      r('#navTabs #sidebarMenuScroll .nav-item:not(.hidden):not(.sidebar-group-folded)', 'margin:0;width:100%;min-height:38px;padding:4px 8px 4px 6px;gap:8px;border:0;border-radius:10px;font-size:13px;font-weight:500;color:#e8def8;') +
-      r('#navTabs #sidebarMenuScroll .nav-item > i', 'width:28px;height:28px;background:none;border:0;box-shadow:none;font-size:14px;color:#c4aeea;') +
-      r('#navTabs #sidebarMenuScroll .nav-item:hover', 'background:rgba(255,255,255,.08);color:#fff;') +
-      r('#navTabs #sidebarMenuScroll .nav-item[aria-current=page]', 'background:linear-gradient(100deg,#9b5de5,#7541bd);color:#fff;font-weight:600;box-shadow:0 6px 16px -6px rgba(20,8,40,.6);') +
-      r('#navTabs #sidebarMenuScroll .nav-item[aria-current=page] > i', 'color:#fff;') +
-      r('#navTabs #sidebarMenuScroll .nav-item::before', 'display:none;') +
-      r('#sidebarMenuScroll .aqk-navk', 'border:0;background:none;padding:0;color:#bfa9e4;font-size:11px;font-weight:500;opacity:0;') +
-      r('#sidebarMenuScroll .nav-item:hover .aqk-navk,#sidebarMenuScroll .nav-item:focus-visible .aqk-navk', 'opacity:1;') +
-      r('.sidebar-footer', 'display:none;') +
       compact('.sidebar-toolbar', 'height:auto;flex-direction:column;gap:8px;padding:15px 0 10px;') + compact('#adBrand', 'flex:none;') + compact('#adBrand > span', 'display:none;') +
-      compact('#navTabs #sidebarMenuScroll .nav-item:not(.hidden)', 'justify-content:center;padding:4px 0;') + compact('#sidebarMenuScroll .nav-group-title .amg-ic', 'margin:0 auto;') +
       /* header: one row, starts where the sidebar ends */
       r('#appHeader', 'left:var(--ace-sidebar-width);width:auto;height:68px;padding:0;background:rgba(255,255,255,.97);border-bottom:1px solid #e9dff6;box-shadow:none;') +
       r('#appHeader > div', 'display:flex;flex-wrap:nowrap;align-items:center;gap:8px;height:100%;max-width:none;margin:0;padding:0 clamp(1.1rem,2vw,2rem);') +
