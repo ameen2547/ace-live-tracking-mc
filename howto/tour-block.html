@@ -1,0 +1,100 @@
+<!-- ACE WHAT'S-NEW TOUR (paste before the LAST </body> of Index.html) -->
+<script id="ace-tour-js">
+(function () {
+  if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function') { return void setTimeout(arguments.callee, 80); }
+  if (window.__aceTour) return; window.__aceTour = true;
+  var TOUR_ID = 'tour-2026-12-26';
+  var STEPS = [
+    { icon: 'fa-wand-magic-sparkles', title: 'มีอะไรใหม่ใน ACE LIVE', text: 'ใช้เวลาไม่ถึงนาที ดูฟีเจอร์ใหม่ที่เพิ่งอัปเดต กด "ถัดไป" เพื่อดูทีละอย่าง' },
+    { sel: "[onclick=\"switchNavPage('home')\"]", icon: 'fa-house', title: 'หน้าแรกใหม่', text: 'หลังเข้าระบบจะเห็นบัตรพนักงาน ปุ่มลัด และปฏิทินงานของคุณในหน้าเดียว' },
+    { sel: '#navBtnForm', icon: 'fa-bullseye', title: 'เป้ารายวัน', text: 'หน้ากรอกยอดและ Dashboard บอกสีทันที เขียว = ถึงเป้า แดง = ต่ำกว่าเป้า' },
+    { sel: '#navBtnChangePassword', icon: 'fa-id-card', title: 'บัตรพนักงานจาก TikTok', text: 'รูป ชื่อ และผู้ติดตามดึงจาก TikTok ให้เอง แก้ข้อมูลบนบัตรได้ และมี QR ให้สแกนดูโปรไฟล์' },
+    { sel: '#navBtnMcSchedule', icon: 'fa-calendar-days', title: 'ตารางงาน MC แบบใหม่', text: 'เห็นวันทำงาน หยุด ลา วันหยุด และ OT ทั้งเดือนในหน้าเดียว MC เห็นเฉพาะวันของตัวเอง' },
+    { icon: 'fa-wifi', title: 'เน็ตหลุดก็ยังใช้ได้', text: 'หน้าที่เคยเปิดขึ้นทันที เน็ตหลุดก็กรอกยอดทีมที่เคยเปิดได้ ระบบส่งให้เองเมื่อกลับมาออนไลน์' },
+    { sel: '#navBtnHowto', icon: 'fa-circle-question', title: 'ดูวิธีใช้งานได้ตลอด', text: 'ภาพหน้าจอพร้อมขั้นตอนอยู่ในเมนู "วิธีใช้งาน" กดเปิดทัวร์นี้อีกครั้งได้จากหน้านั้น', page: 'howto' }
+  ];
+  var css = '#aceTour{position:fixed;inset:0;z-index:100001;pointer-events:none}#aceTour.on{pointer-events:auto}' +
+    '#aceTour .tr-dim{position:fixed;inset:0;background:#0f0620b3;opacity:0;transition:opacity .35s}#aceTour.on .tr-dim{opacity:1}' +
+    '#aceTour .tr-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px #0f0620b3;transition:all .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}' +
+    '#aceTour .tr-hole:after{content:"";position:absolute;inset:-6px;border:3px solid #f59e0b;border-radius:18px;animation:trPulse 1.4s ease-out infinite}' +
+    '@keyframes trPulse{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.18)}}' +
+    '#aceTour .tr-card{position:fixed;width:min(340px,calc(100vw - 24px));background:#fff;color:#25183a;border-radius:18px;padding:18px 18px 14px;box-shadow:0 20px 50px #0008;transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1)}' +
+    '#aceTour .tr-card.pop{animation:trIn .4s cubic-bezier(.2,.9,.3,1.3)}@keyframes trIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}' +
+    '#aceTour .tr-ic{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#6d28d9,#c026d3);color:#fff;display:grid;place-items:center;font-size:20px;margin-bottom:10px;animation:trBob 2s ease-in-out infinite}' +
+    '@keyframes trBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}' +
+    '#aceTour h3{margin:0 0 4px;font-size:1.1rem;font-weight:800;color:#32104c}#aceTour p{margin:0;font-size:.9rem;line-height:1.55;color:#4b3b5e}' +
+    '#aceTour .tr-foot{display:flex;align-items:center;gap:8px;margin-top:14px}#aceTour .tr-dots{flex:1;display:flex;gap:5px}' +
+    '#aceTour .tr-dots i{width:7px;height:7px;border-radius:9px;background:#e4d8f2;transition:all .3s}#aceTour .tr-dots i.on{width:20px;background:#7c3aed}' +
+    '#aceTour button{font:inherit;font-size:.85rem;font-weight:700;min-height:38px;padding:0 14px;border-radius:10px;border:0;cursor:pointer}' +
+    '#aceTour .tr-skip{background:transparent;color:#71647f}#aceTour .tr-next{background:#5b168f;color:#fff}' +
+    '@media (prefers-reduced-motion:reduce){#aceTour *{animation:none!important;transition:none!important}}';
+  var st = document.createElement('style'); st.id = 'ace-tour-style'; st.textContent = css; document.head.appendChild(st);
+
+  function store() { try { return window.aceLocalStorage || window.localStorage; } catch (e) { return null; } }
+  function user() { try { return String((loggedUserInfo && (loggedUserInfo.username || loggedUserInfo.name)) || ''); } catch (e) { return ''; } }
+  function key() { return 'ace_tour_seen|' + user(); }
+  function seen() { try { var s = store(); return s && s.getItem(key()) === TOUR_ID; } catch (e) { return false; } }
+  function markSeen() { try { var s = store(); s && s.setItem(key(), TOUR_ID); } catch (e) {} }
+
+  var root, k = 0;
+  function visible(el) { if (!el) return null; var r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight) return null; var cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return null; return r; }
+  function build() {
+    root = document.createElement('div'); root.id = 'aceTour'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
+    root.innerHTML = '<div class="tr-dim"></div><div class="tr-hole"></div><div class="tr-card"><div class="tr-ic"><i class="fa-solid"></i></div><h3></h3><p></p>' +
+      '<div class="tr-foot"><div class="tr-dots">' + STEPS.map(function () { return '<i></i>'; }).join('') + '</div><button type="button" class="tr-skip">ข้าม</button><button type="button" class="tr-next">ถัดไป</button></div></div>';
+    document.body.appendChild(root);
+    root.querySelector('.tr-skip').onclick = end;
+    root.querySelector('.tr-next').onclick = function () { if (k >= STEPS.length - 1) end(); else go(k + 1); };
+  }
+  function go(i) {
+    k = i; var s = STEPS[k], card = root.querySelector('.tr-card'), hole = root.querySelector('.tr-hole'), dim = root.querySelector('.tr-dim');
+    var el = s.sel ? document.querySelector(s.sel) : null;
+    if (el && el.scrollIntoView && !visible(el)) { try { el.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    var r = visible(el);
+    root.querySelector('.tr-ic i').className = 'fa-solid ' + s.icon;
+    root.querySelector('h3').textContent = s.title; root.querySelector('p').textContent = s.text;
+    Array.prototype.forEach.call(root.querySelectorAll('.tr-dots i'), function (d, n) { d.classList.toggle('on', n === k); });
+    root.querySelector('.tr-next').textContent = k === STEPS.length - 1 ? 'เริ่มใช้งาน' : 'ถัดไป';
+    card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+    var cw = card.offsetWidth || 340, ch = card.offsetHeight || 200;
+    if (r) {
+      dim.style.display = 'none'; hole.style.display = 'block';
+      hole.style.left = (r.left - 6) + 'px'; hole.style.top = (r.top - 6) + 'px'; hole.style.width = (r.width + 12) + 'px'; hole.style.height = (r.height + 12) + 'px';
+      var left = r.right + 18, top = r.top + r.height / 2 - ch / 2;
+      if (left + cw > innerWidth - 12) { left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), innerWidth - cw - 12); top = r.bottom + 18; if (top + ch > innerHeight - 12) top = r.top - ch - 18; }
+      card.style.left = left + 'px'; card.style.top = Math.min(Math.max(12, top), innerHeight - ch - 12) + 'px';
+    } else {
+      hole.style.display = 'none'; dim.style.display = 'block';
+      card.style.left = (innerWidth - cw) / 2 + 'px'; card.style.top = (innerHeight - ch) / 2 + 'px';
+    }
+  }
+  function start(force) {
+    if (!force && seen()) return;
+    if (!root) build();
+    root.style.display = ''; root.classList.add('on'); go(0);
+    root.querySelector('.tr-next').focus();
+  }
+  function end() { markSeen(); if (root) { root.classList.remove('on'); root.style.display = 'none'; } var s = STEPS[k]; if (k === STEPS.length - 1 && s.page && FEAT_PAGES[s.page]) { try { switchNavPage(s.page); } catch (e) {} } }
+  window.aceStartTour = function () { start(true); };
+  window.addEventListener('resize', function () { if (root && root.classList.contains('on')) go(k); });
+
+  // Start once the main app is on screen after login.
+  var tries = 0;
+  (function wait() {
+    var app = document.getElementById('mainAppContent');
+    var ready = app && app.offsetParent !== null && user() && !document.querySelector('#loginOverlay:not(.hidden)');
+    if (ready) return void setTimeout(function () { start(false); }, 1500);
+    if (++tries < 600) setTimeout(wait, 1000);
+  })();
+
+  // Button on the how-to page to replay the tour.
+  (function addReplay() {
+    var host = document.querySelector('#pageHowto .ht-nav');
+    if (host && !document.getElementById('htTourBtn')) {
+      var b = document.createElement('button'); b.type = 'button'; b.id = 'htTourBtn'; b.innerHTML = '<i class="fa-solid fa-play"></i> ดูทัวร์ฟีเจอร์ใหม่';
+      b.onclick = function (e) { e.stopPropagation(); start(true); }; host.insertBefore(b, host.firstChild);
+    }
+    setTimeout(addReplay, 1500);
+  })();
+})();
+</script>
