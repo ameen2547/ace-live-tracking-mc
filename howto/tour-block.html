@@ -11,8 +11,20 @@
     { sel: '#navBtnChangePassword', icon: 'fa-id-card', title: 'บัตรพนักงานจาก TikTok', text: 'รูป ชื่อ และผู้ติดตามดึงจาก TikTok ให้เอง แก้ข้อมูลบนบัตรได้ และมี QR ให้สแกนดูโปรไฟล์' },
     { sel: '#navBtnMcSchedule', icon: 'fa-calendar-days', title: 'ตารางงาน MC แบบใหม่', text: 'เห็นวันทำงาน หยุด ลา วันหยุด และ OT ทั้งเดือนในหน้าเดียว MC เห็นเฉพาะวันของตัวเอง' },
     { icon: 'fa-wifi', title: 'เน็ตหลุดก็ยังใช้ได้', text: 'หน้าที่เคยเปิดขึ้นทันที เน็ตหลุดก็กรอกยอดทีมที่เคยเปิดได้ ระบบส่งให้เองเมื่อกลับมาออนไลน์' },
+    { mob: 1, icon: 'fa-mobile-screen', title: 'มือถือแบบใหม่', text: 'แถบล่างแถบเดียว กด "เมนู" แล้วกด "ปรับแถบล่าง" เพื่อเลือกเมนูที่ใช้บ่อยมาไว้ที่แถบล่างได้' },
+    { icon: 'fa-clock-rotate-left', title: 'ไม่ต้องล็อกอินบ่อย', text: 'ระหว่างใช้งานอยู่ไม่ต้องล็อกอินใหม่ทุก 6 ชั่วโมงแล้ว ใช้ต่อเนื่องได้สูงสุด 24 ชั่วโมงต่อการล็อกอินหนึ่งครั้ง' },
+    { desk: 1, icon: 'fa-keyboard', title: 'ปุ่มลัดของคุณเอง', text: 'กด ? บนคีย์บอร์ดเพื่อดูและตั้งปุ่มลัดเอง ระบบจำแยกตามบัญชี' },
+    { icon: 'fa-right-to-bracket', title: 'เข้าจาก ACE WORK ได้เลย', text: 'เปิดจากแอป ACE WORK ATTENDANCE แล้วเข้าระบบได้ทันที เชื่อมบัญชีครั้งแรกครั้งเดียว' },
+    { sel: '#navBtnDevMode', roles: ['SUPER_ADMIN'], icon: 'fa-user-secret', title: 'โหมดนักพัฒนา', text: 'เข้าไปดูหน้าจอของผู้ใช้คนอื่นแบบดูอย่างเดียว เพื่อช่วยแก้ปัญหา' },
+    { sel: '#navBtnSignupQr', roles: ['SUPER_ADMIN'], icon: 'fa-qrcode', title: 'QR สมัครสมาชิก', text: 'สร้าง QR ให้พนักงานใหม่สแกนเพื่อสมัครใช้งาน' },
     { sel: '#navBtnHowto', icon: 'fa-circle-question', title: 'ดูวิธีใช้งานได้ตลอด', text: 'ภาพหน้าจอพร้อมขั้นตอนอยู่ในเมนู "วิธีใช้งาน" กดเปิดทัวร์นี้อีกครั้งได้จากหน้านั้น', page: 'howto' }
   ];
+  var ALL_STEPS = STEPS;
+  function pickSteps() {
+    var r = ''; try { r = String(loggedUserInfo.role || ''); } catch (e) {}
+    var mobile = innerWidth < 1024;
+    STEPS = ALL_STEPS.filter(function (s) { return (!s.roles || s.roles.indexOf(r) >= 0) && !(s.mob && !mobile) && !(s.desk && mobile); });
+  }
   var css = '#aceTour{position:fixed;inset:0;z-index:100001;pointer-events:none}#aceTour.on{pointer-events:auto}' +
     '#aceTour .tr-dim{position:fixed;inset:0;background:#0f0620b3;opacity:0;transition:opacity .35s}#aceTour.on .tr-dim{opacity:1}' +
     '#aceTour .tr-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px #0f0620b3;transition:all .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}' +
@@ -70,7 +82,7 @@
   }
   function start(force) {
     if (!force && seen()) return;
-    if (!root) build();
+    pickSteps(); if (root) { root.remove(); root = null; } build();
     root.style.display = ''; root.classList.add('on'); go(0);
     root.querySelector('.tr-next').focus();
   }
