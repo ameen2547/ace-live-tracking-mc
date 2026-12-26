@@ -46,7 +46,11 @@
   function user() { try { return String((loggedUserInfo && (loggedUserInfo.username || loggedUserInfo.name)) || ''); } catch (e) { return ''; } }
   function key() { return 'ace_tour_seen|' + user(); }
   function seen() { try { var s = store(); return s && s.getItem(key()) === TOUR_ID; } catch (e) { return false; } }
-  function markSeen() { try { var s = store(); s && s.setItem(key(), TOUR_ID); } catch (e) {} }
+  function markSeen() { try { var s = store(); s && s.setItem(key(), TOUR_ID); } catch (e) {}
+    try { serverRun({ status: false }).withSuccessHandler(function () {}).withFailureHandler(function () {}).setTourSeen(TOUR_ID); } catch (e) {} }
+  function checkServer(cb) {
+    try { serverRun({ status: false }).withSuccessHandler(function (r) { cb(!!(r && r.seen === TOUR_ID)); }).withFailureHandler(function () { cb(true); }).getTourSeen(); }
+    catch (e) { cb(true); } }
 
   var root, k = 0;
   function visible(el) { if (!el) return null; var r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight) return null; var cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return null; return r; }
@@ -95,7 +99,13 @@
   (function wait() {
     var app = document.getElementById('mainAppContent');
     var ready = app && app.offsetParent !== null && user() && !document.querySelector('#loginOverlay:not(.hidden)');
-    if (ready) return void setTimeout(function () { start(false); }, 1500);
+    if (ready) {
+      if (seen()) return;
+      return void checkServer(function (srvSeen) {
+        if (srvSeen) { try { var st2 = store(); st2 && st2.setItem(key(), TOUR_ID); } catch (e) {} return; }
+        setTimeout(function () { start(false); }, 1200);
+      });
+    }
     if (++tries < 600) setTimeout(wait, 1000);
   })();
 
