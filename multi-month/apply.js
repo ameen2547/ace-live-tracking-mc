@@ -32,7 +32,7 @@ change('Index.html', [
 ]);
 change('AppUpdate.js', [
   ["APP_BUILD_ = '" + old + "'", "APP_BUILD_ = '" + BUILD + "'"],
-  ['var APP_CHANGELOG_ = [\n', "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-26', items: ['หน้าใหม่ \"เทียบหลายเดือน\" ในเมนูรายงาน: ยอดย้อนหลังรายทีมและรายคน % เทียบเดือนก่อน VJ ย้ายทีมและ VJ ใหม่ ส่งออก PDF แนวนอน Excel และพิมพ์ได้'] },\n"]
+  ['var APP_CHANGELOG_ = [\n', "var APP_CHANGELOG_ = [\n  { build: '" + BUILD + "', date: '2026-12-26', items: ['หน้าใหม่ \"เทียบหลายเดือน\" ในเมนูรายงาน: ยอดย้อนหลังรายทีมและรายคน % เทียบเดือนก่อน VJ ย้ายทีม VJ ใหม่ และ VJ ที่ลาออกแล้ว ส่งออก PDF แนวนอน Excel และพิมพ์ได้'] },\n"]
 ]);
 out['MultiMonth.js'] = here('MultiMonth.js');
 for (const f in out) fs.writeFileSync(path.join(dir, f), out[f]);

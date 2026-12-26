@@ -33,7 +33,7 @@
     '.mmk-p{display:inline-block;min-width:54px;padding:2px 7px;border-radius:999px;text-align:center;font-size:11px;font-weight:700;line-height:1.35;background:#f1f5f9;color:#475569}' +
     '.mmk-p.up{background:#d1fae5;color:#065f46}.mmk-p.dn{background:#ffe4e6;color:#9f1239}' +
     '.mmk-n{display:inline-block;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:600;line-height:1.45;white-space:normal;text-align:left}' +
-    '.mmk-n.mv{background:#fef3c7;color:#854d0e}.mmk-n.nw{background:#f3e8ff;color:#6b21a8}' +
+    '.mmk-n.mv{background:#fef3c7;color:#854d0e}.mmk-n.nw{background:#f3e8ff;color:#6b21a8}.mmk-n.rs{background:#ffe4e6;color:#9f1239}' +
     '#pageMultiMonth .mmk-note{min-width:190px;max-width:280px;white-space:normal!important}#pageMultiMonth .mmk-note .mmk-n+.mmk-n{margin-top:4px}' +
     '@media(max-width:1023px){#pageMultiMonth .mmk-ctl label:not(.mmk-chk){flex:1 1 40%}#pageMultiMonth .mmk-ctl .feat-input{width:100%;min-width:0;font-size:16px}#pageMultiMonth .mmk-chk{flex:1 1 100%}' +
       '#pageMultiMonth .mmk-files{width:100%}#pageMultiMonth .mmk-files .feat-btn{flex:1;justify-content:center}' +
@@ -44,8 +44,8 @@
     '.mmr.mmr,.mmr.mmr *{animation:none!important;transition:none!important;opacity:1!important;letter-spacing:normal!important;word-break:normal!important;overflow-wrap:anywhere!important}.mmr *{box-sizing:border-box}.mmr-b{height:100%;overflow:hidden}' +
     '.mmr-h{display:flex;align-items:center;gap:14px;padding:12px 18px;border-radius:10px;border-bottom:3px solid #9333ea;background:#17133a;color:#fff}' +
     '.mmr-h img{width:46px;height:46px;border-radius:8px}.mmr-h b.t{display:block;font-size:19px;line-height:1.3}.mmr-h .s{font-size:11px;color:#ddd6fe}.mmr-h .r{margin-left:auto;padding-left:16px;border-left:1px solid #4c4780;text-align:right;font-size:10px;line-height:1.7}' +
-    '.mmr-s{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0 4px}.mmr-s div{padding:9px;border:1px solid #e2e8f0;border-top:3px solid #059669;border-radius:10px;background:#f8fafc;text-align:center;font-size:10px;color:#475569}' +
-    '.mmr-s div:nth-child(2){border-top-color:#d97706}.mmr-s div:nth-child(3){border-top-color:#9333ea}.mmr-s b{display:block;margin-top:2px;font-size:17px;line-height:1.3;color:#047857}.mmr-s div:nth-child(2) b{color:#b45309}.mmr-s div:nth-child(3) b{color:#7e22ce}' +
+    '.mmr-s{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 4px}.mmr-s div{padding:9px;border:1px solid #e2e8f0;border-top:3px solid #059669;border-radius:10px;background:#f8fafc;text-align:center;font-size:10px;color:#475569}' +
+    '.mmr-s div:nth-child(2){border-top-color:#d97706}.mmr-s div:nth-child(3){border-top-color:#9333ea}.mmr-s div:nth-child(4){border-top-color:#e11d48}.mmr-s b{display:block;margin-top:2px;font-size:17px;line-height:1.3;color:#047857}.mmr-s div:nth-child(2) b{color:#b45309}.mmr-s div:nth-child(3) b{color:#7e22ce}.mmr-s div:nth-child(4) b{color:#be123c}' +
     '.mmr h3{margin:12px 0 7px;padding-bottom:5px;border-bottom:2px solid #7e22ce;font-size:12px;font-weight:700}.mmr h3 small{font-size:9px;font-weight:500;color:#64748b}' +
     '.mmr table{width:100%;border-collapse:collapse;table-layout:fixed}.mmr th{padding:6px 3px;background:#17133a;color:#fff;font-size:8.5px;font-weight:600;line-height:1.3;text-align:right;vertical-align:middle}.mmr th.m{background:#2b2656;text-align:center}.mmr td.m{padding-left:0;padding-right:0}' +
     '.mmr td{padding:4px 3px;border-bottom:1px solid #eee8f7;font-size:9px;text-align:right;vertical-align:middle}.mmr td:not(.l){padding-left:1px;padding-right:1px;white-space:nowrap}.mmr td.m{padding-left:0;padding-right:0;text-align:center}.mmr .l{text-align:left}.mmr td.l b{font-weight:700}' +
@@ -77,7 +77,7 @@
     var same = sameOn(), at = same ? 2 : 1, idx = [], i;
     for (i = view.from; i <= view.to; i++) idx.push(i);
     var span = view.from > 0 ? [view.from - 1].concat(idx) : idx; // the month before, so the first MoM % is real
-    var teams = {}, vjs = [], moved = 0, fresh = 0;
+    var teams = {}, vjs = [], moved = 0, fresh = 0, gone = 0;
     data.vjs.forEach(function (v) {
       var seen = Object.keys(v.months).map(Number).sort(function (a, b) { return a - b; });
       var inRange = seen.filter(function (m) { return m >= view.from && m <= view.to; });
@@ -98,7 +98,7 @@
         path[m] = route(v.months[m]);
         path[m].forEach(function (t) { if (last && last !== t) moves.push([data.teams[last], data.teams[t]]); last = t; });
       });
-      var row = { name: v.name, team: data.teams[last], amount: amount, moves: moves, isNew: view.to > 0 && v.first === view.to, kpi: {} };
+      var row = { name: v.name, team: data.teams[last], amount: amount, moves: moves, isNew: view.to > 0 && v.first === view.to, resigned: !!v.resigned, kpi: {} };
       idx.forEach(function (m) {
         if (!v.targets[m] || !v.months[m]) return;
         var got = v.months[m].reduce(function (s, c) { return s + c[1]; }, 0), t = teams[path[m][path[m].length - 1]];
@@ -107,6 +107,7 @@
       });
       if (moves.length) moved++;
       if (row.isNew) fresh++;
+      if (row.resigned) gone++;
       vjs.push(row);
     });
     var finish = function (r) {
@@ -135,14 +136,14 @@
     vjs = vjs.map(finish).sort(big); vjs.forEach(function (v, n) { v.rank = n + 1; });
     var q = view.q.trim().toLowerCase();
     var shown = vjs.filter(function (v) {
-      return (!q || v.name.toLowerCase().indexOf(q) >= 0) && (view.kind === 'moved' ? v.moves.length : view.kind === 'new' ? v.isNew : true);
+      return (!q || v.name.toLowerCase().indexOf(q) >= 0) && (view.kind === 'moved' ? v.moves.length : view.kind === 'new' ? v.isNew : view.kind === 'resigned' ? v.resigned : true);
     });
-    return { months: idx.map(function (m) { return data.months[m]; }), teams: list.map(finish).sort(big), grand: finish(grand), vjs: vjs, shown: shown, moved: moved, fresh: fresh, same: same };
+    return { months: idx.map(function (m) { return data.months[m]; }), teams: list.map(finish).sort(big), grand: finish(grand), vjs: vjs, shown: shown, moved: moved, fresh: fresh, gone: gone, same: same };
   }
   function sameOn() { return view.same && partial(data.months[view.to]); }
   function hasKpi() { return data.vjs.some(function (v) { return Object.keys(v.targets).length; }); }
   function noteHtml(v) {
-    var out = '';
+    var out = v.resigned ? '<span class="mmk-n rs">🚪 ลาออกแล้ว</span> ' : '';
     if (v.isNew) out += '<span class="mmk-n nw">✨ NEW VJ</span> ';
     if (v.moves.length) out += '<span class="mmk-n mv">🔄 ย้ายทีม: ' + esc(movesText(v)) + '</span>';
     return out || '<span class="mmk-p">ปกติ</span>';
@@ -184,7 +185,8 @@
       '<div class="feat-grid" style="margin-bottom:16px">' +
         stat('', '#059669', 'ยอด Diamond สะสม', num(x.grand.total) + ' 💎', esc(period(x))) +
         stat('moved', '#d97706', 'VJ ที่ย้ายทีม', num(x.moved) + ' คน', 'กดเพื่อดูเฉพาะกลุ่มนี้') +
-        stat('new', '#9333ea', 'VJ มาใหม่', num(x.fresh) + ' คน', 'เริ่มเดือน ' + esc(monthTh(last))) + '</div>' +
+        stat('new', '#9333ea', 'VJ มาใหม่', num(x.fresh) + ' คน', 'เริ่มเดือน ' + esc(monthTh(last))) +
+        stat('resigned', '#e11d48', 'VJ ที่ลาออกแล้ว', num(x.gone) + ' คน', 'ตามสถานะปัจจุบัน') + '</div>' +
       '<section class="feat-card" style="margin-bottom:16px"><h3 class="feat-title" style="margin-bottom:12px">1. ยอด Diamond รายทีม + % MoM</h3>' + table(x, x.teams, 'team') + '</section>' +
       '<section class="feat-card"><div class="feat-head" style="margin-bottom:12px"><h3 class="feat-title">2. ผลงาน VJ รายคน + ย้ายทีม / VJ ใหม่</h3><span class="feat-sub">' + num(x.shown.length) + ' / ' + num(x.vjs.length) + ' คน</span></div>' +
         (rows.length ? table(x, rows, 'vj') : '<div class="feat-empty">ไม่พบ VJ ตามตัวกรองนี้</div>') +
@@ -224,7 +226,7 @@
   function stamp() { var d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ' น.'; }
   function filters() {
     var out = []; if (view.team) out.push('ทีม ' + data.teams[view.team]);
-    if (view.kind) out.push(view.kind === 'new' ? 'เฉพาะ VJ ใหม่' : 'เฉพาะ VJ ที่ย้ายทีม');
+    if (view.kind) out.push({ new: 'เฉพาะ VJ ใหม่', moved: 'เฉพาะ VJ ที่ย้ายทีม', resigned: 'เฉพาะ VJ ที่ลาออกแล้ว' }[view.kind]);
     if (view.q.trim()) out.push('ค้นหา "' + view.q.trim() + '"'); return out;
   }
   function fileName(x) {
@@ -247,7 +249,7 @@
     page();
     add('<div class="mmr-h"><img alt="" src="' + esc(window.ACE_LOGO || '') + '"><div><b class="t">ACE LIVE TRACKING</b><div class="s">รายงานเปรียบเทียบผลงานย้อนหลังหลายเดือน Multi-Month Performance Report</div><div class="s">' + esc([period(x)].concat(filters()).join(' · ')) + '</div></div>' +
       '<div class="r">วันที่พิมพ์: <b>' + stamp() + '</b><br>ผู้ออกรายงาน: <b>' + esc(who.name || who.username || '-') + '</b><br>สถานะ: <b>Official Management Report</b></div></div>');
-    add('<div class="mmr-s"><div>💎 ยอด DIAMOND สะสม<b>' + num(x.grand.total) + '</b></div><div>🔄 จำนวน VJ ที่ย้ายทีม<b>' + num(x.moved) + ' คน</b></div><div>✨ VJ มาใหม่ (NEW VJ)<b>' + num(x.fresh) + ' คน</b></div></div>');
+    add('<div class="mmr-s"><div>💎 ยอด DIAMOND สะสม<b>' + num(x.grand.total) + '</b></div><div>🔄 จำนวน VJ ที่ย้ายทีม<b>' + num(x.moved) + ' คน</b></div><div>✨ VJ มาใหม่ (NEW VJ)<b>' + num(x.fresh) + ' คน</b></div><div>🚪 VJ ที่ลาออกแล้ว<b>' + num(x.gone) + ' คน</b></div></div>');
     var section = function (title, isVj, rows, total) {
       var zoom = n > 10 ? ' style="zoom:.82"' : '';
       var cols = '<colgroup>' + (isVj ? '<col style="width:29px"><col style="width:70px"><col style="width:50px">' : '<col style="width:92px">') +
@@ -368,7 +370,7 @@
     return [
       sheet('รายทีม', [['ทีม', 18, function (r) { return r.name; }]], x.teams.concat([x.grand]), []),
       sheet('รายคน', [['#', 6, function (r) { return r.rank; }], ['VJ', 18, function (r) { return r.name; }], ['ทีมล่าสุด', 14, function (r) { return r.team; }]], x.shown,
-        [['VJ ใหม่', 10, function (r) { return r.isNew ? 'ใหม่' : ''; }], ['ย้ายทีม', 40, movesText]])
+        [['สถานะ', 12, function (r) { return r.resigned ? 'ลาออกแล้ว' : ''; }], ['VJ ใหม่', 10, function (r) { return r.isNew ? 'ใหม่' : ''; }], ['ย้ายทีม', 40, movesText]])
     ];
   }
   async function excel() {

@@ -19,6 +19,8 @@ NAMES.forEach((name, m) => {
     if (m >= 6 && v.v[m]) targets.push([v.name, String(Math.ceil(v.v[m] / 90000) * 100000), '', '', name]);
   });
 });
+const GONE = F.vjs.filter((v) => v.v[0] + v.v[1] + v.v[2] > 0 && !v.v[7]).map((v) => v.name); // sample only: old VJs with no score in the last month
+const staff = ss.insertSheet('vj mc all'); staff.appendRow(Array(13).fill('x')); F.vjs.forEach((v) => staff.appendRow(['', v.name, v.team[7] || '', '', '', '', '', '', '', '', '', '', GONE.includes(v.name) ? 'ลาออก' : 'ACTIVE']));
 ss.insertSheet('KPI_Targets').rows.push(...targets); fix();
 const w = { window: {}, sessionStorage: {} }; w.window.window = w.window; vm.createContext(w); vm.runInContext('(' + mock + ')()', w);
 const R = w.window.__R; Object.keys(R).forEach((n) => { s.c[n] = (...a) => R[n](...a); });
@@ -49,9 +51,10 @@ const names = Object.keys(s.c).filter((n) => typeof s.c[n] === 'function' && !n.
       set('mmkFrom', '5'); x = aceMultiMonth.compute(); out.range = [x.months.length, x.grand.cells[0].p, x.teams.find((t) => t.name === E.team).cells[0].p, x.moved]; out.old = x.vjs.some((v) => !v.total && v.name !== E.idle);
       set('mmkTeam', E.one); x = aceMultiMonth.compute(); out.team = [x.teams.length, x.teams[0].total, x.vjs.reduce((a, v) => a + v.total, 0)]; set('mmkTeam', '');
       set('mmkFrom', '0'); document.querySelector('[data-mmk-kind=moved]').click(); out.kind = document.querySelectorAll('#mmkBody .mmk-note').length; document.querySelector('[data-mmk-kind=moved]').click();
+      document.querySelector('[data-mmk-kind=resigned]').click(); out.gone = [document.querySelectorAll('#mmkBody .mmk-note').length, document.querySelectorAll('#mmkBody .mmk-n.rs').length, aceMultiMonth.compute().gone]; const sp = aceMultiMonth.specs()[1], at = sp.header.indexOf('สถานะ'); out.xls = sp.rows.filter((q) => q[at] === 'ลาออกแล้ว').length; document.querySelector('[data-mmk-kind=resigned]').click();
       set('mmkKpi', true); out.kpi = document.querySelectorAll('.mmk-k').length; set('mmkKpi', false); document.querySelector('[data-mmk-all]').click(); out.all = document.querySelectorAll('#mmkBody .mmk-note').length; return out;
     }, E);
-    ok(tag + ' filters', r.same[7] === E.last && r.same[6] < E.prev && r.same[6] > E.prev / 2 && r.range[0] === 3 && r.range[1] === E.step && r.range[2] === 100 && Math.abs(r.team[1] - r.team[2]) < 1 && r.kind === E.moved && r.kpi > 50 && r.all === F.vjs.length, r);
+    ok(tag + ' filters', r.same[7] === E.last && r.same[6] < E.prev && r.same[6] > E.prev / 2 && r.range[0] === 3 && r.range[1] === E.step && r.range[2] === 100 && Math.abs(r.team[1] - r.team[2]) < 1 && r.kind === E.moved && GONE.length > 0 && r.gone.concat(r.xls).every((n) => n === GONE.length) && r.kpi > 50 && r.all === F.vjs.length, r);
     // files
     r = await p.evaluate(() => { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:-10000px;top:0;width:297mm'; document.body.appendChild(h); const pg = aceMultiMonth.build(h); const out = { n: pg.length, rows: h.querySelectorAll('tbody tr').length, over: pg.filter((x) => x.firstChild.scrollHeight > x.firstChild.clientHeight + 1 || x.firstChild.scrollWidth > x.firstChild.clientWidth + 1).length, empty: [...h.querySelectorAll('tbody')].filter((x) => !x.children.length).length, cut: [...h.querySelectorAll('th,td')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent).slice(0, 9), moving: [...h.querySelectorAll('*')].filter((x) => { const c = getComputedStyle(x); return c.animationName !== 'none' || c.opacity !== '1' || c.letterSpacing !== 'normal'; }).length, tall: Math.max(...[...h.querySelectorAll('tr.tot')].map((x) => x.offsetHeight)) }; h.remove(); return out; });
     ok(tag + ' report pages', r.over === 0 && r.empty === 0 && !r.cut.length && r.moving === 0 && r.tall < 32 && r.rows === 16 + 1 + F.vjs.length + 1, r); console.log('   pages', r.n);

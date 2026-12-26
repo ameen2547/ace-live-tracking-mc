@@ -17,6 +17,9 @@ add(M2, [head(28), row('105-ACE', 'Mina', 28, { 1: 50 }), row('B-ACE', 'New', 28
 add('KPI_Targets', [['VJ', 'Target', 'By', 'At', 'Month'], ['Kim', '6000', '', '', M1]]);
 s.c.PropertiesService.getScriptProperties().setProperty('VJ_ALIASES', JSON.stringify({ OldKim: 'Kim' }));
 s.c.PropertiesService.getScriptProperties().setProperty('TEAM_ALIASES', JSON.stringify({ 'C-ACE': 'A-ACE' }));
+// Column B = name, H = TikTok ID, M = status. OldKim left the name behind, Kim is the one that counts.
+const staff = (name, status) => ['', name, 'A-ACE', '', '', '', '', name.toLowerCase() + 'id', '', '', '', '', status];
+add('vj mc all', [Array(13).fill('x'), staff('Mina', 'ลาออก'), staff('Kim', 'ACTIVE'), staff('Swap', 'Resigned'), staff('New', '')]);
 const plain = (x) => JSON.parse(JSON.stringify(x)), boss = s.login('boss');
 named(); // signing in makes the log sheet
 const r = plain(s.c.getMultiMonthKpi(boss)), vj = (n) => r.vjs.find((v) => v.name === n);
@@ -27,6 +30,7 @@ assert.deepEqual(Object.keys(r.teams).sort(), ['105-ace', 'a-ace', 'b-ace']);
 assert.deepEqual(vj('Kim').months[0], [['a-ace', 750, closed.d >= 2 ? 750 : 700, 1, 2]], 'two rows in one month are added, and the old name follows the rename');
 assert.equal(vj('Kim').months[1][0][1], 3000, 'commas, k and OFF');
 assert.equal(vj('Kim').months[2][0][0], 'a-ace', 'renamed team is not a move');
+assert.deepEqual(r.vjs.filter((v) => v.resigned).map((v) => v.name).sort(), ['Mina', 'Swap'], 'resigned');
 assert.deepEqual(vj('Kim').targets, { 1: 6000 });
 assert.equal(vj('Swap').months[1].length, 2);
 // Access: an MC sees only the teams assigned to them, a bad token sees nothing.

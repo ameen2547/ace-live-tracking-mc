@@ -82,7 +82,11 @@ function getMultiMonthKpi(sessionToken) {
       months: info,
       upTo: open ? upTo : 0,
       teams: teams,
-      vjs: Object.keys(vjs).map(function (k) { return vjs[k]; })
+      vjs: Object.keys(vjs).map(function (k) {
+        // Today's status in "vj mc all", not the status in each month.
+        if (featIsResignedVj_(vjs[k].name)) vjs[k].resigned = true;
+        return vjs[k];
+      })
     };
   });
 }
