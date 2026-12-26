@@ -2618,16 +2618,16 @@ function getAppLinkBase(sessionToken) {
     return {
       success: true,
       url: url,
-      exe: currentReleaseLink(cfg.desktop_exe_url, FEAT_DESKTOP_EXE_, 'desktop-v1.4.1'),
-      dmg: currentReleaseLink(cfg.desktop_dmg_url, FEAT_DESKTOP_DMG_, 'desktop-v1.4.1'),
+      exe: currentReleaseLink(cfg.desktop_exe_url, FEAT_DESKTOP_EXE_, 'desktop-v1.5.0'),
+      dmg: currentReleaseLink(cfg.desktop_dmg_url, FEAT_DESKTOP_DMG_, 'desktop-v1.5.0'),
       apk: currentReleaseLink(cfg.android_apk_url, FEAT_ANDROID_APK_, 'desktop-v1.4.1')
     };
   });
 }
 
 /* App installers. App_Config can override these links; desktop release URLs are kept on the current tag. */
-var FEAT_DESKTOP_EXE_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Tracking-Setup-1.4.1.exe';
-var FEAT_DESKTOP_DMG_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Tracking-1.4.1.dmg';
+var FEAT_DESKTOP_EXE_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.5.0/ACE-LIVE-Tracking-Setup-1.5.0.exe';
+var FEAT_DESKTOP_DMG_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.5.0/ACE-LIVE-Tracking-1.5.0.dmg';
 var FEAT_ANDROID_APK_ = 'https://github.com/ameen2547/ace-live-tracking-mc/releases/download/desktop-v1.4.1/ACE-LIVE-Android-1.1.0.apk';
 function featAppConfig_(keys) {
   var out = {};
@@ -4217,30 +4217,30 @@ function deleteManagedRole(key, sessionToken) {
 
 
 
-/* First-party short links for one selected page. */
-function createSharePageShortLink(longUrl, sessionToken) {
-  return featRun_(sessionToken, function () {
-    requireRole_(sessionToken, 'SESSION');
-    var base = ''; try { base = ScriptApp.getService().getUrl() || ''; } catch (e) {}
-    if (!base || typeof longUrl !== 'string' || longUrl.length > 2048) return {success:false,message:'สร้างลิงก์สั้นไม่สำเร็จ'};
-    /* Apps Script has no URL class (new URL threw, so every copy failed): parse the link by hand. */
-    var strip = function (u) { return String(u).split('#')[0].split('?')[0].replace(/\/+$/, ''); };
-    longUrl = String(longUrl || '');
-    if (!base || longUrl.length > 2048 || !/^https:\/\//i.test(longUrl) || strip(longUrl) !== strip(base))
-      return { success:false, message:'อนุญาตเฉพาะลิงก์ของแอปนี้' };
-    var qs = {}; String(longUrl.split('#')[0].split('?')[1] || '').split('&').forEach(function (kv) {
-      if (!kv) return; var p = kv.split('='); var k = p.shift();
-      try { qs[decodeURIComponent(k)] = decodeURIComponent(p.join('=').replace(/\+/g, ' ')); } catch (err) {}
-    });
-    var page = String(qs.page || '');
-    if (!/^[A-Za-z]{2,30}$/.test(page)) return { success:false, message:'ไม่พบหน้าปลายทางที่เลือก' };
-    var rec = {page:page,from:String(qs.from||'').slice(0,60),role:String(qs.role||'').slice(0,40),account:String(qs.account||'').slice(0,40),expires:Date.now()+365*86400000};
-    var props=PropertiesService.getScriptProperties(), all=props.getProperties(), prefix='ACE_SHARE_PAGE_', keys=[], now=Date.now();
-    Object.keys(all).forEach(function(k){if(k.indexOf(prefix)!==0)return;try{var x=JSON.parse(all[k]);if(!x.expires||x.expires<=now)props.deleteProperty(k);else keys.push({key:k,expires:x.expires})}catch(e){props.deleteProperty(k)}});
-    keys.sort(function(a,b){return a.expires-b.expires}); while(keys.length>=1000)props.deleteProperty(keys.shift().key);
-    var token=Utilities.getUuid().replace(/-/g,'').slice(0,16); props.setProperty(prefix+token,JSON.stringify(rec));
-    return {success:true,shortUrl:base.split('?')[0]+'?s='+token,expiresInDays:365};
+var SHARE_LINK_PREFIX_ = 'ACE_SHARE_PAGE_', SHARE_LINK_MAX_ = 1000, SHARE_LINK_DAYS_ = 365;
+
+/**
+ * Store a share link and return its token. Expired and unreadable links are deleted, the same link is reused
+ * instead of stored again, and at most SHARE_LINK_MAX_ are kept (the ones that expire first go).
+ */
+function shareLinkStore_(record) {
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now(), live = [], same = '';
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf(SHARE_LINK_PREFIX_) !== 0) return;
+    var x = null;
+    try { x = JSON.parse(all[k]); } catch (e) {}
+    if (!x || !x.expires || x.expires <= now) return void props.deleteProperty(k);
+    if (x.page === record.page && x.from === record.from && x.role === record.role && x.account === record.account) same = k;
+    live.push({ key: k, expires: x.expires });
   });
+  record.expires = now + SHARE_LINK_DAYS_ * 86400000;
+  if (!same) {
+    live.sort(function (a, b) { return a.expires - b.expires; });
+    while (live.length >= SHARE_LINK_MAX_) props.deleteProperty(live.shift().key);
+  }
+  var key = same || SHARE_LINK_PREFIX_ + Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  props.setProperty(key, JSON.stringify(record));
+  return key.slice(SHARE_LINK_PREFIX_.length);
 }
 /** Public: resolve a ?s=<token> share link before login. Returns only page/from/role/account, same as a ?page= link shows. */
 function getSharePageLinkMeta(token) {
@@ -4272,9 +4272,8 @@ function createSharePageShortLink(longUrl, sessionToken) {
     if (!/^[A-Za-z]{2,30}$/.test(page)) return { success:false, message:'ไม่พบหน้าปลายทางที่เลือก' };
     var props = PropertiesService.getScriptProperties(), apiToken = String(props.getProperty('TINYURL_API_TOKEN') || '').trim();
     var needsTinyUrl = !apiToken;;
-    var token = Utilities.getUuid().replace(/-/g, '').slice(0,16), key = 'ACE_SHARE_PAGE_' + token;
-    var record = { page:page, from:String(qs.from || '').slice(0,60), role:String(qs.role || '').slice(0,40), account:String(qs.account || '').slice(0,40), expires:Date.now()+365*86400000 };
-    props.setProperty(key, JSON.stringify(record));
+    var record = { page:page, from:String(qs.from || '').slice(0,60), role:String(qs.role || '').slice(0,40), account:String(qs.account || '').slice(0,40) };
+    var token = shareLinkStore_(record);
     var opaqueUrl = base.split('?')[0] + '?s=' + token, response, body = {}; if (needsTinyUrl) return { success:true, shortUrl:opaqueUrl, isTiny:false, expiresInDays:365 };
     try {
       response = UrlFetchApp.fetch('https://api.tinyurl.com/create', { method:'post', contentType:'application/json', muteHttpExceptions:true, headers:{ Authorization:'Bearer ' + apiToken, Accept:'application/json' }, payload:JSON.stringify({url:opaqueUrl}) });
