@@ -18,3 +18,7 @@
 - QR และ Webhook ของ LINE ยังใช้ลิงก์เต็ม
 
 ทดสอบ: `ACE_SYS=<โฟลเดอร์> SRV=test-server.js LIB=<dev-harness/real-server/lib.js> node copy-links.test.js`
+
+## ลองซ้ำและบอกสาเหตุ
+
+`node retry.js <โฟลเดอร์ published-system>` ใส่ต่อจาก `apply.js` ถ้า ACE Connect ไม่ตอบ ระบบลองอีก 1 ครั้ง และข้อความแจ้งเตือนบอกสาเหตุ (ไม่แสดง key) ทดสอบด้วย `retry.test.js`
