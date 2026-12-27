@@ -1367,7 +1367,17 @@ function featSummaryReport_(start, end, title) {
   var period =
     featFormat_(start, 'd/M/yyyy') + (prevLen > 1 ? ' - ' + featFormat_(end, 'd/M/yyyy') : '');
   var changeText = change === null ? '' : ' (' + (change >= 0 ? '+' : '') + change.toFixed(1) + '% จากช่วงก่อน)';
+  // Resigned VJs stay in the grand total; their share is also shown separately.
+  var resignedVjs = Object.keys(range.byVj)
+    .map(function (k) { return range.byVj[k]; })
+    .filter(function (v) { return v.total > 0 && featIsResignedVj_(v.vj); })
+    .sort(function (a, b) { return b.total - a.total; });
+  var resignedTotal = resignedVjs.reduce(function (sum, v) { return sum + v.total; }, 0);
+  var splitText = resignedTotal
+    ? 'แยก: คนที่ยังทำงาน ' + featFmt_(range.total - resignedTotal) + ' · คนลาออก ' + featFmt_(resignedTotal) + ' (' + resignedVjs.length + ' คน)'
+    : '';
   var text = ['📊 ACE LIVE — ' + title + ' ' + period, 'ยอดรวม: ' + featFmt_(range.total) + ' 💎' + changeText, '', '🏆 ทีมท็อป 5'];
+  if (splitText) text.splice(2, 0, splitText);
   teams.slice(0, 5).forEach(function (t, i) {
     text.push(i + 1 + '. ' + t.team + ' ' + featFmt_(t.total));
   });
@@ -1391,6 +1401,12 @@ function featSummaryReport_(start, end, title) {
       text.push('- ' + v.vj + ' (' + v.team + ') คาด ' + v.projectedPct + '% ต้องทำวันละ ' + featFmt_(v.requiredPerDay));
     });
   }
+  if (resignedVjs.length) {
+    text.push('', '👋 สรุปคนลาออก (รวมอยู่ในยอดรวมแล้ว) ' + featFmt_(resignedTotal));
+    resignedVjs.forEach(function (v) {
+      text.push('- ' + v.vj + ' (' + v.team + ') ' + featFmt_(v.total));
+    });
+  }
 
   var row = function (cells) {
     return '<tr>' + cells.map(function (c) {
@@ -1400,6 +1416,7 @@ function featSummaryReport_(start, end, title) {
   var html =
     '<div style="font-family:sans-serif;max-width:640px"><h2>📊 ' + featEsc_(title) + ' ' + featEsc_(period) + '</h2>' +
     '<p style="font-size:18px">ยอดรวม <b>' + featFmt_(range.total) + '</b> 💎' + featEsc_(changeText) + '</p>' +
+    (splitText ? '<p>' + featEsc_(splitText) + '</p>' : '') +
     '<h3>🏆 ทีมท็อป 5</h3><table>' +
     teams.slice(0, 5).map(function (t, i) {
       return row([i + 1, featEsc_(t.team), featFmt_(t.total)]);
@@ -1409,6 +1426,12 @@ function featSummaryReport_(start, end, title) {
       return row([i + 1, featEsc_(vjLabel(v)), featEsc_(v.team), featFmt_(v.total)]);
     }).join('') +
     '</table>' +
+    (resignedVjs.length
+      ? '<h3>👋 สรุปคนลาออก (รวมอยู่ในยอดรวมแล้ว) ' + featFmt_(resignedTotal) + '</h3><table>' +
+        resignedVjs.map(function (v) {
+          return row([featEsc_(v.vj), featEsc_(v.team), featFmt_(v.total)]);
+        }).join('') + '</table>'
+      : '') +
     (forecast
       ? '<h3>🎯 คาดการณ์สิ้นเดือน ' + featEsc_(forecast.sheetName) + '</h3><p>' + featFmt_(forecast.overall.projected) +
         (forecast.overall.target ? ' / เป้า ' + featFmt_(forecast.overall.target) + ' (' + forecast.overall.projectedPct + '%)' : '') + '</p>'
