@@ -1,0 +1,39 @@
+<script id="ace-open-tiktok-js">
+/* "ส่งข้อมูล USER" opens TikTok User Management already signed in (server: getTikTokTicket). Without a ticket the link opens as it always did. */
+(function () {
+  var link = document.getElementById('navBtnSendUser'), busy = false, ready = null;
+  if (!link) return;
+  link.addEventListener('click', function (e) {
+    var user = null, tab = null, done = false;
+    try { user = loggedUserInfo; } catch (err) {}
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !user || !user.sessionToken || (window.aceViewAs && window.aceViewAs.on)) return;
+    if (busy) { e.preventDefault(); return; }
+    var plain = link.getAttribute('href'), platform = window.aceClientPlatform ? window.aceClientPlatform() : '';
+    var follow = function (url) { var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); };
+    /* The phone app opens a link only right after a tap: a ticket that came too late waits here for the next tap. */
+    if (ready && ready.token === user.sessionToken && Date.now() < ready.until) { e.preventDefault(); follow(ready.url); ready = null; return; }
+    /* A browser opens a tab only during the click, so it opens now and gets its address later. The apps have no empty tabs. */
+    if (platform !== 'desktop' && platform !== 'android') {
+      tab = window.open('', '_blank');
+      if (!tab) return;
+      try { tab.opener = null; tab.document.body.textContent = 'กำลังเปิด TikTok User Management...'; } catch (err) {}
+    }
+    e.preventDefault();
+    busy = true;
+    var open = function (res) {
+      if (done) return;
+      done = true; busy = false; clearTimeout(timer);
+      var url = res && res.success && res.ticket ? plain + '?sso=' + encodeURIComponent(res.ticket) : plain;
+      if (tab) { try { tab.location.replace(url); } catch (err) { tab.location.href = url; } return; }
+      if (platform === 'android' && navigator.userActivation && !navigator.userActivation.isActive) {
+        ready = { url: url, token: user.sessionToken, until: Date.now() + 90000 };
+        if (typeof showToast === 'function') showToast('พร้อมแล้ว กดส่งข้อมูล USER อีกครั้งเพื่อเปิด');
+        return;
+      }
+      follow(url);
+    };
+    var timer = setTimeout(open, 12000);
+    google.script.run.withSuccessHandler(open).withFailureHandler(function () { open(null); }).getTikTokTicket(user.sessionToken);
+  });
+})();
+</script>
