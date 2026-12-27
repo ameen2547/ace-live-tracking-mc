@@ -1,9 +1,11 @@
-// node page.test.js <folder with lib.js of dev-harness/real-server and its node_modules> <system before> <system after>: the page with the real server files on sample sheets.
+// ACE_CHANNEL=chrome (optional, uses the installed Chrome) node page.test.js <folder with node_modules: playwright @fontsource/ibm-plex-sans-thai @fortawesome/fontawesome-free@6.4.0 chart.js> <system before> <system after>: the page with the real server files on sample sheets.
 // Every server call takes DELAY ms, so the times show the calls that wait for each other, not Google's own speed.
-const path = require('path'), { open, chromium, mock } = require(path.resolve(process.argv[2], 'lib')), { setup } = require('./server.test.js'), DELAY = 1000;
+const path = require('path');
+process.env.ACE_NM = path.resolve(process.argv[2], 'node_modules').replace(/\\/g, '/') + '/';
+const { open, chromium, mock } = require('./page-lib.js'), { setup } = require('./server.test.js'), DELAY = 1000;
 let bad = 0; const ok = (n, c, d) => { if (!c) bad++; console.log(c ? 'PASS' : 'FAIL', n, c ? '' : JSON.stringify(d)); };
 (async () => {
-  const b = await chromium.launch(), times = {}, forms = {};
+  const b = await chromium.launch(process.env.ACE_CHANNEL ? { channel: process.env.ACE_CHANNEL } : {}), times = {}, forms = {};
   const one = async (ver, dir, tag, o) => {
     const s = setup(dir), token = s.login('mint'), name = ver + ' ' + tag, log = [];
     let down = false;
@@ -14,7 +16,7 @@ let bad = 0; const ok = (n, c, d) => { if (!c) bad++; console.log(c ? 'PASS' : '
     await p.evaluate(() => { localStorage.setItem('ace_selected_team', '105-ACE'); dateSelect.value = '12'; });
     const entryCalls = () => log.filter((n) => /^getDailyEntry(VJs|Setup|Start|OPS)|^getAppStartup/.test(n));
     const state = () => p.evaluate(() => ({ team: teamSelect.value, day: dateSelect.value, names: currentVJs.map((v) => v.vjName + '=' + v.value).join(), op: opNameInput.value, mc: mcInput.value, room: liveStudioSelect.value, acc: liveAccountInput.value, opts: opNameSuggestions.children.length }));
-    const ready = (t, op) => p.waitForFunction(([t, op]) => teamSelect.value === t && currentVJs.length && !vjContainer.classList.contains('hidden') && opNameInput.value !== '' && (!op || opNameSuggestions.children.length), [t, op], { timeout: 15000, polling: 20 }).catch(async (e) => { console.log(name, 'STUCK', t, JSON.stringify(await state()), log.join(), p.errs); await p.screenshot({ path: '/tmp/h/stuck.png' }); throw e; });
+    const ready = (t, op) => p.waitForFunction(([t, op]) => teamSelect.value === t && currentVJs.length && !vjContainer.classList.contains('hidden') && opNameInput.value !== '' && (!op || opNameSuggestions.children.length), [t, op], { timeout: 15000, polling: 20 }).catch(async (e) => { console.log(name, 'STUCK', t, JSON.stringify(await state()), log.join(), p.errs); await p.screenshot({ path: path.join(process.argv[2], 'stuck.png') }); throw e; });
     let t0 = Date.now();
     await p.evaluate((tok) => { showMainApp({ role: 'ADMIN', name: 'Mint', username: 'mint', sessionToken: tok }); }, token);
     await ready('105-ACE', true); times[name + ' open'] = Date.now() - t0; const first = await state(), c1 = entryCalls().slice(); await p.waitForTimeout(2500);
@@ -40,7 +42,7 @@ let bad = 0; const ok = (n, c, d) => { if (!c) bad++; console.log(c ? 'PASS' : '
       const real = s.c.getDailyEntryStart; s.c.getDailyEntryStart = () => { throw Error('boom'); };
       await p.evaluate(() => { currentVJs = []; loadInitialData('DECEMBER 2026'); }); await p.waitForTimeout(4500); r = await state(); ok(tag + ' falls back', r.names.length > 10, r); s.c.getDailyEntryStart = real;
       ok(tag + ' no scores in the start-up copy', await p.evaluate(() => !Object.keys(localStorage).some((k) => /startup/.test(k) && /entryStart/.test(localStorage[k]))));
-      await p.screenshot({ path: '/tmp/h/' + tag + '.png' });
+      await p.screenshot({ path: path.join(process.argv[2], tag + '.png') });
     }
     ok(name + ' no page errors', !p.errs.length, p.errs); await p.close();
   };
