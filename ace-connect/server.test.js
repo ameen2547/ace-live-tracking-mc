@@ -1,4 +1,4 @@
-// ACE_SYS=<patched published-system> SRV=<dev-harness/real-server/server.js> node server.test.js : real server files, ACE Connect answered by a stand-in
+// ACE_SYS=<patched published-system> SRV=test-server.js node server.test.js : real server files, ACE Connect answered by a stand-in
 const { setup } = require(require('path').resolve(process.env.SRV));
 let bad = 0; const ok = (n, c, d) => { if (!c) bad++; console.log(c ? 'PASS' : 'FAIL', n, c ? '' : JSON.stringify(d)); };
 const s = setup(), c = s.c, t = s.login('boss'), P = c.PropertiesService.getScriptProperties(), U = 'https://script.google.com/macros/s/X/exec', KEY = 'ace_live_good';

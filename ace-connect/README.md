@@ -7,4 +7,4 @@
 - SUPER_ADMIN วาง API key (สิทธิ์ `links.create`) ในหน้าตั้งค่าแจ้งเตือนแชท ระบบลองย่อลิงก์จริงก่อนบันทึก และเก็บไว้ใน Script Property `ACE_CONNECT_API_KEY`
 - ยังไม่มี key: ใช้ TinyURL เดิมต่อ ถ้า ACE Connect ล่ม: ใช้ TinyURL ถ้ายังมี token ไม่เช่นนั้นลิงก์แชร์ใช้ลิงก์เต็มของแอป
 
-ทดสอบ: `ACE_SYS=<โฟลเดอร์ที่ใส่แล้ว> SRV=<dev-harness/real-server/server.js ที่อ่าน ACE_SYS> node server.test.js`
+ทดสอบ: `ACE_SYS=<โฟลเดอร์ที่ใส่แล้ว> SRV=test-server.js node server.test.js`
