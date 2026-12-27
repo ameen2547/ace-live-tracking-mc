@@ -1,0 +1,51 @@
+<script id="aceEntryFastJs">
+/* Entry page: teams, VJ list and OP names come in one answer (getDailyEntryStart / getAppStartupData) instead of three calls in a row. */
+window.aceEntry = (function () {
+  function val(id) { var e = document.getElementById(id); return e ? String(e.value || '') : ''; }
+  function token() { try { return loggedUserInfo.sessionToken; } catch (e) { return ''; } }
+  function plain(sheet, ok, fail) {
+    serverRun({ status: 'กำลังโหลดรายชื่อทีม' }).withSuccessHandler(function (r) { ok(r); }).withFailureHandler(fail).getDailyEntrySetup(sheet);
+  }
+  return {
+    /** What the page will show first, so the server can send it along. */
+    pref: function () {
+      var team = ''; try { team = window.aceLocalStorage.getItem('ace_selected_team') || ''; } catch (e) {}
+      return { team: team, date: val('dateSelect') };
+    },
+    /** Keep the time of the request with its answer, and a copy for use without a connection. */
+    stamp: function (entry, started) {
+      if (!entry) return null;
+      entry.started = started;
+      if (window.aceFastCache && aceFastCache.seed) aceFastCache.seed('getDailyEntryVJs', [entry.team, entry.date, entry.sheetName, token()], entry.vjs, started);
+      return entry;
+    },
+    /** The VJ list that came along, or null when the page now shows something else or something was saved meanwhile. */
+    use: function (entry) {
+      if (!entry || entry.team !== val('teamSelect') || entry.date !== val('dateSelect') || entry.sheetName !== val('headerSheetSelect')) return null;
+      if (window.aceFastCache && aceFastCache.changedSince && aceFastCache.changedSince(entry.started)) return null;
+      return entry.vjs;
+    },
+    /** Stands in for google.script.run when the answer is already here. */
+    ready: function (res) {
+      var ok = null, r = {
+        withSuccessHandler: function (f) { ok = f; return r; }, withFailureHandler: function () { return r; },
+        getDailyEntryVJs: function () { ok(res); }, getDailyEntryOPSuggestions: function () { ok(res); }
+      };
+      return r;
+    },
+    load: function (sheet, ok, fail) {
+      if (navigator.onLine === false) return plain(sheet, ok, fail);
+      var started = Date.now(), id = StatusModal.begin('กำลังโหลดรายชื่อทีม', 'กรุณารอสักครู่ ระบบจะแจ้งผลเมื่อดำเนินการเสร็จ');
+      serverRun({ status: false }).withSuccessHandler(function (res) {
+        StatusModal.abandon(id);
+        if (!res || !res.success) return ok(res && (res.setup || res));
+        if (window.aceFastCache && aceFastCache.seed) aceFastCache.seed('getDailyEntrySetup', [sheet, token()], res.setup, started);
+        ok(res.setup, window.aceEntry.stamp(res.entry, started));
+      }).withFailureHandler(function () {
+        // No answer: the older call can still show the copy kept on this device.
+        StatusModal.abandon(id); plain(sheet, ok, fail);
+      }).getDailyEntryStart(sheet, window.aceEntry.pref());
+    }
+  };
+})();
+</script>
