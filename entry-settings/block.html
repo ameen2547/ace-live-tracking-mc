@@ -1,0 +1,148 @@
+<script id="ace-entry-settings-js">
+/* 1. "ชื่อ MC ผู้ปฏิบัติหน้าที่" as a list. It starts on the scheduled MC; choosing another name also changes the MC schedule
+   of that day when the figures are saved (the server checks the name and who may do it).
+   2. The admin card for the names and the daily round, on the page "ตั้งค่าการกรอกยอด". */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var key = function (n) { return String(n == null ? '' : n).trim().toLowerCase().replace(/^mc[\s_.\-]+/, '').replace(/[\s_.\-]+/g, ''); };
+  var sel = $('mcInput'), rules = { mcOptions: [], canPickMc: false }, base = '', planned = false;
+  var note = document.createElement('p');
+  note.id = 'mcPickNote'; note.setAttribute('aria-live', 'polite');
+  note.style.cssText = 'margin:6px 2px 0;font-size:12px;line-height:1.45';
+  sel.parentNode.appendChild(note);
+
+  function option(value, text) {
+    var o = document.createElement('option');
+    o.value = value; o.textContent = text;
+    if (value) o.setAttribute('data-no-i18n', '1'); // a name is never translated
+    return o;
+  }
+  function draw() {
+    var keep = sel.value, seen = {};
+    sel.replaceChildren(option('', '-- เลือกชื่อ MC --'));
+    [base].concat(rules.mcOptions || []).forEach(function (n) {
+      var k = key(n); if (!k || seen[k]) return;
+      seen[k] = 1; sel.appendChild(option(n, n));
+    });
+    sel.value = keep;
+    if (sel.selectedIndex < 0) sel.value = base;
+    sel.disabled = !rules.canPickMc;
+    hint();
+  }
+  function picked() { return !!sel.value && key(sel.value) !== key(base); }
+  function hint() {
+    var changed = picked(), text = '';
+    if (changed && planned) text = 'ต่างจากตาราง MC วันนี้ เมื่อบันทึก ระบบจะแก้ตารางให้ตรงกัน';
+    else if (changed) text = 'เมื่อบันทึก ระบบจะลงชื่อนี้ในตาราง MC ของวันนั้นด้วย';
+    else if (base) text = planned ? 'ตามตาราง MC ของวันนี้' : 'ยังไม่มีชื่อในตาราง MC วันนี้ ใช้ MC ประจำทีม';
+    note.textContent = text;
+    note.style.setProperty('color', changed ? '#fcd34d' : '#cbbbe0', 'important');
+    note.style.fontWeight = changed ? '600' : '400';
+  }
+  sel.addEventListener('change', hint);
+  window.aceMcField = {
+    /** From the daily-entry setup: the names, and whether this account may choose. */
+    rules: function (r) { if (!r) return; rules = r; draw(); },
+    /** A team and day were loaded. */
+    load: function (res) {
+      base = res.mcScheduleDeleted ? '' : res.mcName || (loggedUserInfo && (loggedUserInfo.name || loggedUserInfo.username)) || '';
+      planned = !!res.mcScheduleExplicit && !res.mcScheduleDeleted;
+      sel.value = '';
+      draw();
+      sel.value = base;
+      hint();
+    },
+    picked: picked,
+    /** Saved: the chosen name is now the scheduled one. */
+    saved: function () { if (picked()) { base = sel.value; planned = true; } hint(); },
+    /** Figures typed and not saved yet. */
+    typed: function () {
+      return typeof currentVJs !== 'undefined' && currentVJs.some(function (v) { return v.mctLoaded !== undefined && String(v.value == null ? '' : v.value) !== String(v.mctLoaded); });
+    }
+  };
+
+  /* ---------- admin card ---------- */
+  var S = null;
+  function host() {
+    var h = $('aceEntryRules'), body = $('mctSetBody');
+    if (!h && body) { h = document.createElement('div'); h.id = 'aceEntryRules'; body.parentNode.insertBefore(h, body); }
+    return h;
+  }
+  function load() {
+    if (!host()) return;
+    featLoading('aceEntryRules');
+    featCall('getEntrySettings', [], function (res) {
+      S = { time: res.time, pick: res.pick, auto: res.auto, autoError: res.autoError, names: res.names };
+      paint();
+    }, function (m) { featError('aceEntryRules', m); });
+  }
+  /** Keep what is typed in the other fields when only the names are redrawn. */
+  function list() { return S.names || S.auto; }
+  function names() {
+    $('aerNames').innerHTML = list().map(function (n, i) {
+      return '<span class="aer-chip"><span data-no-i18n="1">' + featEsc(n) + '</span><button type="button" data-i="' + i + '" aria-label="ลบ ' + featEsc(n) + '">×</button></span>';
+    }).join('') || '<span class="feat-sub">ยังไม่มีรายชื่อ</span>';
+    $('aerMode').textContent = S.names ? 'รายชื่อที่แอดมินกำหนดเอง' : 'ดึงอัตโนมัติจากชีต vj mc all และตาราง MC เดือนนี้';
+    $('aerCount').textContent = list().length;
+    $('aerAuto').classList.toggle('hidden', !S.names);
+  }
+  function example() {
+    var v = $('aerTime').value, y = new Date(), t = new Date();
+    y.setDate(y.getDate() - 1);
+    var d = function (x) { return x.getDate() + '/' + (x.getMonth() + 1); };
+    $('aerExample').textContent = /^\d\d:\d\d$/.test(v) ? 'ยอดของวันที่ ' + d(y) + ' กรอกได้ถึง ' + v + ' น. ของวันที่ ' + d(t) : 'กรุณาเลือกเวลา';
+  }
+  function add() {
+    var i = $('aerNew'), n = i.value.trim();
+    if (!n) return i.focus();
+    if (list().some(function (x) { return key(x) === key(n); })) return showToast('มีชื่อนี้อยู่แล้ว', 'warning');
+    S.names = list().concat(n).sort(function (a, b) { return a.localeCompare(b, 'th'); });
+    i.value = ''; names(); i.focus();
+  }
+  function paint() {
+    host().innerHTML = '<section class="feat-card"><h3 class="feat-section-title">ชื่อ MC ผู้ปฏิบัติหน้าที่ (หน้าบันทึกยอด)</h3>' +
+      '<p class="feat-sub">ช่องนี้เริ่มที่ชื่อตามตาราง MC ของวันนั้น ถ้าเลือกชื่ออื่นแล้วบันทึกยอด ตาราง MC ของวันนั้นจะเปลี่ยนตาม</p>' +
+      '<div class="aer-row"><label class="feat-label" for="aerPick">ใครเลือกชื่อ MC อื่นได้</label><select id="aerPick" class="feat-input"><option value="all">ทุกคนที่บันทึกยอดได้</option><option value="admin">เฉพาะแอดมิน</option></select></div>' +
+      '<div class="aer-row"><span class="feat-label">รายชื่อที่เลือกได้ (<span id="aerCount"></span>)</span><span class="feat-sub" id="aerMode"></span></div>' +
+      (S.autoError ? '<div class="feat-note warn">' + featEsc(S.autoError) + '</div>' : '') +
+      '<div id="aerNames"></div>' +
+      '<div class="aer-add"><input id="aerNew" class="feat-input" maxlength="100" placeholder="พิมพ์ชื่อ MC ที่จะเพิ่ม" aria-label="ชื่อ MC ที่จะเพิ่ม"><button type="button" class="feat-btn" id="aerAdd"><i class="fa-solid fa-plus"></i> เพิ่มชื่อ</button>' +
+      '<button type="button" class="feat-btn" id="aerAuto"><i class="fa-solid fa-rotate"></i> กลับไปดึงจากชีตอัตโนมัติ</button></div></section>' +
+      '<section class="feat-card"><h3 class="feat-section-title">รอบอัปเดตประจำวัน</h3>' +
+      '<p class="feat-sub">ใช้กับวันที่ในหน้าบันทึกยอด เวลานับถอยหลัง แจ้งเตือนส่งยอด การปิดยอด และการลง HOLIDAY อัตโนมัติ</p>' +
+      '<div class="aer-row"><label class="feat-label" for="aerTime">เวลาตัดรอบ</label><input type="time" id="aerTime" class="feat-input"><b id="aerExample"></b></div></section>' +
+      '<div class="feat-row" style="justify-content:flex-end;margin-bottom:14px"><button type="button" id="aerSave" class="feat-btn primary"><i class="fa-solid fa-floppy-disk"></i> บันทึกรายชื่อ MC และรอบอัปเดต</button></div>';
+    $('aerPick').value = S.pick; $('aerTime').value = S.time;
+    names(); example();
+    $('aerNames').onclick = function (e) {
+      var b = e.target.closest('button[data-i]'); if (!b) return;
+      S.names = list().filter(function (_, i) { return i !== Number(b.dataset.i); }); names();
+    };
+    $('aerAdd').onclick = add;
+    $('aerNew').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    $('aerAuto').onclick = function () { S.names = null; names(); };
+    $('aerTime').oninput = example;
+    $('aerSave').onclick = function () {
+      if ($('aerNew').value.trim()) add();
+      if ($('aerNew').value.trim()) return;
+      featCall('saveEntrySettings', [{ names: S.names, pick: $('aerPick').value, time: $('aerTime').value }], function (res) {
+        showToast(res.message, 'success');
+        var was = window.aceRound.time;
+        window.aceRound.set(res.time);
+        document.querySelectorAll('#mctSetBody .feat-sub').forEach(function (e) { // the hint under the reminder hours
+          if (e.textContent.indexOf('ตัดรอบ ' + was) >= 0) e.textContent = e.textContent.replace(was, res.time);
+        });
+        rules = { mcOptions: list().slice(), canPickMc: true }; draw();
+        load();
+      }, null, $('aerSave'));
+    };
+  }
+  window.aceEntryRules = { load: load };
+  var css = document.createElement('sty' + 'le'); css.id = 'ace-entry-settings-css';
+  css.textContent = '#aceEntryRules .aer-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px}#aceEntryRules .aer-row .feat-label{margin:0}#aceEntryRules .aer-row .feat-input{width:auto;min-width:150px}' +
+    '#aerNames{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}#aerNames .aer-chip{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 12px;border:1px solid #d8c7f0;border-radius:999px;background:#f7f1ff;color:#4c1d80;font-size:13px;font-weight:600}' +
+    '#aerNames .aer-chip button{width:32px;height:32px;border:0;border-radius:50%;background:none;color:#8b5fc0;font-size:18px;line-height:1;cursor:pointer}#aerNames .aer-chip button:hover{background:#ecdcff;color:#be123c}' +
+    '#aceEntryRules .aer-add{display:flex;flex-wrap:wrap;gap:8px}#aceEntryRules .aer-add .feat-input{flex:1 1 200px;width:auto}#aerExample{color:#6b21a8;font-size:13px}#mcInput:disabled{opacity:1;cursor:not-allowed}#pageForm .record-filter-grid #dateSelect,#pageForm .record-filter-grid #teamSelect{margin-top:0}';
+  document.head.appendChild(css);
+})();
+</script>

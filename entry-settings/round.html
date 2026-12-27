@@ -1,0 +1,38 @@
+    <script id="ace-round-js">
+/* Daily round ("รอบอัปเดต"), set by an admin. The server sends the time with the public system info and with the submission
+   status. Texts of the page say 08:00; every text node that does is rewritten when the round is another time. Runs before
+   the main app and before translation, so the texts are still the Thai originals. */
+(function () {
+  var KEY = 'ace_round_time', nodes = [], R = window.aceRound = { time: '08:00', h: 8, m: 0 };
+  var valid = function (t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t || ''); };
+  var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+  while ((n = walk.nextNode())) if (/08[:.]00/.test(n.nodeValue) && !/^(SCRIPT|STYLE)$/.test(n.parentNode.tagName)) nodes.push([n, n.nodeValue]);
+  /** A text written for 08:00, with the current round in it. */
+  R.text = function (s) { return String(s).split('08:00').join(R.time).split('08.00').join(R.time.replace(':', '.')); };
+  /** True while the figures of yesterday can still be entered. */
+  R.before = function (d) { return d.getHours() * 60 + d.getMinutes() < R.h * 60 + R.m; };
+  R.day = function () { var d = new Date(); if (R.before(d)) d.setDate(d.getDate() - 1); return d.getDate(); };
+  function paint() {
+    nodes.forEach(function (x) { if (x[0].isConnected) x[0].nodeValue = R.text(x[1]); });
+    var c = document.getElementById('headerResetCountdown');
+    if (c) c.setAttribute('data-ace-round', R.time);
+  }
+  function apply(t) { R.time = t; R.h = Number(t.slice(0, 2)); R.m = Number(t.slice(3)); paint(); }
+  R.set = function (t) {
+    if (!valid(t) || t === R.time) return;
+    var was = R.day();
+    apply(t);
+    try { localStorage.setItem(KEY, t); } catch (e) {}
+    // The date fields were filled with the day of the old round: move them, unless someone chose another day or has typed figures.
+    var now = R.day(); if (now === was) return;
+    ['dateSelect', 'auditDaySelect'].forEach(function (id) {
+      var s = document.getElementById(id);
+      if (!s || s.value !== String(was) || (id === 'dateSelect' && window.aceMcField && window.aceMcField.typed())) return;
+      s.value = String(now);
+      if (id === 'dateSelect' && typeof onTeamOrDateChange === 'function' && document.getElementById('teamSelect').value) onTeamOrDateChange();
+    });
+  };
+  var saved = ''; try { saved = localStorage.getItem(KEY); } catch (e) {}
+  if (valid(saved)) apply(saved); else paint();
+})();
+    </script>
