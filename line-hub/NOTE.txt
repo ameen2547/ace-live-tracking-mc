@@ -1,0 +1,7 @@
+One LINE OA for every alert (2026-12-27), based on repo main published-system (v166 sync).
+Patch on LATEST live editor, don't paste whole files blindly:
+- LineOA: prefs.off, chat cmds ยังไม่กรอก/เมนู, appended LINE routes section (loaRoute_, getLineRoutes, saveLineRoutes, testLineRoute).
+- Features: featSendLine_(text, kind) calls loaRoute_; kinds on reminder/daily/weekly/signup calls.
+- OpsExec (opsReturn, opsWeekly), QuickTools (health), script/McTools (mcReminder, swapRequest, swapResult): add kind arg.
+- Index: paste line-routes-block.html before last </body>.
+Default routes = group only, same as before.

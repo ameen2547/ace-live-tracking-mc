@@ -1,0 +1,86 @@
+    <script id="ace-line-routes-js">
+      /* One LINE OA for every alert: routes per alert type (SUPER_ADMIN) + personal on/off per type (LineOA.gs) */
+      (function () {
+        function q(id) { return document.getElementById(id); }
+        function esc(s) { return typeof featEsc === 'function' ? featEsc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+        var ROLE_LABEL = { SUPER_ADMIN: 'SUPER ADMIN', ADMIN: 'MC', OP: 'OP' };
+        var R = null;
+
+        /* ---- admin: routes card on the "สรุป LINE OA" page ---- */
+        function ensureCard() {
+          var page = q('pageLineOaSummary'), body = q('loaSumBody');
+          if (!page || !body) return null;
+          var c = q('loaRoutesCard');
+          if (!c) {
+            c = document.createElement('section'); c.className = 'feat-card'; c.id = 'loaRoutesCard';
+            c.innerHTML = '<div class="feat-head"><div><h3 class="feat-section-title"><i class="fa-solid fa-route"></i> เส้นทางแจ้งเตือน LINE (OA เดียวสำหรับทุกระบบ)</h3>' +
+              '<p class="feat-sub">เลือกว่าแจ้งเตือนแต่ละแบบจะไปที่กลุ่ม LINE ส่งหาแต่ละคนตามสิทธิ์ หรือส่งหาคนที่มีชื่ออยู่ในข้อความ (ต้องผูก LINE แล้ว)</p></div>' +
+              '<div class="feat-row"><button type="button" class="feat-btn" onclick="loaRoutesSave(this)"><i class="fa-solid fa-floppy-disk"></i> บันทึก</button></div></div>' +
+              '<div id="loaRoutesBody" class="loa-wrap" style="margin-top:8px"></div>';
+            body.parentNode.insertBefore(c, body);
+          }
+          return c;
+        }
+        function renderRoutes() {
+          var b = q('loaRoutesBody'); if (!b || !R) return;
+          var roles = R.roles || ['SUPER_ADMIN', 'ADMIN', 'OP'];
+          b.innerHTML = '<table class="loa-tbl"><thead><tr><th>แจ้งเตือน</th><th style="text-align:center">กลุ่ม LINE</th>' +
+            roles.map(function (r) { return '<th style="text-align:center">ส่วนตัว: ' + ROLE_LABEL[r] + '</th>'; }).join('') +
+            '<th style="text-align:center">คนที่ถูกพูดถึง</th><th></th></tr></thead><tbody>' +
+            R.kinds.map(function (k) {
+              var rt = R.routes[k.key] || { group: true, roles: [], involved: false };
+              function box(field, val, on) { return '<td style="text-align:center"><input type="checkbox" data-k="' + k.key + '" data-f="' + field + '"' + (val ? ' data-v="' + val + '"' : '') + (on ? ' checked' : '') + '></td>'; }
+              return '<tr><td>' + esc(k.label) + '</td>' + box('group', '', rt.group) +
+                roles.map(function (r) { return box('role', r, rt.roles.indexOf(r) >= 0); }).join('') +
+                box('involved', '', rt.involved) +
+                '<td><button type="button" class="feat-btn" style="padding:3px 10px;font-size:.72rem" data-k="' + k.key + '" onclick="loaRouteTest(this.dataset.k,this)">ทดสอบ</button></td></tr>';
+            }).join('') + '</tbody></table>' +
+            '<div class="feat-note" style="margin-top:8px">ค่าเริ่มต้น = ส่งเข้ากลุ่มเหมือนเดิม · คนที่ปิดแจ้งเตือน หรือปิดประเภทนั้นในหน้า บัญชีของฉัน จะไม่ได้รับข้อความส่วนตัว · อีเมลยังส่งตามเดิม</div>';
+        }
+        window.loaRoutesLoad = function () {
+          if (!ensureCard()) return;
+          featCall('getLineRoutes', [], function (r) { R = r; renderRoutes(); });
+        };
+        window.loaRoutesSave = function (btn) {
+          var out = {};
+          R.kinds.forEach(function (k) { out[k.key] = { group: false, roles: [], involved: false }; });
+          document.querySelectorAll('#loaRoutesBody input[type=checkbox]').forEach(function (i) {
+            var o = out[i.dataset.k]; if (!i.checked) return;
+            if (i.dataset.f === 'role') o.roles.push(i.dataset.v); else o[i.dataset.f] = true;
+          });
+          featCall('saveLineRoutes', [out], function (r) { R.routes = r.routes; renderRoutes(); showToast(r.message, 'success'); }, null, btn);
+        };
+        window.loaRouteTest = function (k, btn) {
+          if (!confirm('ส่งข้อความทดสอบตามเส้นทางที่บันทึกไว้แล้ว?')) return;
+          featCall('testLineRoute', [k], function (r) { showToast(r.message, 'success'); }, null, btn);
+        };
+        (function hook() {
+          if (typeof window.loaSumLoad !== 'function') return void setTimeout(hook, 300);
+          var orig = window.loaSumLoad;
+          window.loaSumLoad = function () { orig.apply(this, arguments); try { loaRoutesLoad(); } catch (e) {} };
+        })();
+
+        /* ---- everyone: per-type switches under "ปิดแจ้งเตือนส่วนตัว" on the account page ---- */
+        function addKinds() {
+          var box = q('loaMyPrefs');
+          if (!box || q('loaMyKinds')) return;
+          var d = document.createElement('div'); d.id = 'loaMyKinds'; d.style.marginTop = '8px';
+          box.appendChild(d);
+          featCall('getLineRoutes', [], function (r) {
+            if (!r.kinds || !r.kinds.length) return;
+            featCall('getMyLineOaPrefs', [], function (p) {
+              var off = (p.prefs && p.prefs.off) || [];
+              d.innerHTML = '<div class="feat-label" style="margin-bottom:4px">รับแจ้งเตือนส่วนตัวเรื่อง</div>' +
+                r.kinds.map(function (k) { return '<label style="display:flex;gap:8px;align-items:center;font-size:.82rem;margin:3px 0"><input type="checkbox" data-k="' + k.key + '"' + (off.indexOf(k.key) < 0 ? ' checked' : '') + '> ' + esc(k.label) + '</label>'; }).join('');
+              d.querySelectorAll('input').forEach(function (i) {
+                i.onchange = function () {
+                  var offNow = [].slice.call(d.querySelectorAll('input')).filter(function (x) { return !x.checked; }).map(function (x) { return x.dataset.k; });
+                  featCall('setLineOaPrefs', [{ off: offNow }], function () { showToast('บันทึกแล้ว', 'success'); });
+                };
+              });
+            });
+          });
+        }
+        setInterval(addKinds, 1500);
+      })();
+    </script>
