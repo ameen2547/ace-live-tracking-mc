@@ -1176,7 +1176,10 @@ function featPendingTeams_(day) {
   var col = parsed.dayCols[d];
   var teams = {},
     order = [];
+  var showResigned = featGetSettings_().summaryShowResigned;
   parsed.vjs.forEach(function (v) {
+    // Resigned VJs count only through their last recorded day this month.
+    if (!showResigned && featIsResignedVj_(v.vj) && d > featVjLastDay_(v)) return;
     if (!teams[v.team]) {
       teams[v.team] = { team: v.team, sent: 0, missing: [] };
       order.push(v.team);
@@ -1302,6 +1305,16 @@ function featTop_(map, n) {
     .slice(0, n);
 }
 
+/** Last day of the month with any value for this VJ row (0 = none). */
+function featVjLastDay_(v) {
+  var last = 0;
+  for (var d in v.days) {
+    var raw = v.days[d];
+    if (raw !== '' && raw !== null && raw !== undefined && String(raw).trim() !== '') last = Math.max(last, Number(d));
+  }
+  return last;
+}
+
 function featIsResignedVj_(name) {
   try {
     var key = String(name || '').trim().replace(/^@/, '').toLowerCase();
@@ -1327,10 +1340,10 @@ function featSummaryReport_(start, end, title) {
     .sort(function (a, b) {
       return b.total - a.total;
     });
-  var topVjs = featTop_(range.byVj, hideResigned ? 50 : 5)
+  var topVjs = featTop_(range.byVj, 5)
     .filter(function (v) {
       v.resigned = featIsResignedVj_(v.vj);
-      return !(hideResigned && v.resigned);
+      return true; // had a value in the period, so within their last recorded day
     })
     .slice(0, 5);
   var vjLabel = function (v) {
@@ -2926,17 +2939,6 @@ function featGoalSummaryBlock_(day) {
 function featSubmissionBlock_(day) {
   try {
     var r = featPendingTeams_(day);
-    // Resigned VJs are hidden from the daily summary unless the backend switch is on.
-    if (!featGetSettings_().summaryShowResigned) r.partial = r.partial
-      .map(function (p) {
-        p.vjs = (p.vjs || []).filter(function (n) { return !featIsResignedVj_(n && n.name ? n.name : n); });
-        return p;
-      })
-      .filter(function (p) {
-        if (p.vjs.length) return true;
-        r.submitted.push(p);
-        return false;
-      });
     var total = r.pending.length + r.partial.length + r.submitted.length;
     if (!total) return null;
     var text = ['', '📝 การส่งยอด: ส่งครบ ' + r.submitted.length + '/' + total + ' ทีม'];

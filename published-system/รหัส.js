@@ -6060,6 +6060,9 @@ function getDailySubmissionAuditImpl_(targetSheetName, dayNumber, sessionToken) 
     if (dayCol < 0)
       return { success: false, error: 'ไม่พบคอลัมน์วันที่ ' + day + ' ในชีต ' + sheet.getName() };
 
+    // Resigned VJs count only through their last recorded day (same rule as the entry page).
+    var auditInactive = getVJInactiveStatusMap_();
+    var auditLastDay = getMonthlyVJLastDataDayMap_(values, cols);
     var teamMap = {};
     var details = [];
     var currentTeam = '';
@@ -6083,6 +6086,7 @@ function getDailySubmissionAuditImpl_(targetSheetName, dayNumber, sessionToken) 
       if (teamCell && !isHeaderOrReserved_(teamCell) && !isTotalRow_(teamCell))
         currentTeam = teamCell;
       if (!vjName || isHeaderOrReserved_(vjName) || isTotalRow_(vjName) || !currentTeam) continue;
+      if (auditInactive[vjName.toLowerCase()] === true && day > (auditLastDay[vjName.toLowerCase()] || 0)) continue;
       var raw = values[i][dayCol];
       var parsed = parseDailyAuditValue_(raw);
       var rawText = parsed.rawValue;
