@@ -1,0 +1,533 @@
+<script id="ace-photo-gallery-js">
+/* ===== Photo gallery (server: PhotoGallery.js) =====
+   Nothing is asked for until the page is opened. The album list is drawn first, covers follow as cards come into view, and an album
+   arrives in parts of about 60. Pictures wait in one line: only those near the screen, at most 6 at a time, and none while another page is open. */
+(function boot() {
+  if (typeof FEAT_PAGES === 'undefined' || typeof featApplyRole !== 'function' || !document.getElementById('navBtnMcSchedule')) return void setTimeout(boot, 60);
+  if (window.acePhotoGallery) return;
+  var PAGE = 'pagePhotoGallery', $ = function (id) { return document.getElementById(id); }, esc = featEsc;
+  var S = { view: 'home', month: '', from: 'home', picking: false, picked: {}, job: null, link: null, albums: null, sources: [], manage: false, q: '', cat: '', year: '', parts: {}, cards: {}, cur: null, back: 0, wanted: '', error: '', edit: null, box: -1, round: 0 };
+  var AT_ONCE = 6, SLIDES = 6, SLIDE_MS = 5000, CALM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+
+  var P = '#pagePhotoGallery ', X = 'body:not(#_1):not(#_2):not(#_3):not(#_4):not(#_5):not(#_6):not(#_7):not(#_8):not(#_9) ';
+  var wave = 'background:linear-gradient(100deg,#ede4fb 35%,#faf7ff 50%,#ede4fb 65%) 0 0/300% 100%;animation:apgWave 1.4s linear infinite';
+  var css = document.createElement('sty' + 'le'); css.id = 'acePhotoGalleryCss';
+  css.textContent =
+    '@keyframes apgWave{from{background-position:100% 0}to{background-position:0 0}}@keyframes apgRun{from{transform:translateX(-100%)}to{transform:translateX(350%)}}' +
+    P + '{color:#2e1065}' + P + '[hidden]{display:none!important}' +
+    /* sliding pictures */
+    P + '#apgSlides{height:100%}' + P + '.apg-head0{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:0 74px 50px;text-align:center;color:#fff;pointer-events:none}' + P + '.apg-head0>*{pointer-events:auto}' + P + '.apg-head0 h2{margin:0;max-width:44rem;font-size:34px;font-weight:700;line-height:1.35;color:#fff;overflow-wrap:anywhere;text-shadow:0 2px 14px rgba(0,0,0,.45);pointer-events:none}' + P + '.apg-head0 p{margin:-10px 0 0;font-size:15px;color:#eee9fd;pointer-events:none}' +
+    P + '.apg-find{display:flex;width:min(608px,100%);overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(10,5,30,.3)}' + P + '.apg-find:focus-within{outline:3px solid #a78bfa;outline-offset:2px}' + X + '.apg-find input{flex:1;min-width:0;height:54px!important;padding:0 18px!important;border:0!important;border-radius:0!important;background:#fff!important;color:#1e1b3a!important;font-size:16px!important;outline:0!important;box-shadow:none!important}' + X + '.apg-find button{flex:none;width:62px;border:0!important;border-radius:0!important;background:#f1edfb!important;color:#4c1d95!important;font-size:18px;cursor:pointer;box-shadow:none!important}' +
+    X + '.apg-top{position:absolute;top:14px;z-index:3;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px!important;border:1px solid rgba(255,255,255,.35)!important;border-radius:12px!important;background:rgba(20,12,45,.5)!important;color:#fff!important;font-size:14px;font-weight:600;cursor:pointer}' + P + '.apg-top.l{left:14px}' + P + '.apg-top.r{right:14px}' + P + '.apg-hero.one>#apgSlides::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,45,.55),rgba(20,12,45,.72))}' + P + '.apg-hero.one{height:260px}' + P + '.apg-hero.one .apg-head0{padding-bottom:0}' + P + '.apg-hero.one img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}' +
+    /* home and albums */
+    P + '.apg-hero.nav{border-radius:20px 20px 0 0}' + P + '.apg-nav{display:flex;justify-content:center;gap:8px;border:1px solid #e2d8f1;border-top:0;border-radius:0 0 20px 20px;background:#fff}' + X + '.apg-nav button{min-width:112px;min-height:52px!important;padding:0 16px!important;border:0!important;border-bottom:3px solid transparent!important;border-radius:0!important;background:none!important;color:#6b5a7e!important;font-size:15px;font-weight:600;cursor:pointer;box-shadow:none!important}' + X + '.apg-nav button[aria-pressed=true]{border-bottom-color:#7545bd!important;color:#5b21b6!important}' +
+    P + '.apg-sec{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 16px;margin:24px 0 14px}' + P + '.apg-sec h3{margin:0;font-size:19px;font-weight:700;color:#2e1065}' + P + '.apg-sec p{margin:2px 0 0;font-size:14px;color:#6b5a7e}' + X + '.apg-sec .all{min-height:44px;padding:0 4px!important;border:0!important;background:none!important;color:#6d28d9!important;font-size:14px;font-weight:600;cursor:pointer;box-shadow:none!important}' + P + '.apg-picks{display:flex;flex-wrap:wrap;gap:10px}' + P + '.apg-picks label{display:flex;align-items:center;gap:8px;font-size:14px;color:#6b5a7e}' + P + '.apg-picks select{max-width:190px}' +
+    /* tools of an album */
+    P + '.apg-tools{position:sticky;top:var(--apg-top,0px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0;padding:11px 13px;border:1px solid #e2d8f1;border-radius:16px;background:#fff}' + P + '.apg-tools>span{flex:1 1 150px;font-size:14px;color:#5b4691;font-variant-numeric:tabular-nums}' + P + '.apg-tools small{flex:1 1 100%;font-size:13px;color:#6b5a7e}' + P + '.apg-tools .lk{flex:1 1 230px;min-width:0}' + P + '.apg-kinds{display:flex;flex:1 1 100%;gap:4px;padding:4px;border-radius:12px;background:#ede4fb}' + X + '.apg-kinds button{flex:1;min-height:44px!important;border:0!important;border-radius:9px!important;background:none!important;color:#5b4691!important;font-size:14px;font-weight:600;cursor:pointer;box-shadow:none!important}' + X + '.apg-kinds button[aria-pressed=true]{background:#7545bd!important;color:#fff!important}' +
+    P + '.picking .apg-tile{cursor:pointer}' + P + '.picking .apg-tile[data-a]::after{content:"";position:absolute;top:8px;right:8px;width:26px;height:26px;border:2px solid #fff;border-radius:50%;background:rgba(20,14,45,.45);color:#fff;font-size:15px;font-weight:700;line-height:21px;text-align:center}' + P + '.picking .apg-tile[aria-pressed=true]::after{content:"✓";background:#7545bd}' + P + '.picking .apg-tile[aria-pressed=true] img.in{opacity:.55}' +
+    P + '.apg-hero{position:relative;height:380px;border-radius:20px;overflow:hidden;background:linear-gradient(118deg,#2a1759,#5521b5 58%,#8a3ffc)}' +
+    P + '.apg-track{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}' + P + '.apg-track::-webkit-scrollbar{display:none}' +
+    X + '.apg-slide{position:relative;flex:0 0 100%;min-width:0;height:100%!important;padding:0 88px 40px 26px!important;border:0!important;border-radius:0!important;background:none!important;color:#fff!important;text-align:left;display:flex!important;flex-direction:column;justify-content:flex-end;align-items:flex-start;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always;cursor:pointer;box-shadow:none!important}' +
+    P + '.apg-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}' +
+    P + '.apg-slide::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,45,.5),rgba(20,12,45,.35) 45%,rgba(20,12,45,.86))}' +
+    P + '.apg-slide b,' + P + '.apg-slide span{position:relative;z-index:1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}' + P + '.apg-slide b{font-size:19px;font-weight:700;line-height:1.5}' + P + '.apg-slide span{font-size:14px}' +
+    P + '.apg-dots{position:absolute;left:26px;bottom:18px;display:flex;gap:6px;pointer-events:none}' + P + '.apg-dots i{width:7px;height:7px;border-radius:9px;background:rgba(255,255,255,.55);transition:width .25s}' + P + '.apg-dots i.on{width:22px;background:#fff}' +
+    X + '.apg-hb{position:absolute;display:grid!important;place-items:center;width:44px!important;height:44px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(20,12,45,.55)!important;color:#fff!important;cursor:pointer}' +
+    P + '.apg-hold{right:16px;bottom:12px}' + P + '.apg-pv{left:14px;top:calc(50% - 22px)}' + P + '.apg-nx{right:16px;top:calc(50% - 22px)}' +
+    /* controls */
+    P + '.apg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0}' + P + '.apg-bar .sp{flex:1}' +
+    P + '.feat-input{min-height:44px;font-size:14px}' + P + '.feat-btn{min-height:44px;justify-content:center}' +
+    P + 'h2.apg-t{margin:0;font-size:20px;font-weight:700;color:#2e1065;overflow-wrap:anywhere}' + P + '.apg-s{margin:2px 0 0;font-size:13px;color:#6b5a7e}' +
+    P + '.apg-msg{padding:28px 16px;text-align:center;color:#6b5a7e;font-size:14px}' +
+    /* album cards */
+    P + '.apg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:18px}' +
+    X + '.apg-card{display:block!important;width:100%;min-width:0;padding:0!important;border:1px solid #e2d8f1!important;border-radius:16px!important;overflow:hidden;background:#fff!important;color:#2e1065!important;text-align:left;box-shadow:0 4px 16px rgba(91,47,156,.09)!important;cursor:pointer;transition:box-shadow .2s,transform .2s}' + X + '.apg-card:hover{box-shadow:0 12px 28px rgba(91,47,156,.22)!important;transform:translateY(-3px)}' +
+    P + '.apg-cover{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;background:#ede4fb}' + P + '.apg-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' + P + '.apg-cover em{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);padding:3px 10px;border-radius:99px;background:#6b21a8;color:#fff;font-size:12px;font-style:normal;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    P + '.apg-info{display:block;padding:11px 13px 13px}' + P + '.apg-info b{display:block;font-size:15px;font-weight:600;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' + P + '.apg-info>span{display:flex;justify-content:space-between;gap:8px;margin-top:2px;font-size:13px;color:#6b5a7e;white-space:nowrap}' +
+    /* pictures */
+    P + '.apg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}' +
+    X + '.apg-tile{position:relative;display:block!important;width:100%;height:auto!important;min-height:0!important;aspect-ratio:1;padding:0!important;border:0!important;border-radius:10px!important;overflow:hidden;background:#ede4fb;cursor:zoom-in;box-shadow:none!important}' + P + '.apg-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' +
+    P + '.apg-no{position:absolute;inset:0;display:grid;place-items:center;padding:8px;font-size:12px;color:#6b5a7e;text-align:center}' +
+    P + 'img.apg-i{opacity:0;transform:scale(1.03);transition:opacity .4s,transform .4s}' + P + 'img.apg-i.in{opacity:1;transform:none}' +
+    X + '.apg-wait{' + wave.replace('0 0/300% 100%', '0 0/300% 100%!important') + '}' + P + '.apg-line{display:block;height:12px;margin:6px 0;border-radius:6px}' +
+    P + '.apg-load{display:flex;align-items:center;gap:12px;margin:16px 0 12px;font-size:13px;color:#5b4691}' + P + '.apg-load u{position:relative;flex:1;height:6px;border-radius:6px;background:#ede4fb;overflow:hidden;text-decoration:none}' + P + '.apg-load u i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#7545bd,#a855f7);transition:width .4s}' + P + '.apg-load u.run i{width:30%;animation:apgRun 1.2s linear infinite}' +
+    P + '.apg-more{display:block;margin:16px auto 0}' +
+    /* form */
+    P + '.apg-form{display:grid;gap:14px;max-width:640px}' + P + '.apg-form label{display:block;font-size:14px;font-weight:600}' + P + '.apg-form small{display:block;margin-top:3px;font-size:12.5px;font-weight:400;color:#6b5a7e;line-height:1.6}' + P + '.apg-form .feat-input{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400}' + P + '.apg-form textarea{min-height:110px;resize:vertical}' + P + '.apg-form .ck{display:flex;gap:10px;align-items:flex-start}' + P + '.apg-form .ck input{width:20px;height:20px;margin-top:1px;accent-color:#7545bd;flex:none}' + P + '.apg-form .err{margin:0;color:#be123c;font-size:14px;overflow-wrap:anywhere}' +
+    P + '.apg-box{max-width:760px;margin:0 auto 18px}' + P + '.apg-box h3{margin:0;font-size:17px;font-weight:700;color:#2e1065}' + P + '.apg-box>p{margin:4px 0 12px;font-size:14px;line-height:1.6;color:#6b5a7e}' + P + '.apg-src{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #ece4f7}' + P + '.apg-src div{flex:1;min-width:0}' + P + '.apg-src b{display:block;font-weight:600;overflow-wrap:anywhere}' + P + '.apg-src small{font-size:12.5px;color:#6b5a7e}' +
+    /* full screen */
+    '#apgBox{position:fixed;inset:0;z-index:2147482000;background:#0d0a18;touch-action:pinch-zoom;overscroll-behavior:contain;color:#fff}#apgBox[hidden]{display:none}' +
+    '#apgBox img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#apgBox img.s{filter:blur(6px)}#apgBox .sp{position:absolute;left:50%;top:50%;margin:-18px;width:36px;height:36px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}' +
+    '#apgBox [hidden]{display:none!important}#apgBox .no{position:absolute;inset:0;display:grid;place-items:center;font-size:15px}#apgBox .bar{position:absolute;z-index:2;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center}#apgBox .bar span{margin-right:auto;padding:6px 12px;border-radius:10px;background:rgba(30,24,52,.82);font-size:14px;font-variant-numeric:tabular-nums}' +
+    X + '#apgBox button,' + X + '#apgBox a{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;min-height:0!important;padding:0 13px!important;border:0!important;border-radius:12px!important;background:rgba(30,24,52,.82)!important;color:#fff!important;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}#apgBox .pv,#apgBox .nx{position:absolute;z-index:2;top:calc(50% - 22px)}#apgBox .pv{left:12px}#apgBox .nx{right:12px}' +
+    /* the shield in the existing share dialog had no size and filled the box */ '.asc-note svg{flex:none;width:20px;height:20px}' +
+    P + 'button:focus-visible,#apgBox :focus-visible{outline:3px solid #a78bfa!important;outline-offset:2px}' +
+    '@media(max-width:1023px){' + P + '.apg-hero{height:264px;border-radius:16px}' + P + '.apg-hero.one{height:200px}' + P + '.apg-hero.nav{border-radius:16px 16px 0 0}' + P + '.apg-head0{padding:26px 16px 62px;gap:10px}' + P + '.apg-hero.one .apg-head0{padding:44px 16px 0}' + P + '.apg-head0 h2{font-size:22px}' + P + '.apg-head0 p{margin-top:-6px;font-size:14px}' + X + '.apg-find input{height:44px!important}' + X + '.apg-find button{width:48px}' + P + '.apg-nav{border-radius:0 0 16px 16px;gap:0}' + X + '.apg-nav button{flex:1;min-width:0;min-height:46px!important;padding:0 6px!important;font-size:14px}' + P + '.apg-sec{margin:18px 0 10px}' + P + '.apg-sec h3{font-size:17px}' + P + '.apg-picks{width:100%}' + P + '.apg-picks label{flex:1 1 40%}' + P + '.apg-picks label span{display:none}' + P + '.apg-picks select{flex:1;max-width:none;min-width:0;width:100%;font-size:16px}' + P + '.apg-tools:not(.on){position:static}' + P + '.apg-tools{gap:7px;padding:10px;margin:12px 0}' + P + '.apg-tools>span{flex-basis:100%}' + P + '.apg-tools .feat-btn{flex:1 1 40%;padding:0 6px}' + X + '.apg-slide{padding:0 70px 32px 16px!important}' + P + '.apg-slide b{font-size:16px}' + P + '.apg-slide span{font-size:13px}' + P + '.apg-dots{left:16px;bottom:14px}' + X + '.apg-pv,' + X + '.apg-nx{display:none!important}' +
+      P + '.apg-bar{margin:12px 0;gap:8px}' + P + '.apg-bar .sp{display:none}' + P + '.apg-head{flex:1 1 55%;min-width:0}' + P + '.apg-bar .feat-btn{flex:1}' + P + '.apg-bar .feat-btn[data-a=back]{flex:none}' +
+      P + '.apg-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}' + P + '.apg-info{padding:8px 10px 10px}' + P + '.apg-info b{font-size:14px}' + P + '.apg-info>span{display:block;font-size:12.5px}' + P + '.apg-info>span>span{display:block}' +
+      P + '.apg-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}' + X + '.apg-tile{border-radius:5px!important}' + X + '#apgBox .pv,' + X + '#apgBox .nx{display:none!important}}' +
+    '@media(prefers-reduced-motion:reduce){' + X + '.apg-wait,' + P + '.apg-load i{animation:none!important}' + P + 'img.apg-i{transition:none}}';
+  document.head.appendChild(css);
+
+  /* ---- pictures: [kind, id, name] ---- */
+  function src(p, size) { return 'https://lh3.googleusercontent.com/' + (p[0] === 'd' ? 'd/' : '') + encodeURI(p[1]) + '=w' + size + '-h' + size + '-rw'; }
+  function img(p, size) { return '<img class="apg-i" data-src="' + esc(src(p, size)) + '"' + (p[0] === 'd' ? ' data-d="' + esc(p[1]) + '"' : '') + ' alt="' + esc(p[2] || '') + '" decoding="async" referrerpolicy="no-referrer">'; }
+  function open() { var p = $(PAGE); return !!p && !p.classList.contains('hidden') && !document.hidden; }
+  var line = [], busy = 0, eye = null;
+  function next() {
+    if (!open()) return; // goes on in load() when the page is opened again
+    while (busy < AT_ONCE && line.length) (function (el) {
+      if (!el.isConnected || !el.dataset.src) return;
+      var over = false, wrap = el.closest('.apg-wait'), late;
+      var end = function () { if (over) return; over = true; clearTimeout(late); busy--; next(); };
+      var bad = function () {
+        // Google refuses pictures now and then when many are asked for: one more try, for Drive at its other address.
+        if (!el.dataset.again && el.isConnected) { el.dataset.again = 1; return void setTimeout(function () { el.src = el.dataset.d ? 'https://drive.google.com/thumbnail?id=' + el.dataset.d + '&sz=w640' : el.src; }, 900); }
+        if (wrap) wrap.classList.remove('apg-wait');
+        if (el.closest('.apg-tile,.apg-cover')) { var n = document.createElement('span'); n.className = 'apg-no'; n.textContent = 'เปิดรูปนี้ไม่ได้'; el.replaceWith(n); } else el.remove();
+        end();
+      };
+      busy++; late = setTimeout(end, 12000);
+      el.onload = function () { el.classList.add('in'); if (wrap) wrap.classList.remove('apg-wait'); end(); }; el.onerror = bad;
+      el.src = el.dataset.src; delete el.dataset.src;
+    })(line.shift());
+  }
+  /** Put the pictures under root in the line once they come near the screen, and take them out again when they are scrolled past. */
+  function look(root) {
+    if (!eye) eye = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        var el = e.target, i = line.indexOf(el);
+        if (!el.dataset.src) return eye.unobserve(el);
+        if (e.isIntersecting) { if (i < 0) line.push(el); } else if (i >= 0) line.splice(i, 1);
+      });
+      next();
+    }, { rootMargin: '300px 0px' });
+    root.querySelectorAll('img[data-src]').forEach(function (el) { eye.observe(el); });
+  }
+  var seer = null;
+  function whenSeen(el, fn) {
+    if (!seer) seer = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && e.target.apgSeen) e.target.apgSeen(); }); }, { rootMargin: '500px 0px' });
+    el.apgSeen = fn; seer.observe(el);
+  }
+  function stopLooking() { if (eye) { eye.disconnect(); eye = null; } if (seer) { seer.disconnect(); seer = null; } line = []; }
+
+  /* ---- words ---- */
+  function n(v) { return (Number(v) || 0).toLocaleString('en-US'); }
+  function day(d) { if (!d) return ''; var l = document.documentElement.lang || 'th'; try { return new Date(d + 'T00:00:00').toLocaleDateString(/^zh/.test(l) ? 'zh-CN' : /^en/.test(l) ? 'en-GB' : 'th-TH', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } }
+  function pics(c, more) { return '<span>' + n(c) + (more ? '+' : '') + '</span> <span>รูป</span>'; }
+  function token() { return loggedUserInfo && loggedUserInfo.sessionToken; }
+  function byId(id) { return (S.albums || []).filter(function (a) { return a.id === id; })[0]; }
+
+  /* ---- server ---- */
+  function load() {
+    var mine = S.round, who = token(), top = $('appHeader'), css = top && getComputedStyle(top);
+    $(PAGE).style.setProperty('--apg-top', (css && /sticky|fixed/.test(css.position) ? top.offsetHeight + 8 : 8) + 'px');
+    if (S.who !== who) { S.who = who; S.round = ++mine; S.albums = null; S.parts = {}; S.cards = {}; S.cur = null; S.view = 'home'; S.error = ''; stopJob(); S.picking = S.reading = false; S.picked = {}; S.link = null; S.q = S.cat = S.year = S.month = ''; }
+    var showing = S.albums && $('apgBody').childElementCount;
+    if (!showing) draw(); else { next(); ask(); if (S.paused) { var go_on = S.paused; S.paused = null; go_on(); } }
+    play();
+    featCall('getPhotoGallery', [who], function (r) {
+      if (mine !== S.round) return;
+      var same = JSON.stringify([S.albums && S.albums.map(plain), S.manage, S.error]) === JSON.stringify([r.albums.map(plain), !!r.canManage, '']);
+      var keep = {}; (S.albums || []).forEach(function (a) { keep[a.id] = a; });
+      // A cover that was just read is newer than the one in an answer from this device.
+      S.albums = r.albums.map(function (a) { var o = keep[a.id]; return a.stale && o && !o.stale ? Object.assign(a, { cover: a.pinned ? a.cover : o.cover, count: o.count, more: o.more, stale: false }) : a; });
+      S.sources = r.sources || []; S.manage = !!r.canManage; S.error = '';
+      if (S.cur) { S.cur = byId(S.cur.id) || null; if (!S.cur && S.view === 'album') S.view = 'home'; }
+      if (S.wanted) return openWanted();
+      if (!same && S.view !== 'edit') draw();
+    }, function (m) { if (mine !== S.round) return; S.error = m; if (!S.albums) draw(); else showToast(m, 'error'); });
+  }
+  function plain(a) { return [a.id, a.title, a.date, a.category, a.cover, a.count, a.views, a.downloads]; }
+  function openWanted() {
+    var a = S.albums.filter(function (x) { return x.key === S.wanted; })[0];
+    // The list may be the copy kept on this device, older than the album: ask the server once before saying it is gone.
+    if (!a && !S.sure) { S.sure = true; if (window.aceFastCache && aceFastCache.fresh) aceFastCache.fresh(); draw(); return load(); }
+    S.wanted = '';
+    if (a) return go('album', a);
+    showToast('ไม่พบอัลบั้มที่แชร์มา อาจถูกลบไปแล้ว', 'error'); go('home');
+  }
+  /** Covers of cards that have come into view, two albums per call and two calls at a time. */
+  var asking = 0;
+  function ask() {
+    while (open() && asking < 2) {
+      var ids = Object.keys(S.cards).filter(function (id) { return S.cards[id] === 1; }).slice(0, 2);
+      if (!ids.length) return;
+      (function (ids, mine) {
+        ids.forEach(function (id) { S.cards[id] = 2; }); asking++;
+        var end = function (cards) {
+          asking--;
+          if (mine === S.round) {
+            ids.forEach(function (id) {
+              var a = byId(id); if (!a) return;
+              if (cards && cards[id]) { var keepCover = a.pinned && a.cover; Object.assign(a, cards[id], { stale: false }); if (keepCover) a.cover = keepCover; } else if (a.count == null) a.count = 0;
+              document.querySelectorAll('#apgBody .apg-card').forEach(function (c) { if (c.dataset.id === id) { c.innerHTML = inside(a); look(c); } });
+            });
+            slides();
+          }
+          ask();
+        };
+        featCall('getPhotoCards', [ids, token()], function (r) { end(r.cards); }, function () { end(null); });
+      })(ids, S.round);
+    }
+  }
+  function part(id) { return S.parts[id] || (S.parts[id] = { photos: [], seen: {}, n: 0, gen: '', more: true, count: null, countMore: false, failed: 0, busy: false, error: '' }); }
+  function fetchPart(a, done) {
+    var p = part(a.id), mine = S.round;
+    if (p.busy || !p.more) return;
+    var at = p.n; p.busy = true; p.error = '';
+    featCall('getPhotoPart', [a.id, p.n, p.gen, token()], function (r) {
+      if (mine !== S.round || S.parts[a.id] !== p) return;
+      p.busy = false; p.n++; p.gen = r.gen; p.more = r.more; p.count = r.count; p.countMore = r.countMore; p.failed += r.failed;
+      r.photos.forEach(function (x) { if (!p.seen[x[1]]) { p.seen[x[1]] = 1; p.photos.push([x[0], x[1], x[2], at]); } }); // at = its part
+      done(p);
+    }, function (m) { if (mine !== S.round || S.parts[a.id] !== p) return; p.busy = false; p.error = m; done(p); });
+  }
+
+  /* ---- top of the page: sliding covers behind the title and the search, or the cover of the open album ---- */
+  function browse() { return S.view === 'home' || S.view === 'albums' || S.view === 'all'; }
+  function head() {
+    var v = S.view, one = v === 'album', h = $('apgHero'), nav = $('apgNav'), on = browse(), box = $('apgHead'); h.hidden = !on && !one; nav.hidden = !on; $('apgBar').hidden = on || one;
+    h.classList.toggle('one', one); h.classList.toggle('nav', on);
+    if (one) {
+      box.innerHTML = '<h2 data-no-i18n>' + esc(S.cur.title) + '</h2><p>' + [esc(day(S.cur.date)), S.cur.category ? '<span data-no-i18n>' + esc(S.cur.category) + '</span>' : ''].filter(Boolean).join(' · ') + '</p>';
+      $('apgTop').innerHTML = '<button type="button" class="apg-top l" data-a="back"><i class="fa-solid fa-arrow-left"></i> <span>กลับ</span></button>' + (S.manage ? '<button type="button" class="apg-top r" data-a="edit" data-id="' + esc(S.cur.id.split(':')[0]) + '"><i class="fa-solid fa-pen"></i> <span>แก้ไข</span></button>' : '');
+    } else if (on) {
+      if (!$('apgQ')) box.innerHTML = '<h2><span>คลังรูปภาพ</span> ACE</h2><form class="apg-find" role="search"><input type="search" id="apgQ" placeholder="ค้นหาชื่ออัลบั้ม" aria-label="ค้นหาชื่ออัลบั้ม" autocomplete="off" enterkeyhint="search"><button aria-label="ค้นหา"><i class="fa-solid fa-magnifying-glass"></i></button></form>';
+      if ($('apgQ') !== document.activeElement) $('apgQ').value = S.q;
+      $('apgTop').innerHTML = S.manage ? '<button type="button" class="apg-top r" data-a="manage"><i class="fa-solid fa-gear"></i> <span>จัดการ</span></button>' : '';
+      nav.innerHTML = [['home', 'หน้าหลัก'], ['albums', 'อัลบั้ม'], ['all', 'รูปภาพทั้งหมด']].map(function (t) { return '<button type="button" data-a="tab" data-id="' + t[0] + '" aria-pressed="' + (v === t[0]) + '">' + t[1] + '</button>'; }).join('');
+    }
+  }
+  var timer = 0, held = CALM;
+  function slides() {
+    var h = $('apgSlides'), list = browse() ? (S.albums || []).filter(function (a) { return a.cover; }).slice(0, SLIDES) : [], key = JSON.stringify(list.map(function (a) { return [a.id, a.cover, a.title]; }));
+    if (S.view === 'album') { // the cover of the open album
+      var c = S.cur.cover, k = 'one' + (c ? src(c, 1280) : ''); if (h.dataset.key === k) return; h.dataset.key = k;
+      h.innerHTML = c ? '<img class="apg-i" data-hero="' + esc(src(c, 1280)) + '" alt="" referrerpolicy="no-referrer">' : ''; if (c) slideImage(0); return;
+    }
+    if (h.dataset.key === key) return; h.dataset.key = key;
+    h.innerHTML = list.length ? '<div class="apg-track">' + list.map(function (a) {
+      return '<button type="button" class="apg-slide" data-a="open" data-id="' + esc(a.id) + '"><img class="apg-i" data-hero="' + esc(src(a.cover, 1280)) + '" alt="" referrerpolicy="no-referrer"><b data-no-i18n>' + esc(a.title) + '</b><span>' + [esc(day(a.date)), a.count ? pics(a.count, a.more) : ''].filter(Boolean).join(' · ') + '</span></button>';
+    }).join('') + '</div>' + (list.length > 1 ? '<div class="apg-dots">' + list.map(function (a, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div><button type="button" class="apg-hb apg-pv" data-a="prev" aria-label="ภาพก่อนหน้า"><i class="fa-solid fa-chevron-left"></i></button><button type="button" class="apg-hb apg-nx" data-a="next" aria-label="ภาพถัดไป"><i class="fa-solid fa-chevron-right"></i></button><button type="button" class="apg-hb apg-hold" data-a="hold"></button>' : '') : '';
+    var t = h.firstChild; if (!t || !list.length) return;
+    slideImage(0); hold(held);
+    var wait = 0;
+    t.addEventListener('scroll', function () { clearTimeout(wait); wait = setTimeout(function () { var i = at(); h.querySelectorAll('.apg-dots i').forEach(function (d, j) { d.classList.toggle('on', i === j); }); slideImage(i); play(); }, 90); }, { passive: true });
+  }
+  function at() { var t = $('apgSlides').firstChild; return t && t.clientWidth ? Math.round(t.scrollLeft / t.clientWidth) : 0; }
+  /** Only the slide on screen and the one after it are fetched. */
+  function slideImage(i) {
+    var all = $('apgSlides').querySelectorAll('img');
+    [i, i + 1].forEach(function (k) { var el = all[k % (all.length || 1)]; if (!el || !el.dataset.hero) return; el.onload = function () { el.classList.add('in'); }; el.onerror = function () { el.remove(); }; el.src = el.dataset.hero; delete el.dataset.hero; });
+  }
+  function slide(step) { var t = $('apgSlides').firstChild; if (!t || !browse() || t.children.length < 2) return; var i = (at() + step + t.children.length) % t.children.length; slideImage(i); t.scrollTo({ left: i * t.clientWidth, behavior: CALM ? 'auto' : 'smooth' }); }
+  function play() { clearTimeout(timer); if (held || !open()) return; timer = setTimeout(function () { if (open() && !held && S.box < 0) slide(1); play(); }, SLIDE_MS); }
+  function hold(on) { held = on; var b = $('apgSlides').querySelector('.apg-hold'); if (b) { b.innerHTML = '<i class="fa-solid fa-' + (on ? 'play' : 'pause') + '"></i>'; b.setAttribute('aria-label', on ? 'เล่นภาพเลื่อน' : 'หยุดภาพเลื่อน'); } play(); }
+
+  /* ---- drawing ---- */
+  function inside(a) {
+    var wait = a.count == null || a.cover;
+    return '<span class="apg-cover' + (wait ? ' apg-wait' : '') + '">' + (a.cover ? img([a.cover[0], a.cover[1], ''], 640) : wait ? '' : '<span class="apg-no">ยังไม่มีรูป</span>') + (a.category ? '<em data-no-i18n>' + esc(a.category) + '</em>' : '') + '</span>' +
+      '<span class="apg-info"><b data-no-i18n>' + esc(a.title) + '</b><span><span>' + esc(day(a.date)) + '</span><span>' + '<i class="fa-regular fa-eye" title="ยอดดู"></i> ' + n(a.views) + (a.count == null ? '' : ' · ' + pics(a.count, a.more)) + '</span></span></span>';
+  }
+  function ghostCards(k) { return '<div class="apg-cards" aria-hidden="true">' + Array(k + 1).join('<span class="apg-card"><span class="apg-cover apg-wait"></span><span class="apg-info"><i class="apg-line apg-wait"></i><i class="apg-line apg-wait" style="width:55%"></i></span></span>') + '</div>'; }
+  function ghostTiles(k) { return Array(k + 1).join('<span class="apg-tile apg-wait apg-ghost" aria-hidden="true"></span>'); }
+  function uniq(list) { return list.filter(function (v, i) { return v && list.indexOf(v) === i; }); }
+  function pick(id, name, all, list, now, label) { return !list.length ? '' : '<label><span>' + name + '</span><select class="feat-input" id="' + id + '" aria-label="' + all + '"><option value="">' + all + '</option>' + list.map(function (v) { return '<option value="' + esc(v) + '"' + (v === now ? ' selected' : '') + ' data-no-i18n>' + esc(label ? label(v) : v) + '</option>'; }).join('') + '</select></label>'; }
+  function shown() { var q = S.q.toLowerCase(); return S.albums.filter(function (a) { return (!q || (a.title + ' ' + a.category).toLowerCase().indexOf(q) >= 0) && (!S.cat || a.category === S.cat) && (!S.year || a.date.slice(0, 4) === S.year) && (!S.month || a.date.slice(5, 7) === S.month); }); }
+  function draw() {
+    stopLooking(); head(); slides(); tools();
+    var bar = $('apgBar'), body = $('apgBody'), v = S.view;
+    if (v === 'album') photosPage([S.cur]);
+    else if (v === 'manage') {
+      bar.innerHTML = '<button type="button" class="feat-btn" data-a="back"><i class="fa-solid fa-arrow-left"></i> <span>กลับ</span></button><div class="apg-head"><h2 class="apg-t">จัดการคลังรูปภาพ</h2></div>';
+      var row = function (x) {
+        return '<div class="apg-src"><div><b data-no-i18n>' + esc(x.title) + '</b><small>' + [esc(day(x.date)), '<span data-no-i18n>' + esc(x.category) + '</span>', x.split ? '' : '<span>' + x.urls.length + '</span> <span>ลิงก์</span>', x.closed ? '<span>เฉพาะ SUPER ADMIN</span>' : ''].filter(function (t) { return t.replace(/<[^>]*>/g, ''); }).join(' · ') + '</small></div><button type="button" class="feat-btn" data-a="edit" data-id="' + esc(x.id) + '"><i class="fa-solid fa-pen"></i> <span>แก้ไข</span></button></div>';
+      }, main = S.sources.filter(function (x) { return x.split; }), links = S.sources.filter(function (x) { return !x.split; });
+      body.innerHTML = '<section class="feat-card apg-box"><h3>1. <span>โฟลเดอร์หลัก</span></h3><p>ใช้โฟลเดอร์ Google Drive เดียว โฟลเดอร์ย่อยแต่ละอันเป็นหนึ่งอัลบั้ม เพิ่มโฟลเดอร์ย่อยใน Drive แล้วขึ้นที่นี่เอง</p>' + (main.length ? main.map(row).join('') : '<button type="button" class="feat-btn primary" data-a="add" data-id="main"><i class="fa-solid fa-folder-plus"></i> <span>ตั้งโฟลเดอร์หลัก</span></button>') + '</section>' +
+        '<section class="feat-card apg-box"><h3>2. <span>ลิงก์จากภายนอก</span></h3><p>วางลิงก์โฟลเดอร์ Google Drive ของใครก็ได้ หรืออัลบั้ม Google Photos หนึ่งรายการเป็นหนึ่งอัลบั้ม</p><button type="button" class="feat-btn primary" data-a="add"><i class="fa-solid fa-plus"></i> <span>เพิ่มลิงก์</span></button>' + links.map(row).join('') + '</section>' +
+        (S.sources.length ? '<button type="button" class="feat-btn apg-more" data-a="refresh"><i class="fa-solid fa-rotate"></i> <span>ดึงรูปล่าสุด</span></button>' : '');
+    } else if (v === 'edit') form();
+    else {
+      var L = S.albums || [];
+      if (!S.albums) body.innerHTML = S.error ? '<div class="apg-msg"><p>' + esc(S.error) + '</p><button type="button" class="feat-btn primary" data-a="retry" style="margin-top:12px"><i class="fa-solid fa-rotate"></i> <span>ลองใหม่</span></button></div>' : '<div style="height:24px"></div>' + ghostCards(6);
+      else if (!L.length) body.innerHTML = '<div class="apg-msg">' + (S.manage ? 'ยังไม่มีอัลบั้ม กด "จัดการ" เพื่อตั้งโฟลเดอร์หลักหรือเพิ่มลิงก์' : 'ยังไม่มีรูปภาพ') + '</div>';
+      else if (v === 'all') photosPage(L);
+      else if (v === 'home') home();
+      else albums();
+    }
+    play();
+  }
+  function cardList(list) { return '<div class="apg-cards">' + list.map(function (a) { return '<button type="button" class="apg-card" data-a="open" data-id="' + esc(a.id) + '">' + inside(a) + '</button>'; }).join('') + '</div>'; }
+  function categories() { return uniq(S.albums.map(function (a) { return a.category; })).sort(function (a, b) { return a.localeCompare(b, 'th'); }); }
+  function home() {
+    var L = S.albums, sec = function (title, own, list, cat) { return '<div class="apg-sec"><h3' + (own ? ' data-no-i18n' : '') + '>' + esc(title) + '</h3><button type="button" class="all" data-a="cat" data-id="' + esc(cat) + '"><span>ดูทั้งหมด</span> ›</button></div>' + cardList(list); };
+    $('apgBody').innerHTML = sec('อัลบั้มล่าสุด', false, L.slice(0, 9), '') + (L.length > 9 ? categories().map(function (c) { return sec(c, true, L.filter(function (a) { return a.category === c; }).slice(0, 4), c); }).join('') : '');
+    fill();
+  }
+  function albums() {
+    var L = S.albums, lang = document.documentElement.lang || 'th', thai = !/^(en|zh)/.test(lang), cats = categories(), years = uniq(L.map(function (a) { return a.date.slice(0, 4); })).sort().reverse();
+    var months = uniq(L.filter(function (a) { return !S.year || a.date.slice(0, 4) === S.year; }).map(function (a) { return a.date.slice(5, 7); })).sort();
+    if (years.indexOf(S.year) < 0) S.year = ''; if (months.indexOf(S.month) < 0) S.month = ''; if (cats.indexOf(S.cat) < 0) S.cat = '';
+    var list = shown(), had = document.activeElement && document.activeElement.id; stopLooking();
+    $('apgBody').innerHTML = '<div class="apg-sec"><div><h3>อัลบั้มทั้งหมด</h3><p role="status"><span>' + n(list.length) + '</span> <span>อัลบั้ม</span></p></div><div class="apg-picks">' +
+      pick('apgYear', 'ปี', 'ทุกปี', years, S.year, function (y) { return String(+y + (thai ? 543 : 0)); }) + pick('apgMonth', 'เดือน', 'ทุกเดือน', months, S.month, function (m) { return new Date(2024, m - 1, 1).toLocaleDateString(thai ? 'th-TH' : lang, { month: 'long' }); }) + pick('apgCat', 'หมวดหมู่', 'ทุกหมวดหมู่', cats, S.cat) + '</div></div>' +
+      (list.length ? cardList(list) : '<p class="apg-msg">ไม่พบอัลบั้มที่ค้นหา</p>');
+    if (/^apg(Year|Month|Cat)$/.test(had || '') && $(had)) $(had).focus();
+    fill();
+  }
+  /** Covers that are old or not known yet are asked for when their card comes into view. */
+  function fill() {
+    var body = $('apgBody'); look(body);
+    body.querySelectorAll('.apg-card').forEach(function (c) { var a = byId(c.dataset.id); if (a.stale && !S.cards[a.id]) whenSeen(c, function () { if (!S.cards[a.id]) { S.cards[a.id] = 1; setTimeout(ask, 40); } }); });
+  }
+
+  /* ---- one album: count, share, choose, download ---- */
+  function btn(a, icon, text, main, off, id) { return '<button type="button" class="feat-btn' + (main ? ' primary' : '') + '" data-a="' + a + '"' + (id ? ' data-id="' + id + '"' : '') + (off ? ' disabled' : '') + '><i class="fa-solid fa-' + icon + '"></i> <span>' + text + '</span></button>'; }
+  function chosen() { return S.cur ? part(S.cur.id).photos.filter(function (p) { return S.picked[p[1]]; }) : []; }
+  function tools() {
+    var t = $('apgTools'), a = S.cur, j = S.job, L = S.link, p = a && part(a.id); t.hidden = S.view !== 'album' || !p.photos.length; if (t.hidden) return; t.classList.toggle('on', S.picking || !!j);
+    if (j && !j.single) { t.innerHTML = '<span role="status">' + (j.files ? '<span>เตรียมไฟล์แล้ว</span> · ' + pics(j.files.length) : '<span>กำลังดาวน์โหลด</span> · ' + n(j.done) + ' / ' + n(j.total)) + '</span>' + (j.files ? btn('keep', 'floppy-disk', 'บันทึกลงเครื่อง', true) : '') + btn('stop', 'xmark', j.files ? 'ยกเลิก' : 'หยุด'); return; }
+    if (S.picking) { var c = chosen().length; t.innerHTML = '<span><span>เลือกแล้ว</span> · ' + pics(c) + '</span>' + btn('pickall', 'check-double', S.reading ? 'กำลังโหลดรูป…' : 'เลือกทั้งหมด', false, S.reading) + btn('getpicked', 'download', 'ดาวน์โหลด', true, !c || S.reading) + btn('unpick', 'xmark', 'ยกเลิก'); return; }
+    if (L && L.id === a.id) {
+      var open = L.kind === 'open', kind = function (id, text) { return '<button type="button" data-a="kind" data-id="' + id + '" aria-pressed="' + (id === L.kind) + '">' + text + '</button>'; };
+      t.innerHTML = '<div class="apg-kinds">' + kind('in', 'ต้องล็อกอิน') + kind('open', 'ทุกคนที่มีลิงก์') + '</div>' + (!open ? btn('sharein', 'link', 'คัดลอกลิงก์', true) : L.url ? '<input class="feat-input lk" readonly aria-label="ลิงก์อัลบั้ม" value="' + esc(L.url) + '" data-no-i18n>' + btn('copyopen', 'copy', 'คัดลอกลิงก์', true) + (S.manage ? btn('private', 'lock', 'ปิดลิงก์สาธารณะ', false, L.busy) : '') : btn('public', 'globe', L.busy ? 'กำลังสร้างลิงก์…' : 'เปิดลิงก์สาธารณะ', true, L.busy)) + btn('unshare', 'xmark', 'ปิด') +
+        '<small>' + (!open ? 'ผู้เปิดลิงก์ต้องล็อกอินก่อน' : L.url ? 'ใครมีลิงก์นี้ก็ดูและบันทึกรูปในอัลบั้มนี้ได้ ไม่ต้องล็อกอิน' : 'คนนอกจะดูและบันทึกรูปในอัลบั้มนี้ได้โดยไม่ต้องล็อกอิน ปิดลิงก์ได้ทุกเมื่อ') + '</small>'; return;
+    }
+    t.innerHTML = '<span>' + pics(p.more && p.count > p.photos.length ? p.count : p.photos.length, p.more && (p.countMore || !p.count)) + (a.downloads ? ' · <span>ดาวน์โหลดแล้ว</span> ' + pics(a.downloads) : '') + '</span>' + btn('share', 'share-nodes', 'แชร์อัลบั้ม', false, S.sharing) + btn('pick', 'circle-check', 'เลือกรูป') + (S.manage ? btn('coverhelp', 'image', 'เปลี่ยนรูปปก') : '') + btn('getall', 'download', 'ดาวน์โหลดทั้งหมด', true, S.reading);
+  }
+  function marks() { var g = document.querySelector('#apgBody .apg-grid'); if (g) { g.classList.toggle('picking', S.picking); g.querySelectorAll('.apg-tile[data-a]').forEach(function (t) { if (S.picking) t.setAttribute('aria-pressed', String(!!S.picked[S.photos[+t.dataset.i][1]])); else t.removeAttribute('aria-pressed'); }); } tools(); }
+  /** Reads the parts that are still missing, then chooses every picture of the album. */
+  function pickAll(then) {
+    var a = S.cur, p = part(a.id); S.picking = S.reading = true; marks();
+    (function step() {
+      if (S.cur !== a || !S.picking) { S.reading = false; return; }
+      if (p.busy) return void setTimeout(step, 200);
+      if (p.more && !p.error) return fetchPart(a, step);
+      S.reading = false; if (S.more) S.more();
+      if (p.error) { showToast(p.error, 'error'); p.error = ''; return marks(); }
+      p.photos.forEach(function (x) { S.picked[x[1]] = true; }); marks(); if (then) then();
+    })();
+  }
+  function stopJob() { if (S.job) { S.job.stopped = true; S.job = null; } }
+  /** The originals come through the server, four at a time, because Google does not let another page read the files. */
+  var MAX_BYTES = 150 * 1048576, MOBILE = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches && navigator.canShare);
+  function download(photos, single) {
+    if (S.job || !photos.length) return;
+    var a = S.cur, gen = part(a.id).gen, used = {}, wait = photos.slice(), alone = [], j = S.job = { id: a.id, title: a.title, total: photos.length, done: 0, bytes: 0, got: [], single: !!single, running: 0 };
+    var save = function (p, f) {
+      var raw = atob(f.data), b = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i);
+      var name = String(f.name || 'photo').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 120), dot = (name.match(/\.[a-z0-9]{2,5}$/i) || [''])[0], stem = dot ? name.slice(0, -dot.length) : name, out;
+      dot = dot || '.' + (f.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg'); out = stem + dot; for (var k = 2; used[out.toLowerCase()]; k++) out = stem + ' (' + k + ')' + dot; used[out.toLowerCase()] = 1;
+      j.done++; j.bytes += b.length; j.got.push([p, new File([b], out, { type: f.type })]);
+    };
+    var ask4 = function (list, last) {
+      j.running++;
+      var end = function (files) { j.running--; if (j.stopped) return; list.forEach(function (p) { var f = files[p[1]]; if (f) save(p, f); else if (last) j.done++; else alone.push(p); }); paintJob(); pump(); };
+      featCall('getPhotoFiles', [a.id, list.map(function (p) { return [p[3], p[1]]; }), gen, token()], function (r) { end(r.files); }, function () { end({}); });
+    };
+    var pump = function () {
+      if (j.stopped) return;
+      while (j.running < 2 && (alone.length || wait.length && j.bytes < MAX_BYTES)) { if (alone.length) ask4([alone.shift()], true); else ask4(wait.splice(0, 4), false); }
+      if (!j.running) finish(j);
+    };
+    paintJob(); pump();
+  }
+  function paintJob() { tools(); boxButtons(); }
+  function finish(j) {
+    if (!j.got.length) { stopJob(); paintJob(); return showToast('ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่', 'error'); }
+    j.files = j.got.map(function (g) { return g[1]; });
+    if (MOBILE) return paintJob(); // the phone's own save menu opens only from a tap
+    pack(j).then(function (f) { give(f); saved(j); }).catch(function () { stopJob(); paintJob(); showToast('ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่', 'error'); });
+  }
+  function give(f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
+  function pack(j) {
+    if (j.files.length === 1) return Promise.resolve(j.files[0]);
+    return (window.JSZip ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); })).then(function () {
+      var z = new JSZip(); j.files.forEach(function (f) { z.file(f.name, f); }); return z.generateAsync({ type: 'blob', compression: 'STORE' });
+    }).then(function (b) { return new File([b], (j.title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim() || 'photos') + '.zip', { type: 'application/zip' }); });
+  }
+  function keep() {
+    var j = S.job; if (!j || !j.files) return; var can = false; try { can = j.files.length <= 30 && navigator.canShare({ files: j.files }); } catch (e) {}
+    var plain = function () { pack(j).then(function (f) { give(f); saved(j); }).catch(function () { showToast('ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่', 'error'); }); };
+    if (can) navigator.share({ files: j.files }).then(function () { saved(j); }, function (e) { if (!e || e.name !== 'AbortError') plain(); }); else plain();
+  }
+  /** What was saved is no longer chosen; what is missing stays chosen for another try. */
+  function saved(j) {
+    var left = j.total - j.got.length, a = byId(j.id); if (a) a.downloads = (a.downloads || 0) + j.got.length;
+    featCall('recordPhotoUse', [j.id, j.got.length, token()], function () {}, function () {});
+    j.got.forEach(function (g) { delete S.picked[g[0][1]]; }); if (S.job === j) S.job = null;
+    if (!j.single && !left) S.picking = false; boxButtons(); marks();
+    showToast(left ? 'บางรูปยังไม่ได้ดาวน์โหลด กดดาวน์โหลดอีกครั้งเพื่อรับรูปที่เหลือ' : 'ดาวน์โหลดแล้ว', left ? 'warning' : 'success');
+  }
+  function share() {
+    var a = S.cur; S.sharing = true; tools();
+    var end = function (url) { S.sharing = false; if (S.cur !== a) return; if (!S.manage && !url) { tools(); return shareIn(); } S.link = { id: a.id, kind: 'in', url: url }; tools(); };
+    featCall('getPhotoPublicLink', [a.id, token()], function (r) { end(r.url); }, function () { end(''); });
+  }
+  function shareIn() { $('featCopyLinkBtn').click(); } // the same question, link and shortener as every other page
+  function setPublic(on) {
+    var L = S.link; L.busy = true; tools();
+    featCall('setPhotoPublicLink', [L.id, on, token()], function (r) { L.busy = false; L.url = r.url; tools(); showToast(on ? 'เปิดลิงก์สาธารณะแล้ว' : 'ปิดลิงก์สาธารณะแล้ว ลิงก์เดิมใช้ไม่ได้อีก', 'success'); }, function (m) { L.busy = false; tools(); showToast(m, 'error'); });
+  }
+
+  /** The pictures of these albums one after the other; the next part is asked for when the end comes near. */
+  function photosPage(list) {
+    var body = $('apgBody'), mine = S.page = {}, have = [], k = 0, single = list.length === 1 && S.view === 'album';
+    S.photos = have;
+    body.innerHTML = '<div class="apg-load" role="status"><span></span><u><i></i></u></div><div class="apg-grid"></div><button type="button" class="feat-btn apg-more" data-a="more" hidden><i class="fa-solid fa-rotate"></i> <span>ลองใหม่</span></button><p class="apg-msg" hidden></p>';
+    var bar = body.children[0], grid = body.children[1], again = body.children[2], msg = body.children[3];
+    var add = function (photos) {
+      grid.querySelectorAll('.apg-ghost').forEach(function (g) { g.remove(); });
+      var from = have.length, box = document.createElement('div'); photos.forEach(function (p) { have.push(p); });
+      box.innerHTML = photos.map(function (p, i) { return '<button type="button" class="apg-tile apg-wait" data-a="photo" data-i="' + (from + i) + '" aria-label="ดูรูป">' + img(p, 360) + '</button>'; }).join('');
+      look(box); while (box.firstChild) grid.appendChild(box.firstChild);
+      if (S.box >= 0) boxCount();
+      if (single) marks();
+    };
+    var status = function (loading, end) {
+      var c = single ? part(list[0].id) : null, total = c && !c.countMore && c.count, u = bar.children[1], pct = total ? Math.min(100, Math.round(have.length / total * 100)) : 0;
+      bar.hidden = single && !!end; bar.children[0].innerHTML = end ? pics(have.length) : '<span>' + (loading ? 'กำลังโหลด' : 'โหลดแล้ว') + '</span> <span>' + n(have.length) + (total ? ' / ' + n(total) : '') + '</span> <span>รูป</span>';
+      u.hidden = !!end; u.className = loading && !pct ? 'run' : ''; u.firstChild.style.width = pct ? pct + '%' : '';
+    };
+    var drawn = {};
+    var more = function () {
+      if (S.page !== mine) return;
+      if (!open()) return void (S.paused = more); // goes on when the page is opened again
+      while (k < list.length) {
+        var a = list[k], p = part(a.id), d = drawn[a.id] || 0;
+        if (p.photos.length > d) { drawn[a.id] = p.photos.length; add(p.photos.slice(d)); if (p.more || k < list.length - 1) { status(false); return rewatch(); } }
+        if (!p.more || p.error && !single) { k++; continue; }
+        again.hidden = true; status(true);
+        if (!grid.querySelector('.apg-ghost')) grid.insertAdjacentHTML('beforeend', ghostTiles(have.length ? 6 : 18));
+        if (p.busy) return void setTimeout(more, 300);
+        return fetchPart(a, function () {
+          if (S.page !== mine) return;
+          if (p.error && single) { grid.querySelectorAll('.apg-ghost').forEach(function (g) { g.remove(); }); msg.hidden = false; msg.textContent = p.error; again.hidden = false; again.onclick = function () { msg.hidden = true; more(); }; return status(false); }
+          more();
+        });
+      }
+      grid.querySelectorAll('.apg-ghost').forEach(function (g) { g.remove(); }); status(false, true);
+      var failed = list.some(function (x) { return part(x.id).failed || part(x.id).error; });
+      if (!have.length || failed) { msg.hidden = false; msg.textContent = have.length ? 'บางลิงก์เปิดไม่ได้ รูปจึงอาจไม่ครบ' : failed ? 'เปิดรูปไม่ได้ ลิงก์อาจถูกปิดการแชร์' : 'ยังไม่มีรูปในอัลบั้มนี้'; }
+    };
+    // Watch the last tiles instead of the end of the page, so the next part is there before the person reaches it.
+    var rewatch = function () { var last = grid.lastElementChild; if (last) whenSeen(last, function () { last.apgSeen = null; more(); }); };
+    S.more = more; more();
+  }
+  function go(view, a) {
+    stopJob(); S.picking = S.reading = false; S.picked = {}; S.link = null;
+    if (view === 'album') { if (browse()) S.from = S.view; S.back = scrollY; featCall('recordPhotoUse', [a.id, 0, token()], function () {}, function () {}); }
+    var up = S.view !== view; S.cur = view === 'album' ? a : null; S.view = view; closeBox(); draw();
+    if (up) scrollTo(0, 0);
+  }
+
+  /* ---- add / change ---- */
+  function form() {
+    var e = S.edit || {}, isNew = !e.id, main = !!e.split;
+    $('apgBar').innerHTML = '<button type="button" class="feat-btn" data-a="back"><i class="fa-solid fa-arrow-left"></i> <span>กลับ</span></button><div class="apg-head"><h2 class="apg-t">' + (main ? 'โฟลเดอร์หลัก' : isNew ? 'เพิ่มลิงก์จากภายนอก' : 'แก้ไขอัลบั้ม') + '</h2></div>';
+    $('apgBody').innerHTML = '<section class="feat-card apg-box"><form class="apg-form">' + (main ?
+      '<label><span>ลิงก์โฟลเดอร์ Google Drive</span><input class="feat-input" name="urls" type="url" required maxlength="1000" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="https://drive.google.com/drive/folders/..."><small>ต้องแชร์แบบ "ทุกคนที่มีลิงก์" ก่อน</small><small>ตั้งชื่อโฟลเดอร์ย่อยขึ้นต้นด้วยวันที่ เช่น 2026-12-24 งานปีใหม่ ระบบจะใส่วันที่ให้</small></label>' :
+      '<label><span>ลิงก์ Google Drive หรือ Google Photos</span><textarea class="feat-input" name="urls" required spellcheck="false" autocapitalize="none" placeholder="https://drive.google.com/drive/folders/...&#10;https://photos.app.goo.gl/..."></textarea><small>ต้องแชร์แบบ "ทุกคนที่มีลิงก์" ก่อน</small><small>ใส่หลายลิงก์ได้ บรรทัดละลิงก์ รูปจะรวมอยู่ในอัลบั้มเดียว</small></label>' +
+      '<label><span>ชื่ออัลบั้ม</span><input class="feat-input" name="title" maxlength="120" autocomplete="off"><small>ไม่ใส่ก็ได้ ระบบใช้ชื่อโฟลเดอร์หรืออัลบั้มแทน</small></label><label><span>วันที่จัดกิจกรรม</span><input class="feat-input" type="date" name="date"></label>') +
+      '<label><span>หมวดหมู่</span><input class="feat-input" name="category" maxlength="40" autocomplete="off" list="apgCats"><small>ไม่ใส่ก็ได้ อัลบั้มหมวดเดียวกันจะอยู่รวมกันในหน้าหลัก</small></label><datalist id="apgCats">' + uniq((S.albums || []).map(function (a) { return a.category; })).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist><label class="ck"><input type="checkbox" name="all"><span><span>ให้ทุกคนที่ล็อกอินเห็น</span><small>ไม่ติ๊ก จะเห็นเฉพาะ SUPER ADMIN</small></span></label>' +
+      '<p class="err" role="alert" hidden></p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="feat-btn primary"><i class="fa-solid fa-check"></i> <span>บันทึก</span></button>' + (isNew ? '' : '<button type="button" class="feat-btn danger" data-a="delete"><i class="fa-solid fa-trash"></i> <span>' + (main ? 'เลิกใช้โฟลเดอร์นี้' : 'ลบอัลบั้ม') + '</span></button>') + '</div></form></section>';
+    var f = $('apgBody').querySelector('form'), el = f.elements; el.urls.value = (e.urls || []).join('\n'); if (!main) { el.title.value = e.title || ''; el.date.value = e.date || ''; } el.category.value = e.category || ''; el.all.checked = !e.closed;
+    f.onsubmit = function (ev) {
+      ev.preventDefault(); var b = f.querySelector('.primary'), err = f.querySelector('.err'); err.hidden = true; b.lastChild.textContent = 'กำลังตรวจลิงก์...';
+      featCall('savePhotoAlbum', [{ id: e.id || '', urls: el.urls.value, title: main ? '' : el.title.value, date: main ? '' : el.date.value, category: el.category.value, split: main, closed: !el.all.checked }, token()], function () { showToast('บันทึกอัลบั้มแล้ว', 'success'); reread(); },
+        function (m) { b.lastChild.textContent = 'บันทึก'; err.textContent = m; err.hidden = false; }, b);
+    };
+  }
+  function reread() { S.round++; S.parts = {}; S.cards = {}; S.albums = null; S.edit = null; S.cur = null; S.view = 'home'; $('apgSlides').dataset.key = ''; if (window.aceFastCache && aceFastCache.fresh) aceFastCache.fresh(); load(); }
+
+  /* ---- one picture, full screen ---- */
+  var box = document.createElement('div'); box.id = 'apgBox'; box.hidden = true; box.setAttribute('aria-label', 'ดูรูป'); box.setAttribute('aria-modal', 'true');
+  box.innerHTML = '<div class="pic"></div><div class="bar"><span></span><button type="button" data-b="cover"></button><button type="button" data-b="save"></button><button type="button" data-b="x" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button></div><button type="button" class="pv" data-b="-1" aria-label="รูปก่อนหน้า"><i class="fa-solid fa-chevron-left"></i></button><button type="button" class="nx" data-b="1" aria-label="รูปถัดไป"><i class="fa-solid fa-chevron-right"></i></button>';
+  document.body.appendChild(box);
+  function boxButtons() {
+    if (S.box < 0) return;
+    var p = S.photos[S.box], one = S.view === 'album', j = S.job, c = box.querySelector('[data-b=cover]'), v = box.querySelector('[data-b=save]'), mine = j && j.single && j.photo === p;
+    c.hidden = !one || !S.manage; c.disabled = !!S.covering; c.textContent = S.covering ? 'กำลังบันทึก…' : S.cur && S.cur.pinned && S.cur.cover && S.cur.cover[1] === p[1] ? 'ยกเลิกปก' : 'ตั้งเป็นปก';
+    v.disabled = !!j && !(mine && j.files); v.textContent = mine ? (j.files ? 'บันทึกลงเครื่อง' : 'กำลังดาวน์โหลด…') : 'ดาวน์โหลด';
+  }
+  function saveOne() {
+    var p = S.photos[S.box]; if (S.job) return keep();
+    if (S.view === 'album') { download([p], true); if (S.job) S.job.photo = p; return boxButtons(); }
+    window.open(p[0] === 'd' ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(p[1]) : 'https://lh3.googleusercontent.com/' + encodeURI(p[1]) + '=d', '_blank', 'noopener');
+  }
+  function setCover() {
+    var a = S.cur, p = S.photos[S.box], off = a.pinned && a.cover && a.cover[1] === p[1]; if (S.covering) return; S.covering = true; boxButtons();
+    featCall('setPhotoCover', [a.id, p[3], part(a.id).gen, off ? '' : p[1], token()], function (r) { S.covering = false; a.cover = r.cover; a.pinned = r.pinned; if (S.cur === a) slides(); boxButtons(); showToast(off ? 'ใช้รูปปกอัตโนมัติแล้ว' : 'ตั้งรูปปกแล้ว', 'success'); }, function (m) { S.covering = false; boxButtons(); showToast(m, 'error'); });
+  }
+  function boxCount() { box.querySelector('.bar span').textContent = n(S.box + 1) + ' / ' + n(S.photos.length); }
+  function show(i) {
+    if (!S.photos || i < 0 || i >= S.photos.length) return;
+    var p = S.photos[i], pic = box.firstChild, first = S.box < 0; S.box = i; box.hidden = false; document.documentElement.style.overflow = 'hidden';
+    pic.innerHTML = ''; boxCount(); boxButtons();
+    // The small picture is already here: show it until the large one has arrived.
+    var small = new Image(), big = new Image(), sp = document.createElement('div'); small.className = 's'; sp.className = 'sp'; [small, big].forEach(function (x) { x.referrerPolicy = 'no-referrer'; x.alt = ''; }); big.alt = p[2] || '';
+    small.src = src(p, 360); pic.appendChild(small); pic.appendChild(sp);
+    big.onload = function () { if (S.box !== i) return; pic.innerHTML = ''; pic.appendChild(big); var q = S.photos[i + 1]; if (q) { var w = new Image(); w.referrerPolicy = 'no-referrer'; w.src = src(q, 1600); } };
+    big.onerror = function () { if (S.box !== i) return; if (p[0] === 'd' && !big.dataset.again) { big.dataset.again = 1; big.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(p[1]) + '&sz=w1600'; return; } pic.innerHTML = '<div class="no">เปิดรูปนี้ไม่ได้</div>'; };
+    big.src = src(p, 1600);
+    if (first) box.querySelector('[data-b=x]').focus();
+    if (i > S.photos.length - 6 && S.more) S.more();
+  }
+  function closeBox() { if (S.box < 0) return; var t = document.querySelector('#apgBody [data-i="' + S.box + '"]'); S.box = -1; box.hidden = true; box.firstChild.innerHTML = ''; document.documentElement.style.overflow = ''; if (t) { t.scrollIntoView({ block: 'nearest' }); t.focus({ preventScroll: true }); } }
+  box.addEventListener('click', function (e) { var b = e.target.closest('[data-b]'); if (b) { if (b.dataset.b === 'x') closeBox(); else if (b.dataset.b === 'save') saveOne(); else if (b.dataset.b === 'cover') setCover(); else show(S.box + +b.dataset.b); } });
+  document.addEventListener('keydown', function (e) {
+    if (S.box < 0) return;
+    if (e.key === 'Escape') closeBox(); else if (e.key === 'ArrowLeft') show(S.box - 1); else if (e.key === 'ArrowRight') show(S.box + 1);
+    else if (e.key === 'Tab') { var l = [].filter.call(box.querySelectorAll('button'), function (x) { return x.offsetWidth && !x.disabled; }), i = l.indexOf(document.activeElement); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  var x0 = null;
+  box.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  box.addEventListener('touchend', function (e) { if (x0 === null || window.visualViewport && visualViewport.scale > 1.05) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 45) show(S.box + (dx < 0 ? 1 : -1)); });
+
+  /* ---- page, menu, clicks ---- */
+  var page = document.createElement('div'); page.id = PAGE; page.className = 'hidden ace-av-skip';
+  page.innerHTML = '<div class="apg-hero" id="apgHero"><div id="apgSlides"></div><div class="apg-head0" id="apgHead"></div><div id="apgTop"></div></div><div class="apg-nav" id="apgNav" hidden></div><div class="apg-bar" id="apgBar" hidden></div><div class="apg-tools" id="apgTools" hidden></div><div id="apgBody"></div>';
+  $('mainAppContent').appendChild(page);
+  page.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, id = b.dataset.id;
+    if (a === 'open') { var x = byId(id); if (x) go('album', x); }
+    else if (a === 'photo') { var ph = S.photos[+b.dataset.i]; if (!S.picking) show(+b.dataset.i); else if (!S.job && !S.reading) { if (S.picked[ph[1]]) delete S.picked[ph[1]]; else S.picked[ph[1]] = true; b.setAttribute('aria-pressed', String(!!S.picked[ph[1]])); tools(); } }
+    else if (a === 'tab') { if (id === 'home') S.q = ''; go(id); }
+    else if (a === 'cat') { S.q = S.year = S.month = ''; S.cat = id; go('albums'); }
+    else if (a === 'pick') { S.picking = true; S.picked = {}; marks(); } else if (a === 'unpick') { S.picking = S.reading = false; S.picked = {}; marks(); }
+    else if (a === 'pickall') pickAll(); else if (a === 'getall') pickAll(function () { download(chosen()); }); else if (a === 'getpicked') download(chosen());
+    else if (a === 'stop') { stopJob(); paintJob(); } else if (a === 'keep') keep();
+    else if (a === 'coverhelp') showToast('แตะรูปที่ต้องการ แล้วกด "ตั้งเป็นปก"', 'info');
+    else if (a === 'kind') { S.link.kind = id; tools(); } else if (a === 'unshare') { S.link = null; tools(); }
+    else if (a === 'public' || a === 'private') setPublic(a === 'public'); else if (a === 'copyopen') featCopyText(S.link.url);
+    else if (a === 'back') { if (S.view === 'album') { var y = S.back; go(S.from); scrollTo(0, y); } else go(S.view === 'edit' ? 'manage' : 'home'); }
+    else if (a === 'share') share(); else if (a === 'sharein') shareIn();
+    else if (a === 'manage') go('manage');
+    else if (a === 'add') { S.edit = id === 'main' ? { split: true } : null; go('edit'); }
+    else if (a === 'edit') { S.edit = S.sources.filter(function (s) { return s.id === id; })[0] || null; go('edit'); }
+    else if (a === 'retry') { S.error = ''; load(); }
+    else if (a === 'refresh') featCall('refreshPhotoGallery', [token()], function () { showToast('กำลังดึงรูปล่าสุด', 'success'); reread(); }, null, b);
+    else if (a === 'delete') { if (S.edit && confirm('ลบอัลบั้มนี้ออกจากคลังรูปภาพ? รูปใน Google ยังอยู่ครบ')) featCall('deletePhotoAlbum', [S.edit.id, token()], function () { showToast('ลบอัลบั้มแล้ว', 'success'); reread(); }, null, b); }
+    else if (a === 'hold') hold(!held); else if (a === 'prev') slide(-1); else if (a === 'next') slide(1);
+  });
+  var typing = 0;
+  page.addEventListener('input', function (e) { if (e.target.id === 'apgQ') { S.q = e.target.value.trim(); clearTimeout(typing); typing = setTimeout(function () { if (S.albums && S.view === 'albums') albums(); }, 180); } });
+  page.addEventListener('submit', function (e) { if (!e.target.classList.contains('apg-find')) return; e.preventDefault(); S.q = $('apgQ').value.trim(); if (S.view !== 'albums') { S.cat = S.year = S.month = ''; go('albums'); } $('apgQ').blur(); });
+  page.addEventListener('change', function (e) { if (e.target.id === 'apgCat') S.cat = e.target.value; else if (e.target.id === 'apgYear') S.year = e.target.value; else if (e.target.id === 'apgMonth') S.month = e.target.value; else return; if (S.albums) albums(); });
+  document.addEventListener('visibilitychange', function () { if (open()) { next(); ask(); play(); if (S.paused) { var f = S.paused; S.paused = null; f(); } } });
+
+  /** Name of the page for a share link: the open album, or nothing. Letters only, so the desktop and Android apps pass it on. */
+  window.aceSharePageId = function () { return S.view === 'album' && S.cur && open() ? 'photoAlbum' + S.cur.key : ''; };
+  window.acePhotoGallery = { open: function (key) { S.wanted = key; S.sure = false; if (S.albums && S.who === token()) openWanted(); }, state: S, waiting: function () { return [line.length, busy]; } };
+  FEAT_PAGES.photoGallery = { btn: 'navBtnPhotoGallery', page: PAGE, roles: ['SUPER_ADMIN', 'ADMIN', 'OP', 'VJ'], load: load };
+  var after = $('navBtnMcSchedule'), nav = after.cloneNode(false); nav.id = 'navBtnPhotoGallery'; nav.classList.add('hidden');
+  ['aria-current', 'title', 'aria-label'].forEach(function (k) { nav.removeAttribute(k); });
+  nav.setAttribute('onclick', "switchNavPage('photoGallery')"); nav.innerHTML = '<i class="fa-solid fa-images text-base"></i><span>คลังรูปภาพ</span>';
+  after.parentNode.insertBefore(nav, after.nextSibling);
+  try { if (loggedUserInfo && loggedUserInfo.role) featApplyRole(loggedUserInfo.role); } catch (e) {}
+})();
+</script>
