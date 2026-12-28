@@ -1,0 +1,206 @@
+{
+"คลังรูปภาพ": [
+"Photo gallery",
+"图片库"
+],
+"อัลบั้ม": [
+"Albums",
+"相册"
+],
+"รูปภาพทั้งหมด": [
+"All photos",
+"全部图片"
+],
+"ค้นหาชื่ออัลบั้ม": [
+"Search albums",
+"搜索相册"
+],
+"ทุกหมวดหมู่": [
+"All categories",
+"全部分类"
+],
+"ทุกปี": [
+"All years",
+"全部年份"
+],
+"จัดการอัลบั้ม": [
+"Manage albums",
+"管理相册"
+],
+"เพิ่มอัลบั้ม": [
+"Add album",
+"添加相册"
+],
+"แก้ไขอัลบั้ม": [
+"Edit album",
+"修改相册"
+],
+"ดึงรูปล่าสุด": [
+"Get latest photos",
+"获取最新图片"
+],
+"กำลังดึงรูปล่าสุด": [
+"Getting the latest photos",
+"正在获取最新图片"
+],
+"แชร์อัลบั้ม": [
+"Share album",
+"分享相册"
+],
+"รูป": [
+"photos",
+"张图片"
+],
+"ลิงก์": [
+"links",
+"个链接"
+],
+"กำลังโหลด": [
+"Loading",
+"正在加载"
+],
+"โหลดแล้ว": [
+"Loaded",
+"已加载"
+],
+"ลองใหม่": [
+"Try again",
+"重试"
+],
+"กลับ": [
+"Back",
+"返回"
+],
+"จัดการ": [
+"Manage",
+"管理"
+],
+"ดูรูป": [
+"View photo",
+"查看图片"
+],
+"ดาวน์โหลด": [
+"Download",
+"下载"
+],
+"เปิดรูปนี้ไม่ได้": [
+"This photo cannot be opened",
+"无法打开此图片"
+],
+"ยังไม่มีรูป": [
+"No photos yet",
+"暂无图片"
+],
+"ยังไม่มีรูปภาพ": [
+"No photos yet",
+"暂无图片"
+],
+"ยังไม่มีรูปในอัลบั้มนี้": [
+"No photos in this album yet",
+"此相册暂无图片"
+],
+"ยังไม่มีอัลบั้ม": [
+"No albums yet",
+"暂无相册"
+],
+"ยังไม่มีอัลบั้ม กด \"เพิ่มอัลบั้ม\" แล้ววางลิงก์ Google Drive หรือ Google Photos": [
+"No albums yet. Press \"Add album\" and paste a Google Drive or Google Photos link",
+"暂无相册。点击“添加相册”，粘贴 Google Drive 或 Google Photos 链接"
+],
+"ไม่พบอัลบั้มที่ค้นหา": [
+"No matching albums",
+"未找到相册"
+],
+"ไม่พบอัลบั้มที่แชร์มา อาจถูกลบไปแล้ว": [
+"The shared album was not found. It may have been removed",
+"未找到分享的相册，可能已被删除"
+],
+"ไม่พบอัลบั้มนี้ อาจถูกลบไปแล้ว": [
+"Album not found. It may have been removed",
+"未找到相册，可能已被删除"
+],
+"แยกตามโฟลเดอร์ย่อย": [
+"One album per subfolder",
+"按子文件夹分相册"
+],
+"บางลิงก์เปิดไม่ได้ รูปจึงอาจไม่ครบ": [
+"Some links could not be opened, so photos may be missing",
+"部分链接无法打开，图片可能不完整"
+],
+"เปิดรูปไม่ได้ ลิงก์อาจถูกปิดการแชร์": [
+"Photos cannot be opened. Sharing may be turned off",
+"无法打开图片，链接可能已关闭分享"
+],
+"เปิดรูปในอัลบั้มนี้ไม่ได้ ลิงก์อาจถูกปิดการแชร์": [
+"This album cannot be opened. Sharing may be turned off",
+"无法打开此相册，链接可能已关闭分享"
+],
+"ลิงก์ Google Drive หรือ Google Photos": [
+"Google Drive or Google Photos link",
+"Google Drive 或 Google Photos 链接"
+],
+"ตั้งการแชร์เป็น \"ทุกคนที่มีลิงก์\" ก่อน ใส่ได้หลายลิงก์ บรรทัดละลิงก์": [
+"Set sharing to \"Anyone with the link\" first. Several links are fine, one per line",
+"请先将共享设为“知道链接的任何人”。可输入多个链接，每行一个"
+],
+"แยกโฟลเดอร์ย่อยเป็นคนละอัลบั้ม": [
+"Make each subfolder its own album",
+"每个子文件夹作为一个相册"
+],
+"ใช้กับโฟลเดอร์ Google Drive เพิ่มโฟลเดอร์ย่อยใน Drive แล้วขึ้นเป็นอัลบั้มใหม่ที่นี่เอง ตั้งชื่อขึ้นต้นด้วยวันที่ได้ เช่น 2026-12-24 งานปีใหม่": [
+"For Google Drive folders. A new subfolder in Drive becomes a new album here. Names may start with a date, such as 2026-12-24 New year party",
+"适用于 Google Drive 文件夹。在 Drive 新建子文件夹后会自动成为新相册。名称可以日期开头，如 2026-12-24 新年活动"
+],
+"ชื่ออัลบั้ม": [
+"Album name",
+"相册名称"
+],
+"เว้นว่างไว้ ระบบจะใช้ชื่อจาก Google": [
+"Leave empty to use the name from Google",
+"留空则使用 Google 中的名称"
+],
+"หมวดหมู่": [
+"Category",
+"分类"
+],
+"ลบอัลบั้ม": [
+"Delete album",
+"删除相册"
+],
+"กำลังตรวจลิงก์...": [
+"Checking links...",
+"正在检查链接..."
+],
+"บันทึกอัลบั้มแล้ว": [
+"Album saved",
+"相册已保存"
+],
+"ลบอัลบั้มแล้ว": [
+"Album deleted",
+"相册已删除"
+],
+"เล่นภาพเลื่อน": [
+"Play slideshow",
+"播放幻灯片"
+],
+"หยุดภาพเลื่อน": [
+"Pause slideshow",
+"暂停幻灯片"
+],
+"ภาพก่อนหน้า": [
+"Previous slide",
+"上一张"
+],
+"ภาพถัดไป": [
+"Next slide",
+"下一张"
+],
+"รูปก่อนหน้า": [
+"Previous photo",
+"上一张图片"
+],
+"รูปถัดไป": [
+"Next photo",
+"下一张图片"
+]
+}
