@@ -21,11 +21,16 @@ module.exports = (c, data) => {
       const a = data.albums[url];
       return res(200, "<script>AF_initDataCallback({key: 'ds:0', data:[1], sideChannel: {}});</script><script>AF_initDataCallback({key: 'ds:1', data:" + JSON.stringify([null, items(a, 0), a.photos > 300 ? 't300' : '', [a.id, a.title]]) + ', sideChannel: {}});</script><a href="https://photos.google.com/share/' + a.id + '?key=KEY1">');
     }
+    if (/^https:\/\/(drive\.usercontent\.google\.com\/download|lh3\.googleusercontent\.com\/.+=d$)/.test(url)) {
+      const bad = data.noDownload && url.includes(data.noDownload), type = bad ? 'text/html' : 'image/jpeg';
+      return Object.assign(res(200, ''), { getBlob: () => ({ getContentType: () => type, getName: () => 'photo.jpg', getBytes: () => Array.from(Buffer.from('JPEG ' + url)) }) });
+    }
     return res(404, '');
   };
   c.UrlFetchApp = { fetch: (u, o) => answer(u, o || {}), fetchAll: (l) => l.map((q) => answer(q.url, q)) };
   c.Utilities.formatDate = (d, _z, f) => (f === 'yyyy-MM-dd' ? new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10) : new Date(d.getTime() + 7 * 3600e3).toISOString().replace('T', ' ').slice(0, 19));
   c.Utilities.computeDigest = (_a, t) => Array.from(new Int8Array(crypto.createHash('sha256').update(String(t)).digest())); // Apps Script gives signed bytes
+  c.Utilities.base64Encode = (v) => Buffer.from(v).toString('base64');
   c.Utilities.base64EncodeWebSafe = (v) => Buffer.from(v).toString('base64url');
   // The in-memory sheets of the harness only read; the gallery also writes.
   const ss = c.SpreadsheetApp.openById(), fix = (sh, name) => {

@@ -9,9 +9,12 @@
  * Pictures are read in parts of about PG_PART_. A part remembers where the next one starts (script cache).
  */
 var PG_SHEET_ = 'Photo_Gallery';
-var PG_HEAD_ = ['ID', 'Title', 'Date', 'Category', 'Links', 'Subfolders', 'Updated By', 'Updated At'];
+var PG_HEAD_ = ['ID', 'Title', 'Date', 'Category', 'Links', 'Subfolders', 'Updated By', 'Updated At', 'Seen By'];
 var PG_CARD_SHEET_ = 'Photo_Gallery_Cards';
-var PG_CARD_HEAD_ = ['Album', 'Cover', 'Photos', 'More', 'Checked At'];
+var PG_CARD_HEAD_ = ['Album', 'Cover', 'Photos', 'More', 'Checked At', 'Views', 'Downloads', 'Pinned Cover'];
+var PG_PUBLIC_SHEET_ = 'Photo_Gallery_Public';
+var PG_PUBLIC_HEAD_ = ['Token', 'Album', 'Short Link', 'Opened By', 'Opened At'];
+var PG_MAX_FILE_ = 25 * 1024 * 1024; // an answer of Apps Script holds about 50 MB, and base64 adds a third
 var PG_PART_ = 60;
 var PG_FRESH_S_ = 1800; // the first part and the list of subfolders are read again after 30 minutes
 var PG_KEEP_S_ = 21600;
@@ -199,13 +202,14 @@ function pgSheetRows_(name, width) {
 }
 function pgSheet_(name, head) {
   var ss = openAppSpreadsheet_(), sheet = ss.getSheetByName(name);
-  if (!sheet) { sheet = ss.insertSheet(name); sheet.getRange(1, 1, 1, head.length).setValues([head]); }
+  if (!sheet) { sheet = ss.insertSheet(name); }
+  if (sheet.getLastRow() < 1 || !pgText_(sheet.getRange(1, head.length).getValue())) sheet.getRange(1, 1, 1, head.length).setValues([head]); // also sheets made before a column was added
   return sheet;
 }
 function pgRowOf_(rows, id) { for (var i = 0; i < rows.length; i++) if (pgText_(rows[i][0]) === id) return i + 2; return 0; }
 function pgSources_() {
   return pgSheetRows_(PG_SHEET_, PG_HEAD_.length).filter(function (r) { return pgText_(r[0]); }).map(function (r) {
-    return { id: pgText_(r[0]), title: pgSaved_(r[1]), date: pgDate_(r[2]), category: pgSaved_(r[3]), urls: pgText_(r[4]).split(/\s+/).filter(Boolean), split: pgText_(r[5]).toUpperCase() === 'TRUE' };
+    return { id: pgText_(r[0]), title: pgSaved_(r[1]), date: pgDate_(r[2]), category: pgSaved_(r[3]), urls: pgText_(r[4]).split(/\s+/).filter(Boolean), split: pgText_(r[5]).toUpperCase() === 'TRUE', closed: pgText_(r[8]) === 'SUPER_ADMIN' };
   });
 }
 /** Subfolders of the main folders, each one an album: { sourceId: [[id, name, link]] }. */
@@ -234,9 +238,9 @@ function pgSubfolders_(sources) {
 function pgShareKey_(id) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'album|' + id).slice(0, 20).map(function (b) { return String.fromCharCode(97 + (b & 255) % 26); }).join('');
 }
-/** Every album, newest first; undated ones last. links stay on the server. */
-function pgAlbums_() {
-  var sources = pgSources_(), subs = pgSubfolders_(sources), out = [];
+/** Every album this user may see, newest first; undated ones last. links stay on the server. */
+function pgAlbums_(user) {
+  var all = featIsSuper_(user), sources = pgSources_().filter(function (s) { return all || !s.closed; }), subs = pgSubfolders_(sources), out = [];
   sources.forEach(function (s) {
     if (!s.split) return void out.push({ id: s.id, title: s.title, date: s.date, category: s.category, links: s.urls.map(pgParseLink_).filter(Boolean) });
     subs[s.id].forEach(function (f) {
@@ -246,9 +250,9 @@ function pgAlbums_() {
   });
   return out.map(function (a, i) { return [a, i]; }).sort(function (a, b) { return b[0].date.localeCompare(a[0].date) || b[1] - a[1]; }).map(function (x) { return x[0]; });
 }
-function pgFind_(id) {
+function pgFind_(id, user) {
   id = pgText_(id);
-  var a = pgAlbums_().filter(function (x) { return x.id === id; })[0];
+  var a = pgAlbums_(user).filter(function (x) { return x.id === id; })[0];
   if (!a) throw new Error('ไม่พบอัลบั้มนี้ อาจถูกลบไปแล้ว');
   return a;
 }
@@ -265,6 +269,13 @@ function pgSaveCards_(cards) {
     });
   } catch (e) { console.warn('Photo gallery cards: ' + e); } finally { lock.releaseLock(); }
 }
+/** Change one value of a card row: column 6 views, 7 downloads, 8 chosen cover. */
+function pgEditCard_(id, column, change) {
+  var sheet = pgSheet_(PG_CARD_SHEET_, PG_CARD_HEAD_), rows = pgSheetRows_(PG_CARD_SHEET_, PG_CARD_HEAD_.length), at = pgRowOf_(rows, id);
+  if (!at) { at = rows.length + 2; sheet.getRange(at, 1, 1, 5).setValues([[id, '', 0, 0, 0]]); }
+  sheet.getRange(at, column, 1, 1).setValues([[change(rows[at - 2] ? rows[at - 2][column - 1] : '')]]);
+}
+function pgCoverOf_(value) { var m = pgText_(value).match(/^([dp]):(.+)$/); return m ? [m[1], m[2]] : null; }
 function pgCardOf_(part) { var n = pgCount_(part); return { cover: part.photos[0] ? part.photos[0].slice(0, 2) : null, count: n.count, more: n.more }; }
 
 /* ---- called by the page ---- */
@@ -273,10 +284,10 @@ function getPhotoGallery(sessionToken) {
   return featRun_(sessionToken, function () {
     var user = requireRole_(sessionToken, 'SESSION'), cards = {}, manage = featIsSuper_(user);
     pgSheetRows_(PG_CARD_SHEET_, PG_CARD_HEAD_.length).forEach(function (r) { cards[pgText_(r[0])] = r; });
-    var out = { success: true, canManage: manage, albums: pgAlbums_().map(function (a) {
-      var r = cards[a.id], cover = r && pgText_(r[1]).match(/^([dp]):(.+)$/);
-      return { id: a.id, key: pgShareKey_(a.id), title: a.title, date: a.date, category: a.category, cover: cover ? [cover[1], cover[2]] : null,
-        count: r ? Number(r[2]) || 0 : null, more: !!r && Number(r[3]) === 1, stale: !r || Date.now() - Number(r[4]) > PG_FRESH_S_ * 1000 };
+    var out = { success: true, canManage: manage, albums: pgAlbums_(user).map(function (a) {
+      var r = cards[a.id], pinned = r && pgCoverOf_(r[7]), known = !!r && (Number(r[4]) > 0 || !!pgText_(r[1]));
+      return { id: a.id, key: pgShareKey_(a.id), title: a.title, date: a.date, category: a.category, cover: pinned || (r ? pgCoverOf_(r[1]) : null), pinned: !!pinned,
+        views: r ? Number(r[5]) || 0 : 0, downloads: r ? Number(r[6]) || 0 : 0, count: known ? Number(r[2]) || 0 : null, more: !!r && Number(r[3]) === 1, stale: !r || Date.now() - Number(r[4]) > PG_FRESH_S_ * 1000 };
     }) };
     if (manage) out.sources = pgSources_();
     return out;
@@ -286,10 +297,10 @@ function getPhotoGallery(sessionToken) {
 /** One part of an album's pictures: [kind, id, name], kind d = Drive, p = Google Photos. */
 function getPhotoPart(albumId, n, gen, sessionToken) {
   return featRun_(sessionToken, function () {
-    requireRole_(sessionToken, 'SESSION');
+    var user = requireRole_(sessionToken, 'SESSION');
     n = Math.floor(Number(n) || 0);
     if (n < 0 || n > PG_MAX_PART_) throw new Error('ไม่พบรูปชุดนี้');
-    var album = pgFind_(albumId), part = pgPart_(album, n, gen), card = pgCardOf_(part);
+    var album = pgFind_(albumId, user), part = pgPart_(album, n, gen), card = pgCardOf_(part);
     if (!part.photos.length && part.failed && !n) throw new Error('เปิดรูปในอัลบั้มนี้ไม่ได้ ลิงก์อาจถูกปิดการแชร์');
     return { success: true, gen: part.gen, photos: part.photos, failed: part.failed, more: part.more, count: card.count, countMore: card.more };
   });
@@ -298,8 +309,8 @@ function getPhotoPart(albumId, n, gen, sessionToken) {
 /** Covers and numbers of up to 4 albums. */
 function getPhotoCards(albumIds, sessionToken) {
   return featRun_(sessionToken, function () {
-    requireRole_(sessionToken, 'SESSION');
-    var ids = (Array.isArray(albumIds) ? albumIds : []).slice(0, 4).map(pgText_), cards = {}, save = {}, all = pgAlbums_().filter(function (a) { return ids.indexOf(a.id) >= 0; });
+    var user = requireRole_(sessionToken, 'SESSION');
+    var ids = (Array.isArray(albumIds) ? albumIds : []).slice(0, 4).map(pgText_), cards = {}, save = {}, all = pgAlbums_(user).filter(function (a) { return ids.indexOf(a.id) >= 0; });
     try { pgFolderMany_([].concat.apply([], all.map(function (a) { return a.links.filter(function (l) { return l.kind === 'folder'; }); }))); } catch (e) {}
     all.forEach(function (a) {
       var part = pgPart_(a, 0, '');
@@ -311,7 +322,7 @@ function getPhotoCards(albumIds, sessionToken) {
   });
 }
 
-/** Add or change an album. input: { id, urls: text, title, date, category, split } */
+/** Add or change an album. input: { id, urls: text, title, date, category, split, closed } closed = only the super admin sees it */
 function savePhotoAlbum(input, sessionToken) {
   return featRun_(sessionToken, function () {
     var actor = requireRole_(sessionToken, 'SUPER_ADMIN');
@@ -337,11 +348,12 @@ function savePhotoAlbum(input, sessionToken) {
       var sheet = pgSheet_(PG_SHEET_, PG_HEAD_), rows = pgSheetRows_(PG_SHEET_, PG_HEAD_.length), id = pgText_(input.id), at = id ? pgRowOf_(rows, id) : 0;
       if (id && !at) throw new Error('ไม่พบอัลบั้มนี้ อาจถูกลบไปแล้ว');
       if (!at && rows.length >= 500) throw new Error('เพิ่มได้สูงสุด 500 รายการ');
+      if (split && pgSources_().some(function (s) { return s.split && s.id !== id; })) throw new Error('ตั้งโฟลเดอร์หลักไว้แล้ว ให้แก้ที่โฟลเดอร์หลักเดิม');
       if (!id) id = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
       if (/^\d+$/.test(id) || /^\d+e\d+$/i.test(id)) id = 'a' + id.slice(1); // a sheet would turn it into a number
       var range = sheet.getRange(at || sheet.getLastRow() + 1, 1, 1, PG_HEAD_.length);
       range.setNumberFormat('@');
-      range.setValues([[id, sheetText_(title), date, sheetText_(pgText_(input.category).slice(0, 40)), urls.join('\n'), split ? 'TRUE' : '', sheetText_(actor.username || actor.name || ''), new Date().toISOString()]]);
+      range.setValues([[id, sheetText_(title), date, sheetText_(pgText_(input.category).slice(0, 40)), urls.join('\n'), split ? 'TRUE' : '', sheetText_(actor.username || actor.name || ''), new Date().toISOString(), input.closed === true ? 'SUPER_ADMIN' : '']]);
       pgForget_([id]);
       featAudit_(at ? 'PHOTO_ALBUM_UPDATE' : 'PHOTO_ALBUM_ADD', actor, PG_SHEET_, title);
       return { success: true, id: id, title: title };
@@ -362,13 +374,110 @@ function deletePhotoAlbum(id, sessionToken) {
     });
   });
 }
+/** Counts one view per person, album and 30 minutes, or n downloaded pictures. Only decoration: skipped when another save is running. */
+function recordPhotoUse(albumId, downloads, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION'), a = pgFind_(albumId, user), n = Math.min(Math.max(Math.floor(Number(downloads) || 0), 0), 500);
+    if (!n) {
+      var cache = CacheService.getScriptCache(), key = 'pg1_view_' + pgHash_((user.username || user.name) + '|' + a.id);
+      if (cache.get(key)) return { success: true };
+      cache.put(key, '1', 1800);
+    }
+    var lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return { success: true };
+    try { pgEditCard_(a.id, n ? 7 : 6, function (v) { return (Number(v) || 0) + (n || 1); }); } finally { lock.releaseLock(); }
+    return { success: true };
+  });
+}
+
+/** The picture of this album that has this id, or null: nobody can ask for a file that is not in the album. */
+function pgPhotoIn_(album, n, gen, photoId) {
+  n = Math.floor(Number(n) || 0); if (n < 0 || n > PG_MAX_PART_) return null;
+  return pgPart_(album, n, gen).photos.filter(function (p) { return p[1] === String(photoId); })[0] || null;
+}
+/** Use a picture as the cover; an empty photoId goes back to the first picture. */
+function setPhotoCover(albumId, n, gen, photoId, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var actor = requireRole_(sessionToken, 'SUPER_ADMIN'), a = pgFind_(albumId, actor), p = photoId ? pgPhotoIn_(a, n, gen, photoId) : null;
+    if (photoId && !p) throw new Error('ไม่พบรูปนี้ อาจถูกลบไปแล้ว');
+    return featWithLock_(function () {
+      pgEditCard_(a.id, 8, function () { return p ? p[0] + ':' + p[1] : ''; });
+      featAudit_(p ? 'PHOTO_COVER_SET' : 'PHOTO_COVER_AUTO', actor, PG_CARD_SHEET_, a.title);
+      var rows = pgSheetRows_(PG_CARD_SHEET_, PG_CARD_HEAD_.length), at = pgRowOf_(rows, a.id);
+      return { success: true, pinned: !!p, cover: p ? p.slice(0, 2) : at ? pgCoverOf_(rows[at - 2][1]) : null };
+    });
+  });
+}
+/** The original files of up to 4 pictures. items: [[part, photoId]]. Those that cannot be read are left out. */
+function getPhotoFiles(albumId, items, gen, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION'), a = pgFind_(albumId, user), files = {}, total = 0;
+    var photos = (Array.isArray(items) ? items : []).filter(Array.isArray).slice(0, 4).map(function (x) { return pgPhotoIn_(a, x[0], gen, x[1]); }).filter(Boolean);
+    if (!photos.length) throw new Error('ไม่พบรูปนี้ อาจถูกลบไปแล้ว');
+    UrlFetchApp.fetchAll(photos.map(function (p) {
+      return { url: p[0] === 'd' ? 'https://drive.usercontent.google.com/download?export=download&confirm=t&id=' + p[1] : 'https://lh3.googleusercontent.com/' + p[1] + '=d', muteHttpExceptions: true, timeoutSeconds: 40 };
+    })).forEach(function (r, i) {
+      if (r.getResponseCode() !== 200) return;
+      var blob = r.getBlob(), type = pgText_(blob.getContentType()).split(';')[0], bytes = blob.getBytes();
+      if (!/^image\//.test(type) || /svg/.test(type) || !bytes.length || total + bytes.length > PG_MAX_FILE_) return;
+      total += bytes.length;
+      files[photos[i][1]] = { name: photos[i][2] || pgText_(blob.getName()), type: type, data: Utilities.base64Encode(bytes) };
+    });
+    return { success: true, files: files };
+  });
+}
+
+/* ---- public link: one album without signing in. Off until the super admin turns it on; turning it off kills the link for good. ---- */
+function pgPublicRows_() { return pgSheetRows_(PG_PUBLIC_SHEET_, PG_PUBLIC_HEAD_.length); }
+/** What the share panel of an album shows. The address is empty while the public link is off. */
+function getPhotoPublicLink(albumId, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var user = requireRole_(sessionToken, 'SESSION'), a = pgFind_(albumId, user), row = pgPublicRows_().filter(function (r) { return pgText_(r[1]) === a.id; })[0];
+    return { success: true, url: row ? pgText_(row[2]) : '' };
+  });
+}
+function setPhotoPublicLink(albumId, on, sessionToken) {
+  return featRun_(sessionToken, function () {
+    var actor = requireRole_(sessionToken, 'SUPER_ADMIN'), a = pgFind_(albumId, actor), token = Utilities.getUuid().replace(/-/g, '');
+    var url = String(ScriptApp.getService().getUrl() || '').split('?')[0] + '?album=' + token, key = String(featProps_().getProperty('ACE_CONNECT_API_KEY') || '').trim();
+    if (on === true && key && !pgPublicRows_().some(function (r) { return pgText_(r[1]) === a.id; })) {
+      try { url = aceConnectShorten_(key, url, 'ACE LIVE: ' + a.title, 'ace-live-album-' + token); } catch (e) { console.warn('Photo gallery: ' + (e.message || e)); } // the full address works too
+    }
+    return featWithLock_(function () {
+      var rows = pgPublicRows_(), old = rows.filter(function (r) { return pgText_(r[1]) === a.id; })[0];
+      if (on === true && old) return { success: true, url: pgText_(old[2]) };
+      if (on === true) pgSheet_(PG_PUBLIC_SHEET_, PG_PUBLIC_HEAD_).getRange(rows.length + 2, 1, 1, PG_PUBLIC_HEAD_.length).setNumberFormat('@').setValues([[token, a.id, url, sheetText_(actor.username || actor.name || ''), new Date().toISOString()]]);
+      else for (var i = rows.length - 1; i >= 0; i--) if (pgText_(rows[i][1]) === a.id) openAppSpreadsheet_().getSheetByName(PG_PUBLIC_SHEET_).deleteRow(i + 2);
+      featAudit_(on === true ? 'PHOTO_PUBLIC_ON' : 'PHOTO_PUBLIC_OFF', actor, PG_PUBLIC_SHEET_, a.title);
+      return { success: true, url: on === true ? url : '' };
+    });
+  });
+}
+/** No sign-in: the pictures of an album whose public link is on, and nothing else. */
+function getPublicAlbum(token, n, gen) {
+  return withAppRequest_('album', function () {
+    try {
+      token = String(token || ''); n = Math.floor(Number(n) || 0);
+      var row = /^[a-f0-9]{32}$/.test(token) && n >= 0 && n <= PG_MAX_PART_ ? pgPublicRows_().filter(function (r) { return pgText_(r[0]) === token; })[0] : null;
+      var a = row ? pgFind_(row[1], { role: 'SUPER_ADMIN' }) : null; if (!a) return { success: false };
+      var part = pgPart_(a, n, gen);
+      return { success: true, title: a.title, date: a.date, gen: part.gen, photos: part.photos.map(function (p) { return [p[0], p[1]]; }), more: part.more };
+    } catch (e) { console.warn('Photo gallery: ' + (e.message || e)); return { success: false }; }
+  });
+}
+/** The page behind a public link (?album=...), see doGet. */
+function pgPublicPage_(token) {
+  var data = getPublicAlbum(token, 0, ''), page = HtmlService.createTemplateFromFile('PhotoAlbum');
+  page.data = JSON.stringify(data.success ? { token: String(token), title: data.title, date: data.date, gen: data.gen, photos: data.photos, more: data.more } : { closed: true }).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
+  return page.evaluate().setTitle((data.success ? data.title + ' · ' : '') + 'ACE LIVE').addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+}
+
 /** Read everything again from Google, for pictures that were added a moment ago. */
 function refreshPhotoGallery(sessionToken) {
   return featRun_(sessionToken, function () {
     requireRole_(sessionToken, 'SUPER_ADMIN');
     var keys = [];
     pgSources_().forEach(function (s) { keys.push('pg1_sub_' + pgHash_(s.urls.join(' '))); });
-    pgAlbums_().forEach(function (a) { keys.push('pg1_' + pgHash_(JSON.stringify(a.links)) + '_now'); });
+    pgAlbums_({ role: 'SUPER_ADMIN' }).forEach(function (a) { keys.push('pg1_' + pgHash_(JSON.stringify(a.links)) + '_now'); });
     CacheService.getScriptCache().removeAll(keys);
     featWithLock_(function () { pgForget_(null); });
     return { success: true };

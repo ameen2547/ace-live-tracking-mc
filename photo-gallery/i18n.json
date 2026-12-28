@@ -23,14 +23,6 @@
 "All years",
 "全部年份"
 ],
-"จัดการอัลบั้ม": [
-"Manage albums",
-"管理相册"
-],
-"เพิ่มอัลบั้ม": [
-"Add album",
-"添加相册"
-],
 "แก้ไขอัลบั้ม": [
 "Edit album",
 "修改相册"
@@ -103,10 +95,6 @@
 "No albums yet",
 "暂无相册"
 ],
-"ยังไม่มีอัลบั้ม กด \"เพิ่มอัลบั้ม\" แล้ววางลิงก์ Google Drive หรือ Google Photos": [
-"No albums yet. Press \"Add album\" and paste a Google Drive or Google Photos link",
-"暂无相册。点击“添加相册”，粘贴 Google Drive 或 Google Photos 链接"
-],
 "ไม่พบอัลบั้มที่ค้นหา": [
 "No matching albums",
 "未找到相册"
@@ -139,25 +127,9 @@
 "Google Drive or Google Photos link",
 "Google Drive 或 Google Photos 链接"
 ],
-"ตั้งการแชร์เป็น \"ทุกคนที่มีลิงก์\" ก่อน ใส่ได้หลายลิงก์ บรรทัดละลิงก์": [
-"Set sharing to \"Anyone with the link\" first. Several links are fine, one per line",
-"请先将共享设为“知道链接的任何人”。可输入多个链接，每行一个"
-],
-"แยกโฟลเดอร์ย่อยเป็นคนละอัลบั้ม": [
-"Make each subfolder its own album",
-"每个子文件夹作为一个相册"
-],
-"ใช้กับโฟลเดอร์ Google Drive เพิ่มโฟลเดอร์ย่อยใน Drive แล้วขึ้นเป็นอัลบั้มใหม่ที่นี่เอง ตั้งชื่อขึ้นต้นด้วยวันที่ได้ เช่น 2026-12-24 งานปีใหม่": [
-"For Google Drive folders. A new subfolder in Drive becomes a new album here. Names may start with a date, such as 2026-12-24 New year party",
-"适用于 Google Drive 文件夹。在 Drive 新建子文件夹后会自动成为新相册。名称可以日期开头，如 2026-12-24 新年活动"
-],
 "ชื่ออัลบั้ม": [
 "Album name",
 "相册名称"
-],
-"เว้นว่างไว้ ระบบจะใช้ชื่อจาก Google": [
-"Leave empty to use the name from Google",
-"留空则使用 Google 中的名称"
 ],
 "หมวดหมู่": [
 "Category",
@@ -202,5 +174,245 @@
 "รูปถัดไป": [
 "Next photo",
 "下一张图片"
+],
+"หน้าหลัก": [
+"Home",
+"首页"
+],
+"ดูทั้งหมด": [
+"See all",
+"查看全部"
+],
+"อัลบั้มล่าสุด": [
+"Latest albums",
+"最新相册"
+],
+"อัลบั้มทั้งหมด": [
+"All albums",
+"全部相册"
+],
+"ปี": [
+"Year",
+"年份"
+],
+"เดือน": [
+"Month",
+"月份"
+],
+"ทุกเดือน": [
+"All months",
+"全部月份"
+],
+"ยอดดู": [
+"Views",
+"浏览量"
+],
+"จัดการคลังรูปภาพ": [
+"Manage photo gallery",
+"管理图片库"
+],
+"โฟลเดอร์หลัก": [
+"Main folder",
+"主文件夹"
+],
+"ใช้โฟลเดอร์ Google Drive เดียว โฟลเดอร์ย่อยแต่ละอันเป็นหนึ่งอัลบั้ม เพิ่มโฟลเดอร์ย่อยใน Drive แล้วขึ้นที่นี่เอง": [
+"One Google Drive folder. Each subfolder is an album; a new subfolder in Drive appears here by itself",
+"使用一个 Google Drive 文件夹。每个子文件夹为一个相册，在 Drive 新建子文件夹后会自动显示"
+],
+"ตั้งโฟลเดอร์หลัก": [
+"Set main folder",
+"设置主文件夹"
+],
+"ลิงก์จากภายนอก": [
+"Links from elsewhere",
+"外部链接"
+],
+"วางลิงก์โฟลเดอร์ Google Drive ของใครก็ได้ หรืออัลบั้ม Google Photos หนึ่งรายการเป็นหนึ่งอัลบั้ม": [
+"Paste anyone's Google Drive folder link or a Google Photos album. Each entry is one album",
+"粘贴任何人的 Google Drive 文件夹链接或 Google Photos 相册，每项为一个相册"
+],
+"เพิ่มลิงก์": [
+"Add link",
+"添加链接"
+],
+"เพิ่มลิงก์จากภายนอก": [
+"Add a link from elsewhere",
+"添加外部链接"
+],
+"เฉพาะ SUPER ADMIN": [
+"SUPER ADMIN only",
+"仅 SUPER ADMIN"
+],
+"ยังไม่มีอัลบั้ม กด \"จัดการ\" เพื่อตั้งโฟลเดอร์หลักหรือเพิ่มลิงก์": [
+"No albums yet. Press \"Manage\" to set the main folder or add a link",
+"暂无相册。点击“管理”设置主文件夹或添加链接"
+],
+"เตรียมไฟล์แล้ว": [
+"Files ready",
+"文件已准备好"
+],
+"กำลังดาวน์โหลด": [
+"Downloading",
+"正在下载"
+],
+"กำลังดาวน์โหลด…": [
+"Downloading…",
+"正在下载…"
+],
+"บันทึกลงเครื่อง": [
+"Save to device",
+"保存到设备"
+],
+"หยุด": [
+"Stop",
+"停止"
+],
+"เลือกแล้ว": [
+"Selected",
+"已选择"
+],
+"เลือกทั้งหมด": [
+"Select all",
+"全选"
+],
+"กำลังโหลดรูป…": [
+"Loading photos…",
+"正在加载图片…"
+],
+"ต้องล็อกอิน": [
+"Sign-in needed",
+"需要登录"
+],
+"ทุกคนที่มีลิงก์": [
+"Anyone with the link",
+"知道链接的任何人"
+],
+"คัดลอกลิงก์": [
+"Copy link",
+"复制链接"
+],
+"ลิงก์อัลบั้ม": [
+"Album link",
+"相册链接"
+],
+"ปิดลิงก์สาธารณะ": [
+"Turn off public link",
+"关闭公开链接"
+],
+"เปิดลิงก์สาธารณะ": [
+"Turn on public link",
+"开启公开链接"
+],
+"กำลังสร้างลิงก์…": [
+"Making the link…",
+"正在创建链接…"
+],
+"ผู้เปิดลิงก์ต้องล็อกอินก่อน": [
+"People must sign in to open this link",
+"打开此链接需要先登录"
+],
+"ใครมีลิงก์นี้ก็ดูและบันทึกรูปในอัลบั้มนี้ได้ ไม่ต้องล็อกอิน": [
+"Anyone with this link can see and save the photos of this album without signing in",
+"知道此链接的任何人无需登录即可查看并保存此相册的图片"
+],
+"คนนอกจะดูและบันทึกรูปในอัลบั้มนี้ได้โดยไม่ต้องล็อกอิน ปิดลิงก์ได้ทุกเมื่อ": [
+"People outside can see and save the photos of this album without signing in. You can turn the link off at any time",
+"外部人员无需登录即可查看并保存此相册的图片。可随时关闭链接"
+],
+"ดาวน์โหลดแล้ว": [
+"Downloaded",
+"已下载"
+],
+"เลือกรูป": [
+"Select photos",
+"选择图片"
+],
+"เปลี่ยนรูปปก": [
+"Change cover",
+"更换封面"
+],
+"ดาวน์โหลดทั้งหมด": [
+"Download all",
+"全部下载"
+],
+"ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่": [
+"Download failed. Please try again",
+"下载失败，请重试"
+],
+"บางรูปยังไม่ได้ดาวน์โหลด กดดาวน์โหลดอีกครั้งเพื่อรับรูปที่เหลือ": [
+"Some photos are not downloaded yet. Press download again for the rest",
+"部分图片尚未下载，请再次点击下载"
+],
+"เปิดลิงก์สาธารณะแล้ว": [
+"Public link is on",
+"公开链接已开启"
+],
+"ปิดลิงก์สาธารณะแล้ว ลิงก์เดิมใช้ไม่ได้อีก": [
+"Public link is off. The old link no longer works",
+"公开链接已关闭，旧链接已失效"
+],
+"ลิงก์โฟลเดอร์ Google Drive": [
+"Google Drive folder link",
+"Google Drive 文件夹链接"
+],
+"ต้องแชร์แบบ \"ทุกคนที่มีลิงก์\" ก่อน": [
+"Share it with \"Anyone with the link\" first",
+"请先设为“知道链接的任何人”"
+],
+"ตั้งชื่อโฟลเดอร์ย่อยขึ้นต้นด้วยวันที่ เช่น 2026-12-24 งานปีใหม่ ระบบจะใส่วันที่ให้": [
+"Start subfolder names with a date, such as 2026-12-24 New year party, and the date is filled in",
+"子文件夹名称以日期开头，如 2026-12-24 新年活动，系统会自动填写日期"
+],
+"ใส่หลายลิงก์ได้ บรรทัดละลิงก์ รูปจะรวมอยู่ในอัลบั้มเดียว": [
+"Several links are fine, one per line. They become one album",
+"可输入多个链接，每行一个，图片会合并为一个相册"
+],
+"ไม่ใส่ก็ได้ ระบบใช้ชื่อโฟลเดอร์หรืออัลบั้มแทน": [
+"Optional. The folder or album name is used instead",
+"可不填，系统会使用文件夹或相册名称"
+],
+"วันที่จัดกิจกรรม": [
+"Event date",
+"活动日期"
+],
+"ไม่ใส่ก็ได้ อัลบั้มหมวดเดียวกันจะอยู่รวมกันในหน้าหลัก": [
+"Optional. Albums of one category stand together on the home tab",
+"可不填，同类相册会在首页归在一起"
+],
+"ให้ทุกคนที่ล็อกอินเห็น": [
+"Everyone signed in can see it",
+"所有登录用户可见"
+],
+"ไม่ติ๊ก จะเห็นเฉพาะ SUPER ADMIN": [
+"Unticked: only SUPER ADMIN sees it",
+"不勾选则仅 SUPER ADMIN 可见"
+],
+"เลิกใช้โฟลเดอร์นี้": [
+"Stop using this folder",
+"停用此文件夹"
+],
+"กำลังบันทึก…": [
+"Saving…",
+"正在保存…"
+],
+"ยกเลิกปก": [
+"Unset cover",
+"取消封面"
+],
+"ตั้งเป็นปก": [
+"Set as cover",
+"设为封面"
+],
+"ใช้รูปปกอัตโนมัติแล้ว": [
+"Automatic cover is used",
+"已使用自动封面"
+],
+"ตั้งรูปปกแล้ว": [
+"Cover set",
+"封面已设置"
+],
+"แตะรูปที่ต้องการ แล้วกด \"ตั้งเป็นปก\"": [
+"Open the photo you want, then press \"Set as cover\"",
+"打开想要的图片，然后点击“设为封面”"
 ]
 }
